@@ -1,0 +1,330 @@
+/**
+ * BOI ST#N — Public Content Routes
+ *
+ * All endpoints are public (no auth required).
+ * Redis cache-aside pattern applied throughout.
+ *
+ * Endpoints:
+ * GET /api/public/home       — Home page data bundle
+ * GET /api/public/releases   — Published releases
+ * GET /api/public/releases/:slug — Single release with songs
+ * GET /api/public/videos     — Published videos
+ * GET /api/public/gallery    — Gallery sections with visuals
+ * GET /api/public/events     — Upcoming events
+ * GET /api/public/news       — Published news articles
+ * GET /api/public/settings   — Public site settings
+ * GET /api/public/search     — Full-text search
+ */
+
+import type { FastifyPluginAsync } from "fastify";
+import { z } from "zod";
+import { prisma } from "../lib/prisma.js";
+import { getCachedJson, CACHE_KEYS, TTL } from "../lib/cache.js";
+import { ApiError } from "../lib/http.js";
+
+// ─── Helpers ─────────────────────────────────────────────────
+
+const mediaSelect = {
+  id: true,
+  url: true,
+  secureUrl: true,
+  thumbnailUrl: true,
+  blurHash: true,
+  alt: true,
+  width: true,
+  height: true,
+} as const;
+
+// ─── Routes ──────────────────────────────────────────────────
+
+export const publicRoutes: FastifyPluginAsync = async (app) => {
+
+  // ── GET /home — Full page data bundle ────────────────────
+  app.get("/home", async (_req, reply) => {
+    const data = await getCachedJson(CACHE_KEYS.home, { ttlSeconds: TTL.HOME }, async () => {
+      const [hero, featuredRelease, releases, upcomingEvents, latestNews, platformLinks, lyricSnippets] = await Promise.all([
+        prisma.heroContent.findFirst({ where: { isActive: true }, include: { mediaAsset: { select: mediaSelect } } }),
+        prisma.release.findFirst({
+          where: { status: "PUBLISHED", featured: true, deletedAt: null },
+          include: { coverAsset: { select: mediaSelect }, songs: { take: 10, orderBy: { trackNumber: "asc" } }, links: true },
+          orderBy: { featuredOrder: "asc" },
+        }),
+        prisma.release.findMany({
+          where: { status: "PUBLISHED", deletedAt: null },
+          take: 6,
+          orderBy: { releaseDate: "desc" },
+          include: { coverAsset: { select: mediaSelect }, _count: { select: { songs: true } } },
+        }),
+        prisma.event.findMany({
+          where: { status: { in: ["ANNOUNCED", "SOLD_OUT"] }, startsAt: { gte: new Date() }, deletedAt: null },
+          take: 4,
+          orderBy: { startsAt: "asc" },
+        }),
+        prisma.newsArticle.findMany({
+          where: { status: "PUBLISHED", deletedAt: null },
+          take: 3,
+          orderBy: { publishedAt: "desc" },
+          select: { id: true, slug: true, title: true, excerpt: true, category: true, publishedAt: true, coverAsset: { select: mediaSelect } },
+        }),
+        prisma.platformLink.findMany({
+          where: { isActive: true },
+          orderBy: [{ category: "asc" }, { sortOrder: "asc" }],
+        }),
+        prisma.lyricSnippet.findMany({
+          where: { isPublished: true },
+          orderBy: { sortOrder: "asc" },
+          take: 5,
+        }),
+      ]);
+
+      return { hero, featuredRelease, releases, upcomingEvents, latestNews, platformLinks, lyricSnippets };
+    });
+
+    return reply.send(data);
+  });
+
+  // ── GET /releases — Paginated release list ───────────────
+  app.get("/releases", async (request, reply) => {
+    const query = z.object({
+      type: z.enum(["ALBUM", "SINGLE", "EP", "MIXTAPE", "COMPILATION"]).optional(),
+      cursor: z.string().optional(),
+      limit: z.coerce.number().int().min(1).max(50).default(20),
+    }).parse(request.query);
+
+    const cacheKey = `${CACHE_KEYS.releases}:${JSON.stringify(query)}`;
+    const data = await getCachedJson(cacheKey, { ttlSeconds: TTL.RELEASES }, async () => {
+      return prisma.release.findMany({
+        where: {
+          status: "PUBLISHED",
+          deletedAt: null,
+          ...(query.type && { type: query.type }),
+          ...(query.cursor && { id: { lt: query.cursor } }),
+        },
+        take: query.limit,
+        orderBy: { releaseDate: "desc" },
+        include: {
+          coverAsset: { select: mediaSelect },
+          _count: { select: { songs: true } },
+        },
+      });
+    });
+
+    return reply.send({ data, nextCursor: data.length === query.limit ? data[data.length - 1]?.id : null });
+  });
+
+  // ── GET /releases/:slug — Single release ─────────────────
+  app.get("/releases/:slug", async (request, reply) => {
+    const { slug } = request.params as { slug: string };
+    const data = await getCachedJson(CACHE_KEYS.release(slug), { ttlSeconds: TTL.RELEASE }, async () => {
+      return prisma.release.findFirst({
+        where: { slug, status: "PUBLISHED", deletedAt: null },
+        include: {
+          coverAsset: { select: mediaSelect },
+          songs: {
+            where: { deletedAt: null },
+            orderBy: [{ discNumber: "asc" }, { trackNumber: "asc" }],
+            include: { links: true, credits: { orderBy: { sortOrder: "asc" } } },
+          },
+          links: { orderBy: { isPrimary: "desc" } },
+          credits: { orderBy: { sortOrder: "asc" } },
+          tags: true,
+        },
+      });
+    });
+
+    if (!data) throw new ApiError(404, "NOT_FOUND", "Release not found");
+    return reply.send(data);
+  });
+
+  // ── GET /videos — Published videos ───────────────────────
+  app.get("/videos", async (request, reply) => {
+    const query = z.object({
+      type: z.enum(["MUSIC_VIDEO", "VISUALIZER", "BEHIND_THE_SCENES", "PERFORMANCE", "INTERVIEW", "DOCUMENTARY", "LYRIC_VIDEO", "SHORT"]).optional(),
+      cursor: z.string().optional(),
+      limit: z.coerce.number().int().min(1).max(50).default(12),
+    }).parse(request.query);
+
+    const cacheKey = `${CACHE_KEYS.videos}:${JSON.stringify(query)}`;
+    const data = await getCachedJson(cacheKey, { ttlSeconds: TTL.VIDEOS }, async () => {
+      return prisma.video.findMany({
+        where: {
+          status: "PUBLISHED",
+          deletedAt: null,
+          ...(query.type && { type: query.type }),
+        },
+        take: query.limit,
+        orderBy: [{ featured: "desc" }, { publishedAt: "desc" }],
+        include: {
+          videoAsset: { select: mediaSelect },
+          tags: true,
+        },
+      });
+    });
+
+    return reply.send({ data, nextCursor: data.length === query.limit ? data[data.length - 1]?.id : null });
+  });
+
+  // ── GET /gallery — Gallery sections with visuals ─────────
+  app.get("/gallery", async (_req, reply) => {
+    const data = await getCachedJson(CACHE_KEYS.gallery, { ttlSeconds: TTL.GALLERY }, async () => {
+      return prisma.gallerySection.findMany({
+        where: { isPublished: true },
+        orderBy: { sortOrder: "asc" },
+        include: {
+          visuals: {
+            where: { isPublished: true, deletedAt: null },
+            orderBy: [{ isFeatured: "desc" }, { sortOrder: "asc" }],
+            include: { asset: { select: { ...mediaSelect, colors: true } } },
+          },
+        },
+      });
+    });
+
+    return reply.send(data);
+  });
+
+  // ── GET /events — Upcoming & past events ─────────────────
+  app.get("/events", async (request, reply) => {
+    const query = z.object({
+      upcoming: z.string().transform((v) => v !== "false").default("true"),
+      limit: z.coerce.number().int().min(1).max(50).default(20),
+    }).parse(request.query);
+
+    const cacheKey = `${CACHE_KEYS.events}:${JSON.stringify(query)}`;
+    const data = await getCachedJson(cacheKey, { ttlSeconds: TTL.EVENTS }, async () => {
+      return prisma.event.findMany({
+        where: {
+          deletedAt: null,
+          ...(query.upcoming
+            ? { status: { in: ["ANNOUNCED", "SOLD_OUT"] }, startsAt: { gte: new Date() } }
+            : { status: "COMPLETED" }
+          ),
+        },
+        take: query.limit,
+        orderBy: { startsAt: query.upcoming ? "asc" : "desc" },
+        include: {
+          assets: {
+            where: { isPrimary: true },
+            take: 1,
+            include: { asset: { select: mediaSelect } },
+          },
+        },
+      });
+    });
+
+    return reply.send(data);
+  });
+
+  // ── GET /news — Published articles ───────────────────────
+  app.get("/news", async (request, reply) => {
+    const query = z.object({
+      category: z.string().optional(),
+      cursor: z.string().optional(),
+      limit: z.coerce.number().int().min(1).max(50).default(12),
+    }).parse(request.query);
+
+    const cacheKey = `${CACHE_KEYS.news}:${JSON.stringify(query)}`;
+    const data = await getCachedJson(cacheKey, { ttlSeconds: TTL.NEWS }, async () => {
+      return prisma.newsArticle.findMany({
+        where: {
+          status: "PUBLISHED",
+          deletedAt: null,
+          ...(query.category && { category: query.category as any }),
+        },
+        take: query.limit,
+        orderBy: [{ isPinned: "desc" }, { publishedAt: "desc" }],
+        select: {
+          id: true,
+          slug: true,
+          title: true,
+          excerpt: true,
+          category: true,
+          isPinned: true,
+          publishedAt: true,
+          coverAsset: { select: mediaSelect },
+          tags: true,
+        },
+      });
+    });
+
+    return reply.send({ data, nextCursor: data.length === query.limit ? data[data.length - 1]?.id : null });
+  });
+
+  // ── GET /news/:slug — Single article ─────────────────────
+  app.get("/news/:slug", async (request, reply) => {
+    const { slug } = request.params as { slug: string };
+    const data = await getCachedJson(CACHE_KEYS.newsArticle(slug), { ttlSeconds: TTL.NEWS }, async () => {
+      return prisma.newsArticle.findFirst({
+        where: { slug, status: "PUBLISHED", deletedAt: null },
+        include: { coverAsset: { select: mediaSelect }, tags: true },
+      });
+    });
+
+    if (!data) throw new ApiError(404, "NOT_FOUND", "Article not found");
+    return reply.send(data);
+  });
+
+  // ── GET /settings — Public site settings ─────────────────
+  app.get("/settings", async (_req, reply) => {
+    const data = await getCachedJson(CACHE_KEYS.siteSettings, { ttlSeconds: TTL.SITE_SETTINGS }, async () => {
+      const settings = await prisma.siteSetting.findMany({ where: { isPublic: true } });
+      return Object.fromEntries(settings.map((s) => [s.key, s.value]));
+    });
+    return reply.send(data);
+  });
+
+  // ── GET /search — Full-text search ───────────────────────
+  app.get("/search", {
+    config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
+    handler: async (request, reply) => {
+      const { q } = z.object({ q: z.string().min(1).max(100).trim() }).parse(request.query);
+
+      const cacheKey = CACHE_KEYS.search(q);
+      const data = await getCachedJson(cacheKey, { ttlSeconds: TTL.SEARCH }, async () => {
+        const term = q.split(" ").filter(Boolean).join(" & "); // AND query
+
+        const [releases, songs, events, news] = await Promise.all([
+          prisma.release.findMany({
+            where: {
+              status: "PUBLISHED",
+              deletedAt: null,
+              OR: [{ title: { contains: q, mode: "insensitive" } }, { description: { contains: q, mode: "insensitive" } }],
+            },
+            take: 5,
+            select: { id: true, slug: true, title: true, type: true, coverAsset: { select: mediaSelect } },
+          }),
+          prisma.song.findMany({
+            where: {
+              deletedAt: null,
+              release: { status: "PUBLISHED" },
+              title: { contains: q, mode: "insensitive" },
+            },
+            take: 5,
+            select: { id: true, title: true, release: { select: { id: true, slug: true, title: true } } },
+          }),
+          prisma.event.findMany({
+            where: {
+              deletedAt: null,
+              OR: [{ title: { contains: q, mode: "insensitive" } }, { city: { contains: q, mode: "insensitive" } }],
+            },
+            take: 3,
+            select: { id: true, slug: true, title: true, city: true, startsAt: true },
+          }),
+          prisma.newsArticle.findMany({
+            where: {
+              status: "PUBLISHED",
+              deletedAt: null,
+              OR: [{ title: { contains: q, mode: "insensitive" } }, { excerpt: { contains: q, mode: "insensitive" } }],
+            },
+            take: 3,
+            select: { id: true, slug: true, title: true, excerpt: true },
+          }),
+        ]);
+
+        return { releases, songs, events, news, query: q };
+      });
+
+      return reply.send(data);
+    },
+  });
+};

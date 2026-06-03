@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BOI ST#N | Official World</title>
+    <meta
+      name="description"
+      content="The official cinematic music universe of BOI ST#N, where every song is a letter to someone."
+    />
+    
+    <!-- Canonical URL -->
+    <link rel="canonical" href="https://boistn.world" />
+
+    <!-- Open Graph tags (Facebook, LinkedIn, Discord) -->
+    <meta property="og:title" content="BOI ST#N | Official World" />
+    <meta property="og:description" content="The official cinematic music universe of BOI ST#N, where every song is a letter to someone." />
+    <meta property="og:url" content="https://boistn.world" />
+    <meta property="og:type" content="music.playlist" />
+    <meta property="og:image" content="https://boistn.world/screenshots/hero_preview.jpg" />
+    <meta property="og:site_name" content="BOI ST#N" />
+
+    <!-- Twitter Cards -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="BOI ST#N | Official World" />
+    <meta name="twitter:description" content="Every song is a letter to someone. Experience cinematic Afrobeats." />
+    <meta name="twitter:image" content="https://boistn.world/screenshots/hero_preview.jpg" />
+
+    <!-- Structured Data (JSON-LD) -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "MusicGroup",
+      "name": "BOI ST#N",
+      "description": "Afrobeat artist BOI ST#N writes cinematic music that feels like personal letters.",
+      "url": "https://boistn.world",
+      "genre": ["Afrobeat", "Cinematic Afro-fusion", "Amapiano"],
+      "sameAs": [
+        "https://open.spotify.com/artist/65RvO7oWFGwEVzHTJmcHeg",
+        "https://music.apple.com/ng/artist/boi-st-n/1854379719",
+        "https://www.instagram.com/@lettersfromboistn",
+        "https://www.tiktok.com/@lettersfromboistn",
+        "https://www.youtube.com/@lettersfromboistn"
+      ],
+      "track": [
+        {
+          "@type": "MusicRecording",
+          "name": "STORM",
+          "inAlbum": "STORM"
+        },
+        {
+          "@type": "MusicRecording",
+          "name": "MY PAY",
+          "inAlbum": "MY PAY"
+        },
+        {
+          "@type": "MusicRecording",
+          "name": "DETTY PIANO",
+          "inAlbum": "DETTY PIANO"
+        }
+      ]
+    }
+    </script>
+
+    <!-- Favicons -->
+    <link rel="shortcut icon" href="/favicons/favicon.ico">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicons/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicons/favicon-16x16.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/favicons/apple-touch-icon-180x180.png">
+    <link rel="manifest" href="/favicons/site.webmanifest">
+    <meta name="msapplication-TileImage" content="/favicons/mstile-150x150.png">
+    <meta name="msapplication-TileColor" content="#da532c">
+    <meta name="msapplication-config" content="/favicons/browserconfig.xml">
+    <meta name="theme-color" content="#000000">
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Exo+2:wght@500;700;900&family=Orbitron:wght@600;800&family=Pinyon+Script&family=Rajdhani:wght@600;700&family=Rock+Salt&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <canvas id="atmosphere" aria-hidden="true"></canvas>
+    <div class="cursor-glow" aria-hidden="true"></div>
+
+    <header class="site-header">
+      <a class="brand-mark" href="#hero" aria-label="BOI ST#N home">BOI ST#N</a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#music">Sound</a>
+        <a href="#visuals">Visuals</a>
+        <a href="#letters">Letters</a>
+        <a href="#about">Myth</a>
+        <a href="#live">Live</a>
+      </nav>
+      <div class="header-actions-group">
+        <a class="header-action" href="#world">Enter</a>
+        <button
+          class="mobile-nav-toggle"
+          type="button"
+          aria-label="Toggle navigation"
+          aria-expanded="false"
+        >
+          <span></span>
+          <span></span>
+        </button>
+      </div>
+    </header>
+
+
+
+    <main>
+      <section class="hero" id="hero">
+        <div
+          class="media-slot hero-media-slot"
+          data-media-slot="hero"
+          data-media-label="Hero portrait or video"
+          data-media-accept="image,video,youtube"
+          tabindex="0"
+          aria-label="Hero media slot"
+        >
+          <span class="slot-empty">Drop hero portrait or video</span>
+        </div>
+        <div class="hero-visual" aria-hidden="true">
+          <div class="rift rift-blue"></div>
+          <div class="rift rift-gold"></div>
+          <div class="letter-fragments">
+            <span>Dear somebody,</span>
+            <span>keep this one.</span>
+            <span>sent from midnight</span>
+          </div>
+          <div class="artist-silhouette">
+            <div class="head"></div>
+            <div class="body"></div>
+            <div class="heart-crack"></div>
+          </div>
+          <div class="fog fog-one"></div>
+          <div class="fog fog-two"></div>
+        </div>
+
+        <div class="hero-content reveal">
+          <p class="section-kicker">Every song is a letter to someone.</p>
+          <h1>BOI ST#N</h1>
+          <p class="script-line">
+            For the things we feel but don&rsquo;t know how to say.
+          </p>
+          <p class="hero-copy">
+            BOI ST#N writes Afrobeat like letters &mdash; honest, personal,
+            and meant to be felt.
+          </p>
+          <p class="rotating-note rotating-line" aria-live="polite">
+            Every song is a letter to someone.
+          </p>
+          <div class="hero-actions">
+            <a class="button primary" href="#music">Listen Now</a>
+            <a class="button" href="#world">Enter The World</a>
+            <a class="button ghost" href="#visuals">Watch Visuals</a>
+          </div>
+          <div
+            class="platform-strip hero-platforms"
+            data-platform-list="hero"
+            aria-label="BOI ST#N social and streaming links"
+          ></div>
+        </div>
+        <div class="scroll-signal" aria-hidden="true">
+          <span></span>
+          <small>descend</small>
+        </div>
+      </section>
+
+      <section class="music-section section-shell" id="music">
+        <div class="section-heading reveal">
+          <p class="section-kicker">Immersive discography</p>
+          <h2>Letters you can play back.</h2>
+        </div>
+        <div class="album-grid">
+          <article class="album-card reveal" data-track="STORM">
+            <div
+              class="album-art blue-memory media-slot"
+              data-media-slot="cover-half-heart"
+              data-media-label="Half Heart cover art"
+              data-media-accept="image,video,youtube"
+              tabindex="0"
+              aria-label="Half Heart cover art media slot"
+            >
+              <span class="album-orbit"></span>
+              <strong>ST</strong>
+            </div>
+            <div>
+              <p class="script-note">letter one: cold love, warm truth</p>
+              <h3>STORM</h3>
+              <p>
+                Blue-lit Afrobeats for the version of love that never slept,
+                sealed with a voice note at 2:17 AM.
+              </p>
+            </div>
+            <button class="play-chip" type="button" aria-label="Preview Half Heart">
+              Preview
+            </button>
+            <div
+              class="track-platforms"
+              data-track-links="STORM"
+              aria-label="Stream STORM"
+            ></div>
+          </article>
+          <article class="album-card reveal" data-track="My Pay">
+            <div
+              class="album-art gold-memory media-slot"
+              data-media-slot="cover-my-pay"
+              data-media-label="My Pay cover art"
+              data-media-accept="image,video,youtube"
+              tabindex="0"
+              aria-label="My Pay cover art media slot"
+            >
+              <span class="album-orbit"></span>
+              <strong>MP</strong>
+            </div>
+            <div>
+              <p class="script-note">letter two: luxury pain</p>
+              <h3>MY PAY</h3>
+              <p>
+                Romance with armor on, built for midnight drives, soft pride,
+                and the silence after the last message.
+              </p>
+            </div>
+            <button class="play-chip" type="button" aria-label="Preview My Pay">
+              Preview
+            </button>
+            <div
+              class="track-platforms"
+              data-track-links="My Pay"
+              aria-label="Stream My Pay"
+            ></div>
+          </article>
+          <article class="album-card reveal" data-track="Detty Piano">
+            <div
+              class="album-art chaos-memory media-slot"
+              data-media-slot="cover-no-apologies"
+              data-media-label="DETTY PIANO cover art"
+              data-media-accept="image,video,youtube"
+              tabindex="0"
+              aria-label="DETTY PIANO cover art media slot"
+            >
+              <span class="album-orbit"></span>
+              <strong>DP</strong>
+            </div>
+            <div>
+              <p class="script-note">letter three: bad boy prayer</p>
+              <h3>DETTY PIANO</h3>
+              <p>
+                Heat, drums, and a soft soul refusing to explain itself, but
+                still leaving the door slightly open.
+              </p>
+            </div>
+            <button class="play-chip" type="button" aria-label="Preview Detty Piano">
+              Preview
+            </button>
+            <div
+              class="track-platforms"
+              data-track-links="Detty Piano"
+              aria-label="Stream Detty Piano"
+            ></div>
+          </article>
+        </div>
+        <div class="streaming-hub reveal">
+          <div>
+            <p class="section-kicker">Streaming platforms</p>
+            <h2>Listen everywhere the letters live.</h2>
+            <p class="section-copy">
+              Connect to BOI ST#N across global streaming platforms. Replace
+              profile and track URLs from one platform registry when official
+              links are ready.
+            </p>
+          </div>
+          <div
+            class="platform-grid"
+            data-platform-list="streaming"
+            aria-label="Music streaming platform links"
+          ></div>
+          <div class="embed-grid" data-stream-embeds aria-label="Streaming player embeds"></div>
+        </div>
+      </section>
+
+      <section class="visual-section" id="visuals">
+        <div class="section-shell">
+          <div class="section-heading reveal">
+            <p class="section-kicker">Visual world</p>
+            <h2>Dark-room portraits, studio letters, and proof of feeling.</h2>
+          </div>
+          <div class="visual-grid">
+            <figure class="visual-tile tall reveal">
+              <div
+                class="photo-frame frame-1 media-slot"
+                data-media-slot="lifestyle"
+                data-media-label="Lifestyle photo"
+                data-media-accept="image,video,youtube"
+                role="img"
+                tabindex="0"
+                aria-label="Lifestyle photo media slot"
+              ></div>
+              <figcaption>lifestyle letter</figcaption>
+            </figure>
+            <figure class="visual-tile reveal">
+              <div
+                class="photo-frame frame-2 media-slot"
+                data-media-slot="studio-session"
+                data-media-label="Studio session photo"
+                data-media-accept="image,video,youtube"
+                role="img"
+                tabindex="0"
+                aria-label="Studio session media slot"
+              ></div>
+              <figcaption>studio after midnight</figcaption>
+            </figure>
+            <figure class="visual-tile reveal">
+              <div
+                class="photo-frame frame-3 media-slot"
+                data-media-slot="cinematic-artist"
+                data-media-label="Cinematic artist photo"
+                data-media-accept="image,video,youtube"
+                role="img"
+                tabindex="0"
+                aria-label="Cinematic artist photo media slot"
+              ></div>
+              <figcaption>cinematic shadow</figcaption>
+            </figure>
+            <figure class="visual-tile wide reveal">
+              <div
+                class="photo-frame frame-4 media-slot"
+                data-media-slot="performance-live"
+                data-media-label="Performance or live show photo"
+                data-media-accept="image,video,youtube"
+                role="img"
+                tabindex="0"
+                aria-label="Performance or live show media slot"
+              ></div>
+              <figcaption>letters in the crowd</figcaption>
+            </figure>
+            <figure class="visual-tile reveal">
+              <div
+                class="photo-frame frame-5 media-slot"
+                data-media-slot="editorial"
+                data-media-label="Editorial fashion photo"
+                data-media-accept="image,video,youtube"
+                role="img"
+                tabindex="0"
+                aria-label="Editorial fashion media slot"
+              ></div>
+              <figcaption>editorial silence</figcaption>
+            </figure>
+            <figure class="visual-tile reveal">
+              <div
+                class="photo-frame frame-6 media-slot"
+                data-media-slot="press-photo"
+                data-media-label="Press photo"
+                data-media-accept="image,video,youtube"
+                role="img"
+                tabindex="0"
+                aria-label="Press photo media slot"
+              ></div>
+              <figcaption>press room glow</figcaption>
+            </figure>
+          </div>
+          <div class="video-showcase reveal">
+            <div class="section-heading">
+              <p class="section-kicker">Music video frames</p>
+              <h2>Thumbnails that feel like scenes from the letters.</h2>
+            </div>
+            <div class="video-grid">
+              <article class="video-card">
+                <div
+                  class="video-thumb media-slot"
+                  data-media-slot="music-video-main"
+                  data-media-label="Music video thumbnail"
+                  data-media-accept="image,video,youtube"
+                  tabindex="0"
+                  aria-label="Music video thumbnail media slot"
+                >
+                  <span class="play-emblem"></span>
+                </div>
+                <p class="script-note">official visual</p>
+                <h3>Letter From Midnight</h3>
+              </article>
+              <article class="video-card">
+                <div
+                  class="video-thumb media-slot"
+                  data-media-slot="music-video-alt"
+                  data-media-label="Alternate video thumbnail"
+                  data-media-accept="image,video,youtube"
+                  tabindex="0"
+                  aria-label="Alternate video thumbnail media slot"
+                >
+                  <span class="play-emblem"></span>
+                </div>
+                <p class="script-note">behind the feeling</p>
+                <h3>Studio Night Diary</h3>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="about-section section-shell" id="about">
+        <div class="section-heading reveal">
+          <p class="section-kicker">The mythology</p>
+          <h2>The boy, the heart, the letter, the sound.</h2>
+          <p class="section-copy">
+            BOI ST#N writes Afrobeat like letters &mdash; honest, personal, and
+            meant to be felt.
+          </p>
+        </div>
+        <div class="myth-grid">
+          <article class="myth-panel reveal">
+            <span>01</span>
+            <h3>The Boy</h3>
+            <p>
+              He moves like confidence, but writes like somebody who remembers
+              every goodbye in exact detail.
+            </p>
+          </article>
+          <article class="myth-panel reveal">
+            <span>02</span>
+            <h3>The Heart</h3>
+            <p>
+              A glowing fracture at the center: lover boy softness, guarded by
+              nights that demanded armor.
+            </p>
+          </article>
+          <article class="myth-panel reveal">
+            <span>03</span>
+            <h3>The Letter</h3>
+            <p>
+              Each hook feels addressed to somebody: a confession folded into
+              rhythm, stamped with truth.
+            </p>
+          </article>
+          <article class="myth-panel reveal">
+            <span>04</span>
+            <h3>The Sound</h3>
+            <p>
+              Afrobeats with cinematic synths, intimate scars, and hooks made for
+              rooms where everyone knows the feeling.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section class="live-section" id="live">
+        <div
+          class="media-slot live-media-slot"
+          data-media-slot="live-backdrop"
+          data-media-label="Live section cinematic backdrop"
+          data-media-accept="image,video,youtube"
+          tabindex="0"
+          aria-label="Live section cinematic backdrop media slot"
+        ></div>
+        <div class="section-shell live-layout">
+          <div class="section-heading reveal">
+            <p class="section-kicker">Live experience</p>
+            <h2>The letters get loud when the room sings them back.</h2>
+            <p class="section-copy">
+              Warm gold, midnight blue, burnt-orange haze, and a crowd turning
+              private emotions into shared memory.
+            </p>
+          </div>
+          <div class="event-stack">
+            <article class="event-card reveal">
+              <div>
+                <p>Lagos</p>
+                <h3>ST#N WORLD: Night One</h3>
+              </div>
+              <time datetime="2026-08-16">16 Aug 2026</time>
+              <a href="#world">Access</a>
+            </article>
+            <article class="event-card reveal">
+              <div>
+                <p>Accra</p>
+                <h3>Half Heart Live Transmission</h3>
+              </div>
+              <time datetime="2026-09-07">07 Sep 2026</time>
+              <a href="#world">Access</a>
+            </article>
+            <article class="event-card reveal">
+              <div>
+                <p>London</p>
+                <h3>Blue Gold After Dark</h3>
+              </div>
+              <time datetime="2026-10-22">22 Oct 2026</time>
+              <a href="#world">Access</a>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="letters-section section-shell" id="letters">
+        <div class="section-heading reveal">
+          <p class="section-kicker">Letters from the night</p>
+          <h2>For the things we felt but never said.</h2>
+        </div>
+        
+        <div class="letters-container reveal">
+          <div class="letter-glow" aria-hidden="true"></div>
+          
+          <div class="letter-display-box">
+            <span class="letter-theme" id="letter-theme">heartbreak</span>
+            <blockquote class="letter-body" id="letter-body">
+              "Some people become memories before they become strangers."
+            </blockquote>
+            <p class="letter-timestamp" id="letter-time-marker">2:17 AM</p>
+          </div>
+          
+          <div class="letter-actions-group">
+            <button class="letter-btn" id="letter-prev" aria-label="Previous Letter">Prev</button>
+            <button class="letter-btn" id="letter-random" aria-label="Random Letter">Random</button>
+            <button class="letter-btn" id="letter-next" aria-label="Next Letter">Next</button>
+          </div>
+          
+          <div class="letter-utilities">
+            <button class="letter-util-btn" id="letter-favorite" aria-label="Favorite Letter">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="heart-icon"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+              <span>Favorite</span>
+            </button>
+            <button class="letter-util-btn" id="letter-copy" aria-label="Copy Letter">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+              <span>Copy</span>
+            </button>
+            <button class="letter-util-btn" id="letter-share" aria-label="Share Letter">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><polyline points="16 6 12 2 8 6"></polyline><line x1="12" y1="2" x2="12" y2="15"></line></svg>
+              <span>Share</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="world-section section-shell" id="world">
+        <div class="world-panel reveal">
+          <p class="section-kicker">Fan world</p>
+          <h2>Enter the ST#N World</h2>
+          <p>
+            Unlock hidden letters, unreleased snippets, visual journals, and
+            private transmissions from the warmest side of the heart.
+          </p>
+          <form class="world-form">
+            <label for="fan-email">Signal address</label>
+            <div>
+              <input id="fan-email" type="email" placeholder="you@nightmail.com" />
+              <button class="button primary" type="submit">Request Access</button>
+            </div>
+          </form>
+          <div
+            class="platform-strip community-platforms"
+            data-platform-list="community"
+            aria-label="BOI ST#N community platforms"
+          ></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-brand">
+        <a class="brand-mark" href="#hero">BOI ST#N</a>
+        <p>Not just songs &mdash; letters written in melody, meant to be felt.</p>
+        <div
+          class="platform-strip footer-platforms"
+          data-platform-list="all"
+          aria-label="All BOI ST#N platforms"
+        ></div>
+      </div>
+      <div class="footer-links">
+        <div>
+          <h3>Explore</h3>
+          <a href="#music">Music</a>
+          <a href="#visuals">Videos</a>
+          <a href="#live">Shows</a>
+          <a href="#about">Story</a>
+        </div>
+        <div>
+          <h3>Streaming</h3>
+          <div data-platform-list="footer-streaming" aria-label="Footer streaming links"></div>
+        </div>
+        <div>
+          <h3>Community</h3>
+          <div data-platform-list="footer-social" aria-label="Footer social links"></div>
+        </div>
+      </div>
+    </footer>
+
+    <aside class="floating-socials" aria-label="Quick platform links">
+      <div data-platform-list="floating"></div>
+    </aside>
+
+    <aside class="floating-player" aria-label="Audio visual player">
+      <button class="player-toggle" type="button" aria-label="Play current track">
+        <span></span>
+      </button>
+      <div class="player-meta">
+        <strong id="current-track">Half Heart</strong>
+        <small>letter preview</small>
+      </div>
+      <div class="waveform" aria-hidden="true">
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+      </div>
+    </aside>
+
+    <script src="script.js"></script>
+  </body>
+</html>

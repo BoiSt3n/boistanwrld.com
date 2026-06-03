@@ -1,0 +1,40 @@
+import type { FastifyPluginAsync } from "fastify";
+import { redis } from "../lib/redis.js";
+
+export const realtimeRoutes: FastifyPluginAsync = async (app) => {
+  app.get("/announcements", async (request, reply) => {
+    reply.raw.writeHead(200, {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+    });
+
+    const send = (event: string, data: unknown) => {
+      reply.raw.write(`event: ${event}\n`);
+      reply.raw.write(`data: ${JSON.stringify(data)}\n\n`);
+    };
+
+    send("ready", { ok: true, time: new Date().toISOString() });
+
+    if (!redis) {
+      const interval = setInterval(() => {
+        send("heartbeat", { time: new Date().toISOString() });
+      }, 30_000);
+
+      request.raw.on("close", () => clearInterval(interval));
+      return reply;
+    }
+
+    const subscriber = redis.duplicate();
+    await subscriber.connect().catch(() => undefined);
+    await subscriber.subscribe("boi-stn:announcements");
+    subscriber.on("message", (_channel: string, message: string) => send("announcement", JSON.parse(message)));
+
+    request.raw.on("close", async () => {
+      await subscriber.unsubscribe("boi-stn:announcements").catch(() => undefined);
+      subscriber.disconnect();
+    });
+
+    return reply;
+  });
+};

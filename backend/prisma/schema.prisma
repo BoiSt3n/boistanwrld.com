@@ -1,0 +1,1483 @@
+// ============================================================
+//  BOI ST#N — Production-Grade Prisma Schema
+//  Architecture: PostgreSQL + Prisma + Redis + Cloudinary
+//  Version: 2.0.0
+//  Domains: Admin · Artist · Releases · Songs · Videos ·
+//           Gallery · Events · News · Fans · Contact ·
+//           Analytics · Merch · UserAccounts
+// ============================================================
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["fullTextSearchPostgres"]
+}
+
+datasource db {
+  provider = "postgresql"
+  // url and directUrl are now configured in prisma.config.ts (Prisma 7+)
+}
+
+// ============================================================
+//  GLOBAL ENUMS
+// ============================================================
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  EDITOR
+  VIEWER
+}
+
+enum Permission {
+  MANAGE_USERS
+  MANAGE_CONTENT
+  MANAGE_RELEASES
+  MANAGE_EVENTS
+  MANAGE_MEDIA
+  MANAGE_ANALYTICS
+  MANAGE_FANS
+  MANAGE_MERCH
+  MANAGE_SETTINGS
+  VIEW_ANALYTICS
+  VIEW_FANS
+}
+
+enum ReleaseType {
+  ALBUM
+  SINGLE
+  EP
+  MIXTAPE
+  COMPILATION
+}
+
+enum ReleaseStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+  AUDIO
+  EMBED
+  DOCUMENT
+}
+
+enum VisualType {
+  HERO
+  LIFESTYLE
+  STUDIO
+  PERFORMANCE
+  EDITORIAL
+  PRESS
+  COVER_ART
+  MUSIC_VIDEO
+  BEHIND_THE_SCENES
+  BACKDROP
+  ARTWORK
+  MERCHANDISE
+}
+
+enum VideoType {
+  MUSIC_VIDEO
+  VISUALIZER
+  BEHIND_THE_SCENES
+  PERFORMANCE
+  INTERVIEW
+  DOCUMENTARY
+  LYRIC_VIDEO
+  SHORT
+}
+
+enum VideoStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum EventType {
+  CONCERT
+  CAMPUS_TOUR
+  FESTIVAL
+  MEET_AND_GREET
+  LISTENING_PARTY
+  ALBUM_LAUNCH
+  PRESS_EVENT
+  VIRTUAL
+}
+
+enum EventStatus {
+  DRAFT
+  ANNOUNCED
+  SOLD_OUT
+  POSTPONED
+  COMPLETED
+  CANCELLED
+}
+
+enum NewsCategory {
+  ANNOUNCEMENT
+  RELEASE
+  EVENT
+  PRESS
+  INTERVIEW
+  COLLABORATION
+  AWARD
+  GENERAL
+}
+
+enum NewsStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ContactType {
+  BOOKING
+  COLLABORATION
+  PRESS
+  LICENSING
+  GENERAL
+  FAN_MESSAGE
+}
+
+enum ContactStatus {
+  UNREAD
+  READ
+  IN_PROGRESS
+  RESOLVED
+  ARCHIVED
+}
+
+enum SubscriberStatus {
+  PENDING
+  CONFIRMED
+  UNSUBSCRIBED
+  BOUNCED
+}
+
+/// Social platform enum — for artist social links only (stable set)
+/// Streaming platforms use the StreamingPlatform relational table instead
+enum LinkPlatform {
+  SPOTIFY
+  APPLE_MUSIC
+  YOUTUBE_MUSIC
+  SOUNDCLOUD
+  DEEZER
+  TIDAL
+  BOOMPLAY
+  YOUTUBE
+  INSTAGRAM
+  TIKTOK
+  X
+  FACEBOOK
+  THREADS
+  SNAPCHAT
+  WEBSITE
+  LINKTREE
+  CUSTOM
+}
+
+enum AnalyticsEventType {
+  PAGE_VIEW
+  STREAM_CLICK
+  SOCIAL_CLICK
+  VIDEO_PLAY
+  VIDEO_PAUSE
+  VIDEO_COMPLETE
+  MEDIA_VIEW
+  FAN_SIGNUP
+  EVENT_INTEREST
+  PLAYER_PREVIEW
+  SONG_LIKE
+  RELEASE_VIEW
+  NEWS_VIEW
+  SHARE
+  MERCH_VIEW
+  MERCH_ADD_CART
+  MERCH_PURCHASE
+  SEARCH
+  NOTIFICATION_CLICK
+  DOWNLOAD
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  OUT_OF_STOCK
+  ARCHIVED
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  REFUNDED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum FanAccountStatus {
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+enum MembershipTier {
+  FREE
+  SUPPORTER
+  INSIDER
+  VIP
+}
+
+enum NotificationType {
+  NEW_RELEASE
+  UPCOMING_EVENT
+  NEWS_POST
+  NEWSLETTER
+  MERCH_DROP
+  EXCLUSIVE
+  SYSTEM
+}
+
+// ============================================================
+//  1. ADMIN & ACCESS CONTROL
+// ============================================================
+
+/// Admin and editor accounts with fine-grained RBAC
+model User {
+  id               String       @id @default(cuid())
+  email            String       @unique
+  name             String?
+  passwordHash     String
+  role             UserRole     @default(EDITOR)
+  permissions      Permission[] @default([])
+  isActive         Boolean      @default(true)
+  twoFactorSecret  String?
+  twoFactorEnabled Boolean      @default(false)
+  lastLoginAt      DateTime?
+  lastLoginIp      String?
+  loginCount       Int          @default(0)
+  // Soft delete
+  deletedAt        DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  auditLogs AdminAuditLog[]
+  sessions  AdminSession[]
+
+  @@index([email])
+  @@index([role, isActive])
+  @@index([deletedAt])
+  @@map("users")
+}
+
+/// Active JWT sessions for admin users
+model AdminSession {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  ip        String?
+  userAgent String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tokenHash])
+  @@index([expiresAt])
+  @@map("admin_sessions")
+}
+
+/// Immutable audit trail — every significant admin action
+model AdminAuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actorEmail String? // snapshot in case user is deleted
+  action     String // e.g. "CREATE_RELEASE", "DELETE_SONG"
+  entity     String // e.g. "Release", "Song"
+  entityId   String?
+  ip         String?
+  userAgent  String?
+  before     Json? // previous state snapshot
+  after      Json? // new state snapshot
+  meta       Json?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entity, entityId])
+  @@index([actorId])
+  @@index([createdAt])
+  @@map("admin_audit_logs")
+}
+
+// ============================================================
+//  2. ARTIST PROFILE
+// ============================================================
+
+/// Singleton-style artist profile — only one active record
+model ArtistProfile {
+  id           String   @id @default(cuid())
+  stageName    String   @default("BOI ST#N")
+  realName     String?
+  email        String?
+  phone        String?
+  label        String?
+  manager      String?
+  managerEmail String?
+  managerPhone String?
+  origin       String?
+  genre        String[] @default([])
+  bio          String? // full biography
+  shortBio     String? // 1-2 sentence tagline
+  pressKit     Json? // structured press kit data
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  socialLinks    ArtistSocialLink[]
+  streamingLinks ArtistStreamingLink[]
+  pressAssets    ArtistPressAsset[]
+
+  @@map("artist_profile")
+}
+
+// ============================================================
+//  STREAMING PLATFORM REGISTRY
+//  Admin-configurable — no schema changes needed to add platforms
+// ============================================================
+
+/// Central streaming platform registry
+/// Adding a new platform (Apple Music, Deezer, etc.) requires
+/// only inserting a row here — no schema or code changes needed.
+model StreamingPlatform {
+  id             String   @id @default(cuid())
+  name           String   // "Apple Music", "Spotify", "Boomplay"
+  slug           String   @unique // "apple-music", "spotify", "boomplay"
+  icon           String?  // icon class or asset name e.g. "si-applemusic"
+  color          String?  // brand hex color e.g. "#FC3C44"
+  category       String   @default("streaming") // "streaming" | "social" | "other"
+  embedSupported Boolean  @default(false)
+  /// Embed URL template — use {id} as placeholder for the album/track ID
+  /// e.g. "https://embed.music.apple.com/gb/album/{id}"
+  embedTemplate  String?
+  /// Store URL template — use {id} as placeholder
+  /// e.g. "https://open.spotify.com/album/{id}"
+  urlTemplate    String?
+  isActive       Boolean  @default(true)
+  sortOrder      Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Relations
+  streamingLinks     StreamingLink[]
+  artistStreamLinks  ArtistStreamingLink[]
+  platformLinks      PlatformLink[]
+
+  @@index([category, isActive, sortOrder])
+  @@index([slug])
+  @@map("streaming_platforms")
+}
+
+model ArtistSocialLink {
+
+  id        String         @id @default(cuid())
+  profileId String
+  platform  LinkPlatform
+  url       String
+  handle    String?
+  followers Int?
+  isActive  Boolean        @default(true)
+  sortOrder Int            @default(0)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  profile ArtistProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, platform])
+  @@index([profileId, isActive, sortOrder])
+  @@map("artist_social_links")
+}
+
+/// Artist-level streaming platform links (profile page)
+/// Platform identity comes from StreamingPlatform relational table
+model ArtistStreamingLink {
+  id         String   @id @default(cuid())
+  profileId  String
+  platformId String
+  url        String
+  isActive   Boolean  @default(true)
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  profile  ArtistProfile     @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  platform StreamingPlatform @relation(fields: [platformId], references: [id])
+
+  @@unique([profileId, platformId])
+  @@index([profileId, isActive, sortOrder])
+  @@map("artist_streaming_links")
+}
+
+model ArtistPressAsset {
+  id          String   @id @default(cuid())
+  profileId   String
+  assetId     String
+  title       String?
+  description String?
+  category    String? // "headshot", "promo", "logo", "bio_pdf"
+  isPublic    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  profile ArtistProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  asset   MediaAsset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, category])
+  @@map("artist_press_assets")
+}
+
+// ============================================================
+//  3. MEDIA ASSETS (Central Storage Registry)
+// ============================================================
+
+/// Central registry for all uploaded media (Cloudinary / Supabase)
+model MediaAsset {
+  id           String      @id @default(cuid())
+  type         MediaType
+  visualType   VisualType?
+  provider     String // "cloudinary" | "supabase" | "youtube" | "vimeo"
+  publicId     String? // provider's asset ID
+  url          String
+  secureUrl    String?
+  thumbnailUrl String?
+  alt          String?
+  caption      String?
+  width        Int?
+  height       Int?
+  durationSec  Int?
+  bytes        Int?
+  mimeType     String?
+  blurHash     String? // for progressive image loading
+  colors       Json? // dominant color palette for theming
+  metadata     Json? // arbitrary provider metadata
+  tags         String[]    @default([])
+  folderId     String?
+  // Soft delete
+  deletedAt    DateTime?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  folder        MediaFolder?       @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  heroContent   HeroContent[]
+  releases      Release[]
+  songs         Song[]
+  visuals       Visual[]
+  videos        Video[]
+  newsArticles  NewsArticle[]
+  eventAssets   EventAsset[]
+  pressAssets   ArtistPressAsset[]
+  productImages ProductImage[]
+  notifications Notification[]
+
+  @@index([type, visualType])
+  @@index([provider, publicId])
+  @@index([createdAt])
+  @@index([deletedAt])
+  @@index([folderId])
+  @@map("media_assets")
+}
+
+/// Organize media into logical folders
+model MediaFolder {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  parentId    String?
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  parent   MediaFolder?  @relation("FolderTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children MediaFolder[] @relation("FolderTree")
+  assets   MediaAsset[]
+
+  @@index([parentId])
+  @@map("media_folders")
+}
+
+// ============================================================
+//  4. HERO & SITE CONTENT
+// ============================================================
+
+model HeroContent {
+  id               String   @id @default(cuid())
+  eyebrow          String   @default("Every song is a letter to someone.")
+  title            String   @default("BOI ST#N")
+  subtitle         String   @default("For the things we feel but don't know how to say.")
+  body             String
+  primaryCtaText   String   @default("Listen Now")
+  primaryCtaHref   String   @default("#music")
+  secondaryCtaText String?  @default("Enter The World")
+  secondaryCtaHref String?  @default("#world")
+  mediaAssetId     String?
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  mediaAsset MediaAsset? @relation(fields: [mediaAssetId], references: [id], onDelete: SetNull)
+
+  @@index([isActive])
+  @@map("hero_content")
+}
+
+// ============================================================
+//  5. RELEASES (Albums · Singles · EPs · Mixtapes)
+// ============================================================
+
+model Release {
+  id              String        @id @default(cuid())
+  slug            String        @unique
+  title           String
+  subtitle        String?
+  description     String?
+  type            ReleaseType   @default(SINGLE)
+  status          ReleaseStatus @default(DRAFT)
+  releaseDate     DateTime?
+  recordLabel     String?
+  upcCode         String? // UPC barcode for distribution
+  isrcPrefix      String? // ISRC prefix for tracks
+  coverAssetId    String?
+  backdropAssetId String?
+  featured        Boolean       @default(false)
+  featuredOrder   Int?
+  sortOrder       Int           @default(0)
+  // Full-text search
+  searchVector    String? // tsvector stored as text for migration compat
+  // Soft delete
+  deletedAt       DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  coverAsset MediaAsset?     @relation(fields: [coverAssetId], references: [id], onDelete: SetNull)
+  songs      Song[]
+  links      StreamingLink[]
+  snippets   LyricSnippet[]
+  tags       ReleaseTag[]
+  credits    ReleaseCredit[]
+
+  @@index([status, releaseDate])
+  @@index([type, status])
+  @@index([featured, featuredOrder])
+  @@index([deletedAt])
+  @@map("releases")
+}
+
+/// Many-to-many tags for releases — "afrobeats", "love", "faith"
+model ReleaseTag {
+  releaseId String
+  tag       String
+
+  release Release @relation(fields: [releaseId], references: [id], onDelete: Cascade)
+
+  @@id([releaseId, tag])
+  @@index([tag])
+  @@map("release_tags")
+}
+
+model ReleaseCredit {
+  id        String   @id @default(cuid())
+  releaseId String
+  name      String
+  role      String // "Executive Producer", "Mixed by", "Artwork by"
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  release Release @relation(fields: [releaseId], references: [id], onDelete: Cascade)
+
+  @@index([releaseId])
+  @@map("release_credits")
+}
+
+// ============================================================
+//  6. SONGS
+// ============================================================
+
+model Song {
+  id               String    @id @default(cuid())
+  releaseId        String
+  title            String
+  featuringArtists String[]  @default([])
+  durationSec      Int?
+  trackNumber      Int       @default(1)
+  discNumber       Int       @default(1)
+  previewUrl       String?
+  audioAssetId     String?
+  lyrics           String?
+  isExplicit       Boolean   @default(false)
+  isrcCode         String? // International Standard Recording Code
+  // Soft delete
+  deletedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  release    Release         @relation(fields: [releaseId], references: [id], onDelete: Cascade)
+  audioAsset MediaAsset?     @relation(fields: [audioAssetId], references: [id], onDelete: SetNull)
+  links      StreamingLink[]
+  credits    SongCredit[]
+  videos     Video[]
+
+  @@index([releaseId, discNumber, trackNumber])
+  @@index([deletedAt])
+  @@map("songs")
+}
+
+model SongCredit {
+  id        String   @id @default(cuid())
+  songId    String
+  name      String
+  role      String // "Produced by", "Written by", "Recorded at"
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  song Song @relation(fields: [songId], references: [id], onDelete: Cascade)
+
+  @@index([songId])
+  @@map("song_credits")
+}
+
+/// Per-release or per-song streaming platform links
+/// Platform identity is relational — add new platforms via admin, no schema changes needed
+model StreamingLink {
+  id         String   @id @default(cuid())
+  platformId String
+  url        String
+  embedUrl   String?  // embed-specific URL (e.g. Apple Music embed differs from store URL)
+  releaseId  String?
+  songId     String?
+  isPrimary  Boolean  @default(false)
+  sortOrder  Int      @default(0)
+  clickCount Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  platform StreamingPlatform @relation(fields: [platformId], references: [id])
+  release  Release?          @relation(fields: [releaseId], references: [id], onDelete: Cascade)
+  song     Song?             @relation(fields: [songId], references: [id], onDelete: Cascade)
+
+  @@unique([releaseId, platformId])
+  @@unique([songId, platformId])
+  @@index([releaseId, isPrimary])
+  @@index([songId, isPrimary])
+  @@map("streaming_links")
+}
+
+// ============================================================
+//  7. VIDEOS
+// ============================================================
+
+model Video {
+  id               String      @id @default(cuid())
+  slug             String      @unique
+  title            String
+  description      String?
+  type             VideoType   @default(MUSIC_VIDEO)
+  status           VideoStatus @default(DRAFT)
+  // Source (YouTube / Vimeo embed OR Cloudinary asset)
+  embedUrl         String? // YouTube/Vimeo iframe src
+  videoAssetId     String? // self-hosted via Cloudinary
+  thumbnailAssetId String?
+  songId           String? // optional link to song
+  durationSec      Int?
+  viewCount        Int         @default(0)
+  featured         Boolean     @default(false)
+  publishedAt      DateTime?
+  // Soft delete
+  deletedAt        DateTime?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  videoAsset MediaAsset? @relation(fields: [videoAssetId], references: [id], onDelete: SetNull)
+  song       Song?       @relation(fields: [songId], references: [id], onDelete: SetNull)
+  tags       VideoTag[]
+
+  @@index([status, publishedAt])
+  @@index([type, status])
+  @@index([featured])
+  @@index([deletedAt])
+  @@map("videos")
+}
+
+model VideoTag {
+  videoId String
+  tag     String
+
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@id([videoId, tag])
+  @@index([tag])
+  @@map("video_tags")
+}
+
+// ============================================================
+//  8. GALLERY
+// ============================================================
+
+model GallerySection {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  description String?
+  sortOrder   Int      @default(0)
+  isPublished Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  visuals Visual[]
+
+  @@index([isPublished, sortOrder])
+  @@map("gallery_sections")
+}
+
+model Visual {
+  id          String     @id @default(cuid())
+  sectionId   String?
+  assetId     String
+  type        VisualType
+  title       String
+  caption     String?
+  sortOrder   Int        @default(0)
+  isFeatured  Boolean    @default(false)
+  isPublished Boolean    @default(false)
+  // Soft delete
+  deletedAt   DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  section GallerySection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  asset   MediaAsset      @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@index([type, isPublished, sortOrder])
+  @@index([sectionId, sortOrder])
+  @@index([isFeatured])
+  @@index([deletedAt])
+  @@map("visuals")
+}
+
+// ============================================================
+//  9. EVENTS
+// ============================================================
+
+model Event {
+  id          String      @id @default(cuid())
+  slug        String      @unique
+  title       String
+  description String?
+  type        EventType   @default(CONCERT)
+  status      EventStatus @default(DRAFT)
+  // Location
+  venue       String?
+  address     String?
+  city        String
+  state       String?
+  country     String      @default("Nigeria")
+  coordinates Json? // { lat, lng } for maps
+  // Schedule
+  startsAt    DateTime
+  endsAt      DateTime?
+  timezone    String      @default("Africa/Lagos")
+  // Ticketing
+  ticketUrl   String?
+  ticketPrice Json? // { currency, min, max, tiers: [] }
+  isFree      Boolean     @default(false)
+  capacity    Int?
+  // Meta
+  featured    Boolean     @default(false)
+  // Soft delete
+  deletedAt   DateTime?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  assets EventAsset[]
+  tags   EventTag[]
+  rsvps  EventRSVP[]
+
+  @@index([status, startsAt])
+  @@index([type, status])
+  @@index([featured])
+  @@index([city, country])
+  @@index([deletedAt])
+  @@map("events")
+}
+
+model EventAsset {
+  id        String   @id @default(cuid())
+  eventId   String
+  assetId   String
+  isPrimary Boolean  @default(false)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  event Event      @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  asset MediaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
+  @@map("event_assets")
+}
+
+model EventTag {
+  eventId String
+  tag     String
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, tag])
+  @@index([tag])
+  @@map("event_tags")
+}
+
+/// Fan RSVPs / interest registrations for events
+model EventRSVP {
+  id        String   @id @default(cuid())
+  eventId   String
+  email     String
+  name      String?
+  phone     String?
+  createdAt DateTime @default(now())
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, email])
+  @@index([eventId])
+  @@map("event_rsvps")
+}
+
+// ============================================================
+//  10. NEWS & ANNOUNCEMENTS
+// ============================================================
+
+model NewsArticle {
+  id           String       @id @default(cuid())
+  slug         String       @unique
+  title        String
+  excerpt      String?
+  body         String
+  category     NewsCategory @default(ANNOUNCEMENT)
+  status       NewsStatus   @default(DRAFT)
+  coverAssetId String?
+  isPinned     Boolean      @default(false)
+  publishedAt  DateTime?
+  // Soft delete
+  deletedAt    DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  coverAsset MediaAsset? @relation(fields: [coverAssetId], references: [id], onDelete: SetNull)
+  tags       NewsTag[]
+
+  @@index([status, publishedAt])
+  @@index([category, status])
+  @@index([isPinned])
+  @@index([deletedAt])
+  @@map("news_articles")
+}
+
+model NewsTag {
+  articleId String
+  tag       String
+
+  article NewsArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@id([articleId, tag])
+  @@index([tag])
+  @@map("news_tags")
+}
+
+/// Short banner announcements (site-wide ticker / popup)
+model Announcement {
+  id          String    @id @default(cuid())
+  title       String
+  body        String
+  ctaText     String?
+  ctaHref     String?
+  style       String    @default("info") // "info" | "warning" | "promo"
+  startsAt    DateTime?
+  endsAt      DateTime?
+  isPublished Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([isPublished, startsAt, endsAt])
+  @@map("announcements")
+}
+
+// ============================================================
+//  11. LYRIC SNIPPETS (Homepage feature)
+// ============================================================
+
+model LyricSnippet {
+  id          String   @id @default(cuid())
+  releaseId   String?
+  title       String
+  body        String
+  sortOrder   Int      @default(0)
+  isPublished Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  release Release? @relation(fields: [releaseId], references: [id], onDelete: SetNull)
+
+  @@index([isPublished, sortOrder])
+  @@map("lyric_snippets")
+}
+
+// ============================================================
+//  12. FEATURED CONTENT SLOTS
+// ============================================================
+
+model FeaturedContent {
+  id        String    @id @default(cuid())
+  slot      String // "homepage_hero", "music_spotlight", "video_pick"
+  entity    String // "Release", "Video", "News", "Event"
+  entityId  String
+  sortOrder Int       @default(0)
+  startsAt  DateTime?
+  endsAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([slot, sortOrder])
+  @@index([entity, entityId])
+  @@map("featured_content")
+}
+
+// ============================================================
+//  13. PLATFORM LINKS (Global social / streaming links)
+// ============================================================
+
+/// Global footer/bio platform links (both streaming + social)
+/// Streaming entries link to StreamingPlatform for rich metadata
+/// Social entries use the icon + label fields directly
+model PlatformLink {
+  id         String    @id @default(cuid())
+  platformId String?   // FK to StreamingPlatform (streaming entries only)
+  label      String
+  url        String
+  icon       String?   // icon identifier for social entries without a StreamingPlatform record
+  category   String    // "streaming" | "social" | "other"
+  sortOrder  Int       @default(0)
+  isActive   Boolean   @default(true)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  platform StreamingPlatform? @relation(fields: [platformId], references: [id])
+
+  @@index([category, isActive, sortOrder])
+  @@index([platformId])
+  @@map("platform_links")
+}
+
+// ============================================================
+//  14. FAN COMMUNITY & NEWSLETTER
+// ============================================================
+
+model NewsletterSubscriber {
+  id             String           @id @default(cuid())
+  email          String           @unique
+  firstName      String?
+  lastName       String?
+  phone          String?
+  country        String?
+  source         String? // "website", "event", "instagram", "qr_code"
+  status         SubscriberStatus @default(PENDING)
+  consentAt      DateTime         @default(now())
+  confirmedAt    DateTime?
+  unsubscribedAt DateTime?
+  tags           String[]         @default([])
+  preferences    Json? // { music: true, events: true, merch: false }
+  // Double opt-in token
+  confirmToken   String?          @unique
+  confirmSentAt  DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  emailsSent NewsletterSend[]
+
+  @@index([status])
+  @@index([source])
+  @@index([createdAt])
+  @@map("newsletter_subscribers")
+}
+
+model NewsletterCampaign {
+  id          String    @id @default(cuid())
+  subject     String
+  previewText String?
+  body        String // HTML body
+  sentAt      DateTime?
+  openCount   Int       @default(0)
+  clickCount  Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  sends NewsletterSend[]
+
+  @@index([sentAt])
+  @@map("newsletter_campaigns")
+}
+
+model NewsletterSend {
+  id           String    @id @default(cuid())
+  campaignId   String
+  subscriberId String
+  sentAt       DateTime  @default(now())
+  openedAt     DateTime?
+  clickedAt    DateTime?
+
+  campaign   NewsletterCampaign   @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  subscriber NewsletterSubscriber @relation(fields: [subscriberId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, subscriberId])
+  @@index([campaignId])
+  @@index([subscriberId])
+  @@map("newsletter_sends")
+}
+
+// ============================================================
+//  15. CONTACT REQUESTS
+// ============================================================
+
+model ContactRequest {
+  id           String        @id @default(cuid())
+  type         ContactType   @default(GENERAL)
+  status       ContactStatus @default(UNREAD)
+  name         String
+  email        String
+  phone        String?
+  company      String?
+  subject      String?
+  message      String
+  // Inquiry-specific fields
+  eventDate    DateTime? // for booking inquiries
+  budget       String? // for booking/collab
+  referrer     String? // how they found us
+  // Admin handling
+  assignedTo   String?
+  internalNote String?
+  resolvedAt   DateTime?
+  // Anti-spam
+  honeypot     String? // must be empty
+  ip           String?
+  userAgent    String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([type, status])
+  @@index([status, createdAt])
+  @@index([email])
+  @@map("contact_requests")
+}
+
+// ============================================================
+//  16. ANALYTICS
+// ============================================================
+
+model AnalyticsEvent {
+  id           String             @id @default(cuid())
+  type         AnalyticsEventType
+  path         String?
+  entity       String? // "Release", "Video", "Event"
+  entityId     String?
+  referrer     String?
+  utm_source   String?
+  utm_medium   String?
+  utm_campaign String?
+  source       String?
+  country      String?
+  region       String?
+  city         String?
+  device       String? // "desktop" | "mobile" | "tablet"
+  browser      String?
+  os           String?
+  sessionId    String?
+  visitorHash  String? // hashed fingerprint (no PII)
+  duration     Int? // seconds spent (for page views)
+  meta         Json?
+  createdAt    DateTime           @default(now())
+
+  // No updatedAt — analytics are immutable
+
+  @@index([type, createdAt])
+  @@index([entity, entityId])
+  @@index([sessionId])
+  @@index([visitorHash])
+  @@index([createdAt])
+  @@map("analytics_events")
+}
+
+/// Pre-aggregated daily metrics — updated by cron job for fast dashboards
+model AnalyticsDailySummary {
+  id             String   @id @default(cuid())
+  date           DateTime // truncated to day
+  entity         String? // null = site-wide
+  entityId       String?
+  pageViews      Int      @default(0)
+  streamClicks   Int      @default(0)
+  videoPlays     Int      @default(0)
+  socialClicks   Int      @default(0)
+  fanSignups     Int      @default(0)
+  uniqueVisitors Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([date, entity, entityId])
+  @@index([date])
+  @@index([entity, entityId])
+  @@map("analytics_daily_summaries")
+}
+
+// ============================================================
+//  17. NOTIFICATIONS (Real-time push)
+// ============================================================
+
+model Notification {
+  id             String           @id @default(cuid())
+  type           NotificationType
+  title          String
+  body           String
+  imageAssetId   String?
+  ctaUrl         String?
+  scheduledAt    DateTime?
+  sentAt         DateTime?
+  // Target — can be ALL subscribers or specific tags
+  targetTags     String[]         @default([])
+  targetAll      Boolean          @default(true)
+  recipientCount Int              @default(0)
+  openCount      Int              @default(0)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  imageAsset MediaAsset? @relation(fields: [imageAssetId], references: [id], onDelete: SetNull)
+
+  @@index([type, scheduledAt])
+  @@index([sentAt])
+  @@map("notifications")
+}
+
+// ============================================================
+//  18. MERCH STORE (Future — schema ready now)
+// ============================================================
+
+model ProductCategory {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  description String?
+  parentId    String?
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  parent   ProductCategory?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children ProductCategory[] @relation("CategoryTree")
+  products Product[]
+
+  @@index([parentId])
+  @@map("product_categories")
+}
+
+model Product {
+  id            String        @id @default(cuid())
+  slug          String        @unique
+  categoryId    String?
+  name          String
+  description   String?
+  status        ProductStatus @default(DRAFT)
+  basePrice     Decimal       @db.Decimal(10, 2)
+  currency      String        @default("NGN")
+  sku           String?       @unique
+  // Physical product
+  weight        Float? // kg
+  dimensions    Json? // { l, w, h } in cm
+  // Digital product
+  isDigital     Boolean       @default(false)
+  downloadUrl   String?
+  // Inventory
+  trackStock    Boolean       @default(true)
+  totalStock    Int           @default(0)
+  reservedStock Int           @default(0)
+  lowStockAlert Int           @default(5)
+  // SEO
+  metaTitle     String?
+  metaDesc      String?
+  // Soft delete
+  deletedAt     DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  category   ProductCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  variants   ProductVariant[]
+  images     ProductImage[]
+  orderItems OrderItem[]
+
+  @@index([status, categoryId])
+  @@index([deletedAt])
+  @@map("products")
+}
+
+model ProductVariant {
+  id         String   @id @default(cuid())
+  productId  String
+  name       String // "Large / Black", "Size M"
+  sku        String?  @unique
+  price      Decimal? @db.Decimal(10, 2) // overrides base price if set
+  stock      Int      @default(0)
+  attributes Json? // { size: "L", color: "Black" }
+  sortOrder  Int      @default(0)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  orderItems OrderItem[]
+
+  @@index([productId])
+  @@map("product_variants")
+}
+
+model ProductImage {
+  id        String   @id @default(cuid())
+  productId String
+  assetId   String
+  isPrimary Boolean  @default(false)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  product Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  asset   MediaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@map("product_images")
+}
+
+model Order {
+  id              String        @id @default(cuid())
+  orderNumber     String        @unique // human-readable e.g. "BSN-00042"
+  fanAccountId    String? // null for guest orders
+  status          OrderStatus   @default(PENDING)
+  paymentStatus   PaymentStatus @default(PENDING)
+  // Financials
+  subtotal        Decimal       @db.Decimal(10, 2)
+  discountAmount  Decimal       @default(0) @db.Decimal(10, 2)
+  shippingAmount  Decimal       @default(0) @db.Decimal(10, 2)
+  taxAmount       Decimal       @default(0) @db.Decimal(10, 2)
+  total           Decimal       @db.Decimal(10, 2)
+  currency        String        @default("NGN")
+  // Customer info (snapshot)
+  customerEmail   String
+  customerName    String
+  customerPhone   String?
+  // Shipping
+  shippingAddress Json? // full address snapshot
+  trackingNumber  String?
+  shippedAt       DateTime?
+  deliveredAt     DateTime?
+  // Payment
+  paymentMethod   String? // "paystack", "flutterwave", "stripe"
+  paymentRef      String?       @unique
+  paidAt          DateTime?
+  // Notes
+  customerNote    String?
+  internalNote    String?
+  // Soft delete (refund/cancel)
+  cancelledAt     DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  fanAccount FanAccount? @relation(fields: [fanAccountId], references: [id], onDelete: SetNull)
+  items      OrderItem[]
+  payments   Payment[]
+
+  @@index([fanAccountId])
+  @@index([status, paymentStatus])
+  @@index([customerEmail])
+  @@index([orderNumber])
+  @@index([createdAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id          String   @id @default(cuid())
+  orderId     String
+  productId   String
+  variantId   String?
+  // Snapshot at time of order
+  productName String
+  variantName String?
+  unitPrice   Decimal  @db.Decimal(10, 2)
+  quantity    Int
+  totalPrice  Decimal  @db.Decimal(10, 2)
+  createdAt   DateTime @default(now())
+
+  order   Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
+  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@index([productId])
+  @@map("order_items")
+}
+
+model Payment {
+  id          String        @id @default(cuid())
+  orderId     String
+  amount      Decimal       @db.Decimal(10, 2)
+  currency    String        @default("NGN")
+  status      PaymentStatus @default(PENDING)
+  method      String // "paystack", "stripe", "manual"
+  externalRef String?       @unique // payment gateway reference
+  gatewayData Json? // raw gateway response
+  processedAt DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([status])
+  @@map("payments")
+}
+
+// ============================================================
+//  19. FUTURE USER ACCOUNTS (Fan Accounts)
+// ============================================================
+
+model FanAccount {
+  id              String           @id @default(cuid())
+  email           String           @unique
+  username        String?          @unique
+  displayName     String?
+  passwordHash    String?
+  avatarUrl       String?
+  bio             String?
+  country         String?
+  phone           String?
+  status          FanAccountStatus @default(ACTIVE)
+  membership      MembershipTier   @default(FREE)
+  memberSince     DateTime?
+  // Auth
+  emailVerified   Boolean          @default(false)
+  emailVerifiedAt DateTime?
+  // OAuth providers
+  googleId        String?          @unique
+  appleId         String?          @unique
+  // Security
+  lastLoginAt     DateTime?
+  lastLoginIp     String?
+  // Soft delete
+  deletedAt       DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  sessions  FanSession[]
+  favorites FanFavorite[]
+  playlists FanPlaylist[]
+  orders    Order[]
+
+  @@index([email])
+  @@index([username])
+  @@index([status, membership])
+  @@index([deletedAt])
+  @@map("fan_accounts")
+}
+
+model FanSession {
+  id        String   @id @default(cuid())
+  fanId     String
+  tokenHash String   @unique
+  ip        String?
+  userAgent String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  fan FanAccount @relation(fields: [fanId], references: [id], onDelete: Cascade)
+
+  @@index([fanId])
+  @@index([expiresAt])
+  @@map("fan_sessions")
+}
+
+model FanFavorite {
+  id        String   @id @default(cuid())
+  fanId     String
+  entity    String // "Release", "Song", "Video", "Event"
+  entityId  String
+  createdAt DateTime @default(now())
+
+  fan FanAccount @relation(fields: [fanId], references: [id], onDelete: Cascade)
+
+  @@unique([fanId, entity, entityId])
+  @@index([fanId])
+  @@index([entity, entityId])
+  @@map("fan_favorites")
+}
+
+model FanPlaylist {
+  id          String   @id @default(cuid())
+  fanId       String
+  name        String
+  description String?
+  isPublic    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  fan   FanAccount        @relation(fields: [fanId], references: [id], onDelete: Cascade)
+  items FanPlaylistItem[]
+
+  @@index([fanId])
+  @@map("fan_playlists")
+}
+
+model FanPlaylistItem {
+  id         String   @id @default(cuid())
+  playlistId String
+  songId     String
+  sortOrder  Int      @default(0)
+  addedAt    DateTime @default(now())
+
+  playlist FanPlaylist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+
+  @@unique([playlistId, songId])
+  @@index([playlistId])
+  @@map("fan_playlist_items")
+}
+
+// ============================================================
+//  20. SITE SETTINGS (Key-Value Store)
+// ============================================================
+
+model SiteSetting {
+  key       String   @id // e.g. "maintenance_mode", "featured_release_id"
+  value     Json
+  group     String? // "general", "seo", "social", "analytics"
+  isPublic  Boolean  @default(false) // expose to public API?
+  updatedAt DateTime @updatedAt
+
+  @@index([group])
+  @@map("site_settings")
+}
