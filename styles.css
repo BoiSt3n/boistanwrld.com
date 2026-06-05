@@ -1052,7 +1052,7 @@ h3 {
 
 .album-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
   gap: 18px;
 }
 
@@ -2311,4 +2311,52 @@ figcaption {
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
   }
+}
+
+/* Custom enhancements based on official X/Twitter alignment */
+.track-smartlink-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 8px 16px;
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  border-radius: 999px;
+  color: var(--gold);
+  background: rgba(212, 175, 55, 0.08);
+  font-family: var(--font-main);
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  text-decoration: none;
+  letter-spacing: 0.05em;
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease, background-color 180ms ease, color 180ms ease;
+  margin-top: 14px;
+}
+
+.track-smartlink-btn:hover {
+  transform: translateY(-2px);
+  border-color: rgba(56, 130, 246, 0.72);
+  background: rgba(56, 130, 246, 0.08);
+  color: var(--text);
+  box-shadow: 0 0 20px rgba(56, 130, 246, 0.2);
+}
+
+.footer-booking {
+  margin: 14px 0;
+  font-size: 0.86rem;
+  color: var(--gold);
+}
+
+.footer-booking a {
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 700;
+  transition: color 180ms ease, border-bottom-color 180ms ease;
+  border-bottom: 1px dashed rgba(212, 175, 55, 0.4);
+}
+
+.footer-booking a:hover {
+  color: var(--gold);
+  border-bottom-color: var(--gold);
 }

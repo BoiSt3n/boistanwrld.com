@@ -11,7 +11,7 @@ const defaultPlatformLinks = [
     id: "instagram",
     label: "Instagram",
     category: "social",
-    url: "https://www.instagram.com/@lettersfromboistn",
+    url: "https://www.instagram.com/lettersfromboistn",
     accent: "#e4405f",
   },
   {
@@ -25,14 +25,21 @@ const defaultPlatformLinks = [
     id: "x",
     label: "X (Twitter)",
     category: "social",
-    url: "https://x.com/@letterfroboistn",
+    url: "https://x.com/letterfroboistn",
     accent: "#f5f7fb",
+  },
+  {
+    id: "linktree",
+    label: "Linktree",
+    category: "social",
+    url: "https://linktr.ee/lettersfromboi_stn",
+    accent: "#39e09b",
   },
   {
     id: "facebook",
     label: "Facebook",
     category: "social",
-    url: "https://www.facebook.com/@lettersfromboistn",
+    url: "https://www.facebook.com/lettersfromboistn",
     accent: "#1877f2",
   },
   {
@@ -133,7 +140,9 @@ const platformIconPaths = {
   deezer:
     '<path d="M3 15h3v4H3v-4Zm4 0h3v4H7v-4Zm4-4h3v8h-3v-8Zm4-3h3v11h-3V8Zm4 5h3v6h-3v-6ZM3 10h3v4H3v-4Zm4 1h3v3H7v-3Zm0-5h3v4H7V6Zm4 1h3v3h-3V7Z" />',
   tidal:
-    '<path d="m6.5 4 4 4-4 4-4-4 4-4Zm11 0 4 4-4 4-4-4 4-4ZM12 9.5l4 4-4 4-4-4 4-4Zm-5.5 5.5 4 4-4 4-4-4 4-4Zm11 0 4 4-4 4-4-4 4-4Z" />',
+    '<path d="m6.5 4 4 4-4 4-4-4 4-4Zm11 0 4 4-4 4-4-4 4-4ZM12 9.5l4 4-4 4-4-4 4-4Zm-5.5 5.5 4 4-4 4-4-4 4-4Zm11 0 4 4-4 4-4-4 4-4Z"   />',
+  linktree:
+    '<path d="m15.7603 6.829 4.6725-4.80317 2.712 2.77734-4.9012 4.67248h6.8944v3.85565h-6.9271l4.9339 4.7922-2.712 2.7229-6.6983-6.731-6.69829 6.731-2.712-2.712 4.93387-4.7923h-6.92703v-3.86645h6.89436l-4.9012-4.67248 2.712-2.77734 4.67249 4.80317v-6.829h4.0516zm-4.0516 12.0243h4.0516v9.1489h-4.0516z" />',
 };
 
 function getSpotifyEmbedUrl(url) {
@@ -167,7 +176,8 @@ window.boiPlatformLinks = platformLinks;
 
 function platformIcon(platformId) {
   const icon = platformIconPaths[platformId] || platformIconPaths.youtube;
-  return `<svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>`;
+  const viewBox = platformId === "linktree" ? "0 0 28 28" : "0 0 24 24";
+  return `<svg viewBox="${viewBox}" aria-hidden="true">${icon}</svg>`;
 }
 
 function getPlatformSet(kind) {
@@ -180,19 +190,19 @@ function getPlatformSet(kind) {
   }
 
   if (kind === "hero") {
-    return ["spotify", "apple-music", "youtube-music", "instagram", "tiktok", "youtube"]
+    return ["spotify", "apple-music", "linktree", "youtube-music", "instagram", "tiktok", "youtube"]
       .map((id) => platformLinks.find((platform) => platform.id === id))
       .filter(Boolean);
   }
 
   if (kind === "community") {
-    return ["instagram", "tiktok", "youtube", "x", "facebook"]
+    return ["instagram", "tiktok", "youtube", "x", "linktree", "facebook"]
       .map((id) => platformLinks.find((platform) => platform.id === id))
       .filter(Boolean);
   }
 
   if (kind === "floating") {
-    return ["instagram", "tiktok", "youtube", "spotify", "apple-music"]
+    return ["instagram", "tiktok", "youtube", "linktree", "spotify", "apple-music"]
       .map((id) => platformLinks.find((platform) => platform.id === id))
       .filter(Boolean);
   }
@@ -257,14 +267,71 @@ function renderPlatformLists() {
   });
 }
 
-function renderTrackLinks() {
+const trackOverrides = {
+  "DUTY & DESIRE": {
+    smartlink: "https://linkliv.com/duty-desire-single"
+  },
+  "STORM": {
+    smartlink: "https://linkliv.com/storm"
+  }
+};
+
+function renderTrackLinksForContainer(container, trackName, relLinks = null, relId = null) {
+  container.replaceChildren();
+  if (!trackName) return;
+  const normalizedName = trackName.toUpperCase();
+  const override = trackOverrides[normalizedName];
+
+  if (override && override.smartlink) {
+    const link = document.createElement("a");
+    link.className = "track-smartlink-btn";
+    link.href = override.smartlink;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.innerHTML = `<span>Stream Now</span>`;
+    
+    if (relId) {
+      link.addEventListener("click", () => {
+        trackBoiEvent({
+          type: "STREAM_CLICK",
+          entity: "Release",
+          entityId: relId,
+          meta: { platform: "smartlink" }
+        });
+      });
+    }
+    
+    container.append(link);
+    return;
+  }
+
   const trackPlatforms = ["spotify", "apple-music", "youtube-music", "soundcloud"]
     .map((id) => platformLinks.find((platform) => platform.id === id))
     .filter(Boolean);
 
+  trackPlatforms.forEach((p) => {
+    const customLink = relLinks?.find(l => l.platform.toLowerCase().replace("_", "-") === p.id);
+    const platUrl = customLink ? customLink.url : p.url;
+    const iconLink = createIconLink({ ...p, url: platUrl }, true);
+    
+    if (relId) {
+      iconLink.addEventListener("click", () => {
+        trackBoiEvent({
+          type: "STREAM_CLICK",
+          entity: "Release",
+          entityId: relId,
+          meta: { platform: p.id }
+        });
+      });
+    }
+    
+    container.append(iconLink);
+  });
+}
+
+function renderTrackLinks() {
   document.querySelectorAll("[data-track-links]").forEach((container) => {
-    container.replaceChildren();
-    trackPlatforms.forEach((platform) => container.append(createIconLink(platform, true)));
+    renderTrackLinksForContainer(container, container.dataset.trackLinks);
   });
 }
 
@@ -924,6 +991,14 @@ document.querySelector("#letter-copy")?.addEventListener("click", () => {
   });
 });
 
+document.querySelector("#letter-tweet")?.addEventListener("click", () => {
+  if (currentLetterIdx === -1 || lettersList.length === 0) return;
+  const letter = lettersList[currentLetterIdx].letter;
+  const tweetText = `"${letter}"\n\nSent from @letterfroboistn's world... boistanwrld.com`;
+  const tweetUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(tweetText)}`;
+  window.open(tweetUrl, "_blank", "noopener,noreferrer");
+});
+
 document.querySelector("#letter-share")?.addEventListener("click", () => {
   if (currentLetterIdx === -1 || lettersList.length === 0) return;
   const text = `"${lettersList[currentLetterIdx].letter}" — BOI ST#N`;
@@ -987,15 +1062,23 @@ async function integrateBackend() {
         TIKTOK: "#69c9d0",
         X: "#f5f7fb",
         FACEBOOK: "#1877f2",
+        LINKTREE: "#39e09b",
       };
       
-      const mappedPlatforms = data.platforms.map(p => ({
-        id: p.platform.toLowerCase().replace("_", "-"),
-        label: p.label,
-        category: p.category,
-        url: p.url,
-        accent: accentColors[p.platform] || "#d4af37"
-      }));
+      const mappedPlatforms = data.platforms.map(p => {
+        let cleanUrl = p.url;
+        const platId = p.platform.toLowerCase();
+        if (platId === "x" || platId === "instagram" || platId === "facebook") {
+          cleanUrl = cleanUrl.replace(/(x\.com|twitter\.com|instagram\.com|facebook\.com)\/@/, "$1/");
+        }
+        return {
+          id: platId.replace("_", "-"),
+          label: p.label,
+          category: p.category,
+          url: cleanUrl,
+          accent: accentColors[p.platform] || "#d4af37"
+        };
+      });
       
       window.boiPlatformLinks = mappedPlatforms;
       platformLinks.length = 0;
@@ -1108,26 +1191,8 @@ async function integrateBackend() {
           const trackPlatformsDiv = document.createElement("div");
           trackPlatformsDiv.className = "track-platforms";
           trackPlatformsDiv.setAttribute("aria-label", `Stream ${rel.title}`);
-          
-          const trackPlatforms = ["spotify", "apple-music", "youtube-music", "soundcloud"]
-            .map((id) => platformLinks.find((platform) => platform.id === id))
-            .filter(Boolean);
-          trackPlatforms.forEach((p) => {
-            const customLink = rel.links?.find(l => l.platform.toLowerCase().replace("_", "-") === p.id);
-            const platUrl = customLink ? customLink.url : p.url;
-            const iconLink = createIconLink({ ...p, url: platUrl }, true);
-            
-            iconLink.addEventListener("click", () => {
-              trackBoiEvent({
-                type: "STREAM_CLICK",
-                entity: "Release",
-                entityId: rel.id,
-                meta: { platform: p.id }
-              });
-            });
-            
-            trackPlatformsDiv.append(iconLink);
-          });
+          trackPlatformsDiv.setAttribute("data-track-links", rel.title);
+          renderTrackLinksForContainer(trackPlatformsDiv, rel.title, rel.links, rel.id);
           
           card.append(artDiv, infoDiv, playBtn, trackPlatformsDiv);
           albumGrid.append(card);
