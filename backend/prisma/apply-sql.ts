@@ -13,6 +13,7 @@ import "dotenv/config";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 async function main() {
+  process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
   const connectionString = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
 
   if (!connectionString) {

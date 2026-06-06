@@ -447,6 +447,7 @@ model ArtistPressAsset {
   asset   MediaAsset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
 
   @@index([profileId, category])
+  @@index([assetId])
   @@map("artist_press_assets")
 }
 
@@ -542,6 +543,7 @@ model HeroContent {
   mediaAsset MediaAsset? @relation(fields: [mediaAssetId], references: [id], onDelete: SetNull)
 
   @@index([isActive])
+  @@index([mediaAssetId])
   @@map("hero_content")
 }
 
@@ -573,16 +575,19 @@ model Release {
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
-  coverAsset MediaAsset?     @relation(fields: [coverAssetId], references: [id], onDelete: SetNull)
-  songs      Song[]
-  links      StreamingLink[]
-  snippets   LyricSnippet[]
-  tags       ReleaseTag[]
-  credits    ReleaseCredit[]
+  coverAsset      MediaAsset?      @relation(fields: [coverAssetId], references: [id], onDelete: SetNull)
+  songs           Song[]
+  links           StreamingLink[]
+  snippets        LyricSnippet[]
+  tags            ReleaseTag[]
+  credits         ReleaseCredit[]
+  preSaveCampaign PreSaveCampaign?
 
   @@index([status, releaseDate])
   @@index([type, status])
   @@index([featured, featuredOrder])
+  @@index([coverAssetId])
+  @@index([backdropAssetId])
   @@index([deletedAt])
   @@map("releases")
 }
@@ -628,6 +633,8 @@ model Song {
   previewUrl       String?
   audioAssetId     String?
   lyrics           String?
+  lyricsSync       Json?
+  lyricsStatus     String    @default("DRAFT")
   isExplicit       Boolean   @default(false)
   isrcCode         String? // International Standard Recording Code
   // Soft delete
@@ -642,6 +649,7 @@ model Song {
   videos     Video[]
 
   @@index([releaseId, discNumber, trackNumber])
+  @@index([audioAssetId])
   @@index([deletedAt])
   @@map("songs")
 }
@@ -683,6 +691,7 @@ model StreamingLink {
   @@unique([songId, platformId])
   @@index([releaseId, isPrimary])
   @@index([songId, isPrimary])
+  @@index([platformId])
   @@map("streaming_links")
 }
 
@@ -718,6 +727,9 @@ model Video {
   @@index([status, publishedAt])
   @@index([type, status])
   @@index([featured])
+  @@index([videoAssetId])
+  @@index([thumbnailAssetId])
+  @@index([songId])
   @@index([deletedAt])
   @@map("videos")
 }
@@ -774,6 +786,7 @@ model Visual {
   @@index([type, isPublished, sortOrder])
   @@index([sectionId, sortOrder])
   @@index([isFeatured])
+  @@index([assetId])
   @@index([deletedAt])
   @@map("visuals")
 }
@@ -796,6 +809,8 @@ model Event {
   state       String?
   country     String      @default("Nigeria")
   coordinates Json? // { lat, lng } for maps
+  latitude    Decimal?
+  longitude   Decimal?
   // Schedule
   startsAt    DateTime
   endsAt      DateTime?
@@ -836,6 +851,7 @@ model EventAsset {
   asset MediaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
 
   @@index([eventId])
+  @@index([assetId])
   @@map("event_assets")
 }
 
@@ -892,6 +908,7 @@ model NewsArticle {
   @@index([status, publishedAt])
   @@index([category, status])
   @@index([isPinned])
+  @@index([coverAssetId])
   @@index([deletedAt])
   @@map("news_articles")
 }
@@ -942,6 +959,7 @@ model LyricSnippet {
   release Release? @relation(fields: [releaseId], references: [id], onDelete: SetNull)
 
   @@index([isPublished, sortOrder])
+  @@index([releaseId])
   @@map("lyric_snippets")
 }
 
@@ -1175,6 +1193,7 @@ model Notification {
 
   @@index([type, scheduledAt])
   @@index([sentAt])
+  @@index([imageAssetId])
   @@map("notifications")
 }
 
@@ -1272,6 +1291,7 @@ model ProductImage {
   asset   MediaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
 
   @@index([productId])
+  @@index([assetId])
   @@map("product_images")
 }
 
@@ -1340,6 +1360,7 @@ model OrderItem {
 
   @@index([orderId])
   @@index([productId])
+  @@index([variantId])
   @@map("order_items")
 }
 
@@ -1394,10 +1415,13 @@ model FanAccount {
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
 
-  sessions  FanSession[]
-  favorites FanFavorite[]
-  playlists FanPlaylist[]
-  orders    Order[]
+  sessions     FanSession[]
+  favorites    FanFavorite[]
+  playlists    FanPlaylist[]
+  orders       Order[]
+  deviceTokens DeviceToken[]
+  comments     FanComment[]
+  reactions    FanReaction[]
 
   @@index([email])
   @@index([username])
@@ -1464,6 +1488,7 @@ model FanPlaylistItem {
 
   @@unique([playlistId, songId])
   @@index([playlistId])
+  @@index([songId])
   @@map("fan_playlist_items")
 }
 
@@ -1480,4 +1505,94 @@ model SiteSetting {
 
   @@index([group])
   @@map("site_settings")
+}
+
+// ============================================================
+//  21. DEVICE TOKENS (Mobile Push Notifications)
+// ============================================================
+
+model DeviceToken {
+  id           String      @id @default(cuid())
+  fanAccountId String?
+  token        String      @unique
+  platform     String      // "ios" | "android"
+  deviceName   String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  fan          FanAccount? @relation(fields: [fanAccountId], references: [id], onDelete: Cascade)
+
+  @@index([fanAccountId])
+  @@map("device_tokens")
+}
+
+// ============================================================
+//  22. FAN COMMENTS & REACTIONS
+// ============================================================
+
+model FanComment {
+  id           String      @id @default(cuid())
+  fanAccountId String
+  entity       String      // "Release" | "Video" | "NewsArticle"
+  entityId     String
+  body         String
+  deletedAt    DateTime?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  fan          FanAccount  @relation(fields: [fanAccountId], references: [id], onDelete: Cascade)
+
+  @@index([fanAccountId])
+  @@index([entity, entityId])
+  @@map("fan_comments")
+}
+
+model FanReaction {
+  id           String      @id @default(cuid())
+  fanAccountId String
+  entity       String      // "Release" | "Song" | "Video"
+  entityId     String
+  type         String      // "LIKE" | "LOVE" | "FIRE" | "CLAP"
+  createdAt    DateTime    @default(now())
+
+  fan          FanAccount  @relation(fields: [fanAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([fanAccountId, entity, entityId, type])
+  @@index([fanAccountId])
+  @@index([entity, entityId])
+  @@map("fan_reactions")
+}
+
+// ============================================================
+//  23. PRE-SAVE CAMPAIGNS (Marketing)
+// ============================================================
+
+model PreSaveCampaign {
+  id          String      @id @default(cuid())
+  releaseId   String      @unique
+  spotifyUri  String?
+  appleLink   String?
+  isActive    Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  release     Release     @relation(fields: [releaseId], references: [id], onDelete: Cascade)
+  preSaves    PreSave[]
+
+  @@map("pre_save_campaigns")
+}
+
+model PreSave {
+  id          String          @id @default(cuid())
+  campaignId  String
+  email       String
+  accessToken String?         // encrypted Spotify access token to auto-inject song
+  processedAt DateTime?
+  createdAt   DateTime        @default(now())
+
+  campaign    PreSaveCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, email])
+  @@index([campaignId])
+  @@map("pre_saves")
 }
