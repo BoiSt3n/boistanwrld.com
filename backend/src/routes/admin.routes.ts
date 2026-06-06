@@ -358,4 +358,352 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
 
     return reply.send({ data: logs, nextCursor: logs.length === limit ? logs[logs.length - 1]?.id : null });
   });
+
+  // ─── VIDEOS ──────────────────────────────────────────────
+
+  const videoSchema = z.object({
+    slug: z.string().min(1).max(200),
+    title: z.string().min(1).max(500),
+    description: z.string().optional().nullable(),
+    type: z.enum(["MUSIC_VIDEO", "VISUALIZER", "BEHIND_THE_SCENES", "PERFORMANCE", "INTERVIEW", "DOCUMENTARY", "LYRIC_VIDEO", "SHORT"]).default("MUSIC_VIDEO"),
+    status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]).default("DRAFT"),
+    embedUrl: z.string().url().optional().nullable(),
+    videoAssetId: z.string().optional().nullable(),
+    thumbnailAssetId: z.string().optional().nullable(),
+    songId: z.string().optional().nullable(),
+    durationSec: z.number().int().optional().nullable(),
+    featured: z.boolean().default(false),
+    publishedAt: z.string().datetime().optional().nullable(),
+    tags: z.array(z.string()).default([]),
+  });
+
+  app.get("/videos", async (_req, reply) => {
+    const videos = await prisma.video.findMany({
+      where: { deletedAt: null },
+      orderBy: { createdAt: "desc" },
+      include: {
+        videoAsset: { select: { id: true, url: true, thumbnailUrl: true } },
+        song: { select: { id: true, title: true } },
+        tags: true,
+      },
+    });
+    return reply.send(videos);
+  });
+
+  app.post("/videos", { preHandler: requireRole(["ADMIN", "SUPER_ADMIN"]) }, async (request, reply) => {
+    const actor = (request as any).user;
+    const data = videoSchema.parse(request.body);
+    const { tags, ...videoData } = data;
+
+    const existing = await prisma.video.findUnique({ where: { slug: videoData.slug } });
+    if (existing) throw new ApiError(409, "SLUG_CONFLICT", "A video with this slug already exists");
+
+    const video = await prisma.video.create({
+      data: {
+        ...videoData,
+        description: videoData.description ?? undefined,
+        embedUrl: videoData.embedUrl ?? undefined,
+        videoAssetId: videoData.videoAssetId ?? undefined,
+        thumbnailAssetId: videoData.thumbnailAssetId ?? undefined,
+        songId: videoData.songId ?? undefined,
+        durationSec: videoData.durationSec ?? undefined,
+        publishedAt: videoData.publishedAt ? new Date(videoData.publishedAt) : undefined,
+        tags: { create: tags.map((tag) => ({ tag })) },
+      },
+    });
+
+    await logAction(actor.id, actor.email, "CREATE_VIDEO", "Video", video.id, null, video, request.ip);
+    await deleteCache(CACHE_KEYS.videos, CACHE_KEYS.home);
+
+    return reply.status(201).send(video);
+  });
+
+  app.patch("/videos/:id", { preHandler: requireRole(["ADMIN", "SUPER_ADMIN"]) }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const actor = (request as any).user;
+    const data = videoSchema.partial().parse(request.body);
+    const { tags, ...videoData } = data;
+
+    const before = await prisma.video.findUnique({ where: { id } });
+    if (!before || before.deletedAt) throw new ApiError(404, "NOT_FOUND", "Video not found");
+
+    const video = await prisma.video.update({
+      where: { id },
+      data: {
+        ...videoData,
+        description: videoData.description === null ? null : (videoData.description ?? undefined),
+        embedUrl: videoData.embedUrl === null ? null : (videoData.embedUrl ?? undefined),
+        videoAssetId: videoData.videoAssetId === null ? null : (videoData.videoAssetId ?? undefined),
+        thumbnailAssetId: videoData.thumbnailAssetId === null ? null : (videoData.thumbnailAssetId ?? undefined),
+        songId: videoData.songId === null ? null : (videoData.songId ?? undefined),
+        durationSec: videoData.durationSec === null ? null : (videoData.durationSec ?? undefined),
+        publishedAt: videoData.publishedAt ? new Date(videoData.publishedAt) : (videoData.publishedAt === null ? null : undefined),
+        ...(tags && { tags: { deleteMany: {}, create: tags.map((tag) => ({ tag })) } }),
+      },
+    });
+
+    await logAction(actor.id, actor.email, "UPDATE_VIDEO", "Video", id, before, video, request.ip);
+    await deleteCache(CACHE_KEYS.videos, CACHE_KEYS.video(video.slug), CACHE_KEYS.home);
+
+    return reply.send(video);
+  });
+
+  app.delete("/videos/:id", { preHandler: requireRole(["SUPER_ADMIN"]) }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const actor = (request as any).user;
+
+    const before = await prisma.video.findUnique({ where: { id } });
+    if (!before || before.deletedAt) throw new ApiError(404, "NOT_FOUND", "Video not found");
+
+    await prisma.video.update({ where: { id }, data: { deletedAt: new Date() } });
+    await logAction(actor.id, actor.email, "DELETE_VIDEO", "Video", id, before, null, request.ip);
+    await deleteCache(CACHE_KEYS.videos, CACHE_KEYS.video(before.slug), CACHE_KEYS.home);
+
+    return reply.status(204).send();
+  });
+
+  // ─── NEWS ARTICLES ────────────────────────────────────────
+
+  const newsSchema = z.object({
+    slug: z.string().min(1).max(200),
+    title: z.string().min(1).max(500),
+    excerpt: z.string().optional().nullable(),
+    body: z.string().min(1),
+    category: z.enum(["ANNOUNCEMENT", "RELEASE", "EVENT", "PRESS", "INTERVIEW", "COLLABORATION", "AWARD", "GENERAL"]).default("ANNOUNCEMENT"),
+    status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]).default("DRAFT"),
+    coverAssetId: z.string().optional().nullable(),
+    isPinned: z.boolean().default(false),
+    publishedAt: z.string().datetime().optional().nullable(),
+    tags: z.array(z.string()).default([]),
+  });
+
+  app.get("/news", async (_req, reply) => {
+    const news = await prisma.newsArticle.findMany({
+      where: { deletedAt: null },
+      orderBy: { createdAt: "desc" },
+      include: {
+        coverAsset: { select: { id: true, url: true, thumbnailUrl: true } },
+        tags: true,
+      },
+    });
+    return reply.send(news);
+  });
+
+  app.post("/news", { preHandler: requireRole(["ADMIN", "SUPER_ADMIN"]) }, async (request, reply) => {
+    const actor = (request as any).user;
+    const data = newsSchema.parse(request.body);
+    const { tags, ...newsData } = data;
+
+    const existing = await prisma.newsArticle.findUnique({ where: { slug: newsData.slug } });
+    if (existing) throw new ApiError(409, "SLUG_CONFLICT", "A news article with this slug already exists");
+
+    const article = await prisma.newsArticle.create({
+      data: {
+        ...newsData,
+        excerpt: newsData.excerpt ?? undefined,
+        coverAssetId: newsData.coverAssetId ?? undefined,
+        publishedAt: newsData.publishedAt ? new Date(newsData.publishedAt) : undefined,
+        tags: { create: tags.map((tag) => ({ tag })) },
+      },
+    });
+
+    await logAction(actor.id, actor.email, "CREATE_NEWS", "NewsArticle", article.id, null, article, request.ip);
+    await deleteCache(CACHE_KEYS.news, CACHE_KEYS.home);
+
+    return reply.status(201).send(article);
+  });
+
+  app.patch("/news/:id", { preHandler: requireRole(["ADMIN", "SUPER_ADMIN"]) }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const actor = (request as any).user;
+    const data = newsSchema.partial().parse(request.body);
+    const { tags, ...newsData } = data;
+
+    const before = await prisma.newsArticle.findUnique({ where: { id } });
+    if (!before || before.deletedAt) throw new ApiError(404, "NOT_FOUND", "News article not found");
+
+    const article = await prisma.newsArticle.update({
+      where: { id },
+      data: {
+        ...newsData,
+        excerpt: newsData.excerpt === null ? null : (newsData.excerpt ?? undefined),
+        coverAssetId: newsData.coverAssetId === null ? null : (newsData.coverAssetId ?? undefined),
+        publishedAt: newsData.publishedAt ? new Date(newsData.publishedAt) : (newsData.publishedAt === null ? null : undefined),
+        ...(tags && { tags: { deleteMany: {}, create: tags.map((tag) => ({ tag })) } }),
+      },
+    });
+
+    await logAction(actor.id, actor.email, "UPDATE_NEWS", "NewsArticle", id, before, article, request.ip);
+    await deleteCache(CACHE_KEYS.news, CACHE_KEYS.newsArticle(article.slug), CACHE_KEYS.home);
+
+    return reply.send(article);
+  });
+
+  app.delete("/news/:id", { preHandler: requireRole(["SUPER_ADMIN"]) }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const actor = (request as any).user;
+
+    const before = await prisma.newsArticle.findUnique({ where: { id } });
+    if (!before || before.deletedAt) throw new ApiError(404, "NOT_FOUND", "News article not found");
+
+    await prisma.newsArticle.update({ where: { id }, data: { deletedAt: new Date() } });
+    await logAction(actor.id, actor.email, "DELETE_NEWS", "NewsArticle", id, before, null, request.ip);
+    await deleteCache(CACHE_KEYS.news, CACHE_KEYS.newsArticle(before.slug), CACHE_KEYS.home);
+
+    return reply.status(204).send();
+  });
+
+  // ─── GALLERY SECTIONS ─────────────────────────────────────
+
+  const gallerySectionSchema = z.object({
+    slug: z.string().min(1).max(200),
+    title: z.string().min(1).max(500),
+    description: z.string().optional().nullable(),
+    sortOrder: z.number().int().default(0),
+    isPublished: z.boolean().default(false),
+  });
+
+  app.get("/gallery/sections", async (_req, reply) => {
+    const sections = await prisma.gallerySection.findMany({
+      orderBy: { sortOrder: "asc" },
+      include: { _count: { select: { visuals: true } } },
+    });
+    return reply.send(sections);
+  });
+
+  app.post("/gallery/sections", { preHandler: requireRole(["ADMIN", "SUPER_ADMIN"]) }, async (request, reply) => {
+    const actor = (request as any).user;
+    const data = gallerySectionSchema.parse(request.body);
+
+    const existing = await prisma.gallerySection.findUnique({ where: { slug: data.slug } });
+    if (existing) throw new ApiError(409, "SLUG_CONFLICT", "A gallery section with this slug already exists");
+
+    const section = await prisma.gallerySection.create({
+      data: {
+        ...data,
+        description: data.description ?? undefined,
+      },
+    });
+
+    await logAction(actor.id, actor.email, "CREATE_GALLERY_SECTION", "GallerySection", section.id, null, section, request.ip);
+    await deleteCache(CACHE_KEYS.gallery, CACHE_KEYS.home);
+
+    return reply.status(201).send(section);
+  });
+
+  app.patch("/gallery/sections/:id", { preHandler: requireRole(["ADMIN", "SUPER_ADMIN"]) }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const actor = (request as any).user;
+    const data = gallerySectionSchema.partial().parse(request.body);
+
+    const before = await prisma.gallerySection.findUnique({ where: { id } });
+    if (!before) throw new ApiError(404, "NOT_FOUND", "Gallery section not found");
+
+    const section = await prisma.gallerySection.update({
+      where: { id },
+      data: {
+        ...data,
+        description: data.description === null ? null : (data.description ?? undefined),
+      },
+    });
+
+    await logAction(actor.id, actor.email, "UPDATE_GALLERY_SECTION", "GallerySection", id, before, section, request.ip);
+    await deleteCache(CACHE_KEYS.gallery, CACHE_KEYS.gallerySection(section.slug), CACHE_KEYS.home);
+
+    return reply.send(section);
+  });
+
+  app.delete("/gallery/sections/:id", { preHandler: requireRole(["SUPER_ADMIN"]) }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const actor = (request as any).user;
+
+    const before = await prisma.gallerySection.findUnique({ where: { id } });
+    if (!before) throw new ApiError(404, "NOT_FOUND", "Gallery section not found");
+
+    await prisma.gallerySection.delete({ where: { id } });
+    await logAction(actor.id, actor.email, "DELETE_GALLERY_SECTION", "GallerySection", id, before, null, request.ip);
+    await deleteCache(CACHE_KEYS.gallery, CACHE_KEYS.gallerySection(before.slug), CACHE_KEYS.home);
+
+    return reply.status(204).send();
+  });
+
+  // ─── VISUALS ──────────────────────────────────────────────
+
+  const visualSchema = z.object({
+    sectionId: z.string().optional().nullable(),
+    assetId: z.string().min(1),
+    type: z.enum(["HERO", "LIFESTYLE", "STUDIO", "PERFORMANCE", "EDITORIAL", "PRESS", "COVER_ART", "MUSIC_VIDEO", "BEHIND_THE_SCENES", "BACKDROP", "ARTWORK", "MERCHANDISE"]),
+    title: z.string().min(1),
+    caption: z.string().optional().nullable(),
+    sortOrder: z.number().int().default(0),
+    isFeatured: z.boolean().default(false),
+    isPublished: z.boolean().default(false),
+  });
+
+  app.get("/visuals", async (_req, reply) => {
+    const visuals = await prisma.visual.findMany({
+      where: { deletedAt: null },
+      orderBy: { sortOrder: "asc" },
+      include: {
+        asset: { select: { id: true, url: true, thumbnailUrl: true } },
+        section: { select: { id: true, title: true } },
+      },
+    });
+    return reply.send(visuals);
+  });
+
+  app.post("/visuals", { preHandler: requireRole(["ADMIN", "SUPER_ADMIN"]) }, async (request, reply) => {
+    const actor = (request as any).user;
+    const data = visualSchema.parse(request.body);
+
+    const visual = await prisma.visual.create({
+      data: {
+        ...data,
+        sectionId: data.sectionId ?? undefined,
+        caption: data.caption ?? undefined,
+      },
+    });
+
+    await logAction(actor.id, actor.email, "CREATE_VISUAL", "Visual", visual.id, null, visual, request.ip);
+    await deleteCache(CACHE_KEYS.gallery, CACHE_KEYS.home);
+
+    return reply.status(201).send(visual);
+  });
+
+  app.patch("/visuals/:id", { preHandler: requireRole(["ADMIN", "SUPER_ADMIN"]) }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const actor = (request as any).user;
+    const data = visualSchema.partial().parse(request.body);
+
+    const before = await prisma.visual.findUnique({ where: { id } });
+    if (!before || before.deletedAt) throw new ApiError(404, "NOT_FOUND", "Visual not found");
+
+    const visual = await prisma.visual.update({
+      where: { id },
+      data: {
+        ...data,
+        sectionId: data.sectionId === null ? null : (data.sectionId ?? undefined),
+        caption: data.caption === null ? null : (data.caption ?? undefined),
+      },
+    });
+
+    await logAction(actor.id, actor.email, "UPDATE_VISUAL", "Visual", id, before, visual, request.ip);
+    await deleteCache(CACHE_KEYS.gallery, CACHE_KEYS.home);
+
+    return reply.send(visual);
+  });
+
+  app.delete("/visuals/:id", { preHandler: requireRole(["SUPER_ADMIN"]) }, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const actor = (request as any).user;
+
+    const before = await prisma.visual.findUnique({ where: { id } });
+    if (!before || before.deletedAt) throw new ApiError(404, "NOT_FOUND", "Visual not found");
+
+    await prisma.visual.update({ where: { id }, data: { deletedAt: new Date() } });
+    await logAction(actor.id, actor.email, "DELETE_VISUAL", "Visual", id, before, null, request.ip);
+    await deleteCache(CACHE_KEYS.gallery, CACHE_KEYS.home);
+
+    return reply.status(204).send();
+  });
 };

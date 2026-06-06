@@ -69,9 +69,10 @@ async function main() {
 
   for (const stmt of statements) {
     const preview = stmt.substring(0, 80).replace(/\n/g, " ").trim();
+    process.stdout.write(`  ⏳ Running: ${preview}... `);
     try {
       await pool.query(stmt);
-      console.log(`  ✅ ${preview}...`);
+      process.stdout.write("✅\n");
       success++;
     } catch (err: any) {
       if (
@@ -80,11 +81,10 @@ async function main() {
         err.code === "42723" || // duplicate_function
         err.message?.includes("already exists")
       ) {
-        console.log(`  ⏭️  SKIP (already exists): ${preview}...`);
+        process.stdout.write(`⏭️  SKIP (already exists)\n`);
         skipped++;
       } else {
-        console.warn(`  ⚠️  WARN: ${err.message?.split("\n")[0]}`);
-        console.warn(`     → ${preview}...`);
+        process.stdout.write(`⚠️  WARN: ${err.message?.split("\n")[0]}\n`);
         skipped++;
       }
     }

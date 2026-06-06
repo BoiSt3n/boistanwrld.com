@@ -91,6 +91,16 @@ export const publicRoutes: FastifyPluginAsync = async (app) => {
       limit: z.coerce.number().int().min(1).max(50).default(20),
     }).parse(request.query);
 
+    // Decode composite cursor (base64 serialized JSON)
+    let decodedCursor: { releaseDate: string; id: string } | undefined;
+    if (query.cursor) {
+      try {
+        decodedCursor = JSON.parse(Buffer.from(query.cursor, "base64").toString("utf8"));
+      } catch (e) {
+        // ignore invalid cursor
+      }
+    }
+
     const cacheKey = `${CACHE_KEYS.releases}:${JSON.stringify(query)}`;
     const data = await getCachedJson(cacheKey, { ttlSeconds: TTL.RELEASES }, async () => {
       return prisma.release.findMany({
@@ -98,10 +108,27 @@ export const publicRoutes: FastifyPluginAsync = async (app) => {
           status: "PUBLISHED",
           deletedAt: null,
           ...(query.type && { type: query.type }),
-          ...(query.cursor && { id: { lt: query.cursor } }),
+          ...(decodedCursor && {
+            OR: [
+              {
+                releaseDate: {
+                  lt: new Date(decodedCursor.releaseDate)
+                }
+              },
+              {
+                releaseDate: new Date(decodedCursor.releaseDate),
+                id: {
+                  lt: decodedCursor.id
+                }
+              }
+            ]
+          })
         },
         take: query.limit,
-        orderBy: { releaseDate: "desc" },
+        orderBy: [
+          { releaseDate: "desc" },
+          { id: "desc" }
+        ],
         include: {
           coverAsset: { select: mediaSelect },
           _count: { select: { songs: true } },
@@ -109,7 +136,16 @@ export const publicRoutes: FastifyPluginAsync = async (app) => {
       });
     });
 
-    return reply.send({ data, nextCursor: data.length === query.limit ? data[data.length - 1]?.id : null });
+    let nextCursor: string | null = null;
+    if (data.length === query.limit) {
+      const lastItem = data[data.length - 1];
+      if (lastItem && lastItem.releaseDate) {
+        const cursorObj = { releaseDate: lastItem.releaseDate.toISOString(), id: lastItem.id };
+        nextCursor = Buffer.from(JSON.stringify(cursorObj)).toString("base64");
+      }
+    }
+
+    return reply.send({ data, nextCursor });
   });
 
   // ── GET /releases/:slug — Single release ─────────────────
@@ -144,6 +180,16 @@ export const publicRoutes: FastifyPluginAsync = async (app) => {
       limit: z.coerce.number().int().min(1).max(50).default(12),
     }).parse(request.query);
 
+    // Decode composite cursor
+    let decodedCursor: { featured: boolean; publishedAt: string | null; id: string } | undefined;
+    if (query.cursor) {
+      try {
+        decodedCursor = JSON.parse(Buffer.from(query.cursor, "base64").toString("utf8"));
+      } catch (e) {
+        // ignore invalid cursor
+      }
+    }
+
     const cacheKey = `${CACHE_KEYS.videos}:${JSON.stringify(query)}`;
     const data = await getCachedJson(cacheKey, { ttlSeconds: TTL.VIDEOS }, async () => {
       return prisma.video.findMany({
@@ -151,9 +197,29 @@ export const publicRoutes: FastifyPluginAsync = async (app) => {
           status: "PUBLISHED",
           deletedAt: null,
           ...(query.type && { type: query.type }),
+          ...(decodedCursor && {
+            OR: [
+              // Case 1: Cursor item was featured, and we look for next featured items with older publishedAt
+              {
+                featured: decodedCursor.featured,
+                publishedAt: decodedCursor.publishedAt ? { lt: new Date(decodedCursor.publishedAt) } : undefined,
+              },
+              {
+                featured: decodedCursor.featured,
+                publishedAt: decodedCursor.publishedAt ? new Date(decodedCursor.publishedAt) : null,
+                id: { lt: decodedCursor.id },
+              },
+              // Case 2: Cursor item was featured, and we look for non-featured items (if cursor.featured was true)
+              ...(decodedCursor.featured ? [{ featured: false }] : []),
+            ],
+          }),
         },
         take: query.limit,
-        orderBy: [{ featured: "desc" }, { publishedAt: "desc" }],
+        orderBy: [
+          { featured: "desc" },
+          { publishedAt: "desc" },
+          { id: "desc" }
+        ],
         include: {
           videoAsset: { select: mediaSelect },
           tags: true,
@@ -161,7 +227,20 @@ export const publicRoutes: FastifyPluginAsync = async (app) => {
       });
     });
 
-    return reply.send({ data, nextCursor: data.length === query.limit ? data[data.length - 1]?.id : null });
+    let nextCursor: string | null = null;
+    if (data.length === query.limit) {
+      const lastItem = data[data.length - 1];
+      if (lastItem) {
+        const cursorObj = {
+          featured: lastItem.featured,
+          publishedAt: lastItem.publishedAt ? lastItem.publishedAt.toISOString() : null,
+          id: lastItem.id
+        };
+        nextCursor = Buffer.from(JSON.stringify(cursorObj)).toString("base64");
+      }
+    }
+
+    return reply.send({ data, nextCursor });
   });
 
   // ── GET /gallery — Gallery sections with visuals ─────────
@@ -281,44 +360,58 @@ export const publicRoutes: FastifyPluginAsync = async (app) => {
 
       const cacheKey = CACHE_KEYS.search(q);
       const data = await getCachedJson(cacheKey, { ttlSeconds: TTL.SEARCH }, async () => {
-        const term = q.split(" ").filter(Boolean).join(" & "); // AND query
-
+        // Use websearch_to_tsquery for safe search parsing that never fails on special chars
         const [releases, songs, events, news] = await Promise.all([
-          prisma.release.findMany({
-            where: {
-              status: "PUBLISHED",
-              deletedAt: null,
-              OR: [{ title: { contains: q, mode: "insensitive" } }, { description: { contains: q, mode: "insensitive" } }],
-            },
-            take: 5,
-            select: { id: true, slug: true, title: true, type: true, coverAsset: { select: mediaSelect } },
-          }),
-          prisma.song.findMany({
-            where: {
-              deletedAt: null,
-              release: { status: "PUBLISHED" },
-              title: { contains: q, mode: "insensitive" },
-            },
-            take: 5,
-            select: { id: true, title: true, release: { select: { id: true, slug: true, title: true } } },
-          }),
-          prisma.event.findMany({
-            where: {
-              deletedAt: null,
-              OR: [{ title: { contains: q, mode: "insensitive" } }, { city: { contains: q, mode: "insensitive" } }],
-            },
-            take: 3,
-            select: { id: true, slug: true, title: true, city: true, startsAt: true },
-          }),
-          prisma.newsArticle.findMany({
-            where: {
-              status: "PUBLISHED",
-              deletedAt: null,
-              OR: [{ title: { contains: q, mode: "insensitive" } }, { excerpt: { contains: q, mode: "insensitive" } }],
-            },
-            take: 3,
-            select: { id: true, slug: true, title: true, excerpt: true },
-          }),
+          prisma.$queryRaw<any[]>`
+            SELECT r.id, r.slug, r.title, r.type,
+                   CASE WHEN ma.id IS NOT NULL THEN
+                     json_build_object(
+                       'id', ma.id,
+                       'url', ma.url,
+                       'secureUrl', ma."secureUrl",
+                       'thumbnailUrl', ma."thumbnailUrl",
+                       'blurHash', ma."blurHash",
+                       'alt', ma.alt,
+                       'width', ma.width,
+                       'height', ma.height
+                     )
+                   ELSE NULL END AS "coverAsset"
+            FROM releases r
+            LEFT JOIN media_assets ma ON r."coverAssetId" = ma.id
+            WHERE r.status = 'PUBLISHED'
+              AND r."deletedAt" IS NULL
+              AND to_tsvector('boistn_search', coalesce(r.title, '') || ' ' || coalesce(r.description, '') || ' ' || coalesce(r.subtitle, '')) @@ websearch_to_tsquery('boistn_search', ${q})
+            LIMIT 5;
+          `,
+          prisma.$queryRaw<any[]>`
+            SELECT s.id, s.title,
+                   json_build_object(
+                     'id', r.id,
+                     'slug', r.slug,
+                     'title', r.title
+                   ) AS release
+            FROM songs s
+            JOIN releases r ON s."releaseId" = r.id
+            WHERE s."deletedAt" IS NULL
+              AND r.status = 'PUBLISHED'
+              AND to_tsvector('boistn_search', coalesce(s.title, '') || ' ' || coalesce(s.lyrics, '')) @@ websearch_to_tsquery('boistn_search', ${q})
+            LIMIT 5;
+          `,
+          prisma.$queryRaw<any[]>`
+            SELECT id, slug, title, city, "startsAt"
+            FROM events
+            WHERE "deletedAt" IS NULL
+              AND to_tsvector('boistn_search', coalesce(title, '') || ' ' || coalesce(description, '') || ' ' || coalesce(city, '')) @@ websearch_to_tsquery('boistn_search', ${q})
+            LIMIT 3;
+          `,
+          prisma.$queryRaw<any[]>`
+            SELECT id, slug, title, excerpt
+            FROM news_articles
+            WHERE status = 'PUBLISHED'
+              AND "deletedAt" IS NULL
+              AND to_tsvector('boistn_search', coalesce(title, '') || ' ' || coalesce(excerpt, '') || ' ' || coalesce(body, '')) @@ websearch_to_tsquery('boistn_search', ${q})
+            LIMIT 3;
+          `
         ]);
 
         return { releases, songs, events, news, query: q };
