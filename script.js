@@ -1,3 +1,43 @@
+/* ==========================================================================
+   DEVICE CAPABILITY & NETWORK STATE DETECTION (ADAPTIVE EXPERIENCE SYSTEM)
+   ========================================================================== */
+function detectDeviceCapabilities() {
+  const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+  
+  let isLowConnection = false;
+  let isDataSaver = false;
+  
+  if (connection) {
+    if (connection.saveData) isDataSaver = true;
+    const slowConnections = ["slow-2g", "2g", "3g"];
+    if (slowConnections.includes(connection.effectiveType)) {
+      isLowConnection = true;
+    }
+  }
+  
+  const memory = navigator.deviceMemory || 8;
+  const cores = navigator.hardwareConcurrency || 8;
+  
+  // Low Spec Criteria
+  if (prefersReducedMotion || isDataSaver || memory <= 2 || cores <= 2) {
+    return { category: 'low', isTouch: isTouchDevice, slowNetwork: isLowConnection };
+  }
+  // Mid Spec Criteria
+  if (isLowConnection || memory <= 4 || cores <= 4 || isTouchDevice) {
+    return { category: 'mid', isTouch: isTouchDevice, slowNetwork: isLowConnection };
+  }
+  // High Spec Criteria
+  return { category: 'high', isTouch: isTouchDevice, slowNetwork: isLowConnection };
+}
+
+const deviceProfile = detectDeviceCapabilities();
+document.body.classList.add(`device-${deviceProfile.category}`);
+if (deviceProfile.isTouch) {
+  document.body.classList.add('device-touch');
+}
+
 const phrases = [
   "For the things we feel but don't know how to say.",
   "Every song is a letter to someone.",
@@ -5,6 +45,7 @@ const phrases = [
   "Soft soul. Warm truth.",
   "Not just songs. Letters in melody.",
 ];
+
 
 const defaultPlatformLinks = [
   {
@@ -365,26 +406,26 @@ function initializeHeroBackgroundVideo() {
   const heroVisual = document.querySelector(".hero-visual");
   if (!heroVisual) return;
 
-  // 1. Accessibility check: reduced motion
+  // 1. Accessibility & Resource check: skip video loading on low/mid specs, slow connection or prefers-reduced-motion
+  if (deviceProfile.category === 'low' || deviceProfile.category === 'mid' || deviceProfile.slowNetwork) {
+    console.log(`Hero background video: skipped to optimize mobile performance (${deviceProfile.category} spec)`);
+    return;
+  }
+
   const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (prefersReducedMotion) {
     console.log("Hero background video: skipped due to prefers-reduced-motion");
     return;
   }
 
-  // 2. Performance check: data saver or slow network
   const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
   if (connection) {
     if (connection.saveData) {
       console.log("Hero background video: skipped due to data saver enabled");
       return;
     }
-    const slowConnections = ["slow-2g", "2g", "3g"];
-    if (slowConnections.includes(connection.effectiveType)) {
-      console.log(`Hero background video: skipped due to slow connection (${connection.effectiveType})`);
-      return;
-    }
   }
+
 
   // 3. Create video element
   const video = document.createElement("video");
@@ -469,6 +510,7 @@ let currentMouseX = 0;
 let currentMouseY = 0;
 
 window.addEventListener("pointermove", (event) => {
+  if (deviceProfile.isTouch) return; // Prevent unnecessary cursor glow repaints on touch devices
   mouseX = event.clientX;
   mouseY = event.clientY;
   cursorGlow.style.setProperty("--x", `${mouseX}px`);
@@ -504,18 +546,20 @@ const magneticElements = document.querySelectorAll(
 );
 
 magneticElements.forEach((el) => {
-  el.addEventListener("mousemove", (event) => {
-    const rect = el.getBoundingClientRect();
-    const x = event.clientX - rect.left - rect.width / 2;
-    const y = event.clientY - rect.top - rect.height / 2;
-    el.style.transform = `translate3d(${x * 0.35}px, ${y * 0.35}px, 0) scale(1.04)`;
-    el.style.transition = "transform 100ms ease-out";
-  });
-  
-  el.addEventListener("mouseleave", () => {
-    el.style.transform = "";
-    el.style.transition = "transform 400ms cubic-bezier(0.16, 1, 0.3, 1)";
-  });
+  if (!deviceProfile.isTouch) { // Disable CPU-intensive mouse calculations on mobile/touch interfaces
+    el.addEventListener("mousemove", (event) => {
+      const rect = el.getBoundingClientRect();
+      const x = event.clientX - rect.left - rect.width / 2;
+      const y = event.clientY - rect.top - rect.height / 2;
+      el.style.transform = `translate3d(${x * 0.35}px, ${y * 0.35}px, 0) scale(1.04)`;
+      el.style.transition = "transform 100ms ease-out";
+    });
+    
+    el.addEventListener("mouseleave", () => {
+      el.style.transform = "";
+      el.style.transition = "transform 400ms cubic-bezier(0.16, 1, 0.3, 1)";
+    });
+  }
 });
 
 /* ==========================================================================
@@ -557,17 +601,34 @@ const letterSpans = [
   document.querySelector(".letter-fragments span:nth-child(3)")
 ];
 
+let tickId = null;
+let isHeroVisible = true;
+
 function tick() {
+  const isPlaying = player && player.classList.contains("playing");
+  // Halt RAF ticks if the hero is offscreen and the player is inactive, or if tab is hidden
+  if (!isHeroVisible && !isPlaying) {
+    tickId = null;
+    return;
+  }
+  if (document.visibilityState === 'hidden') {
+    tickId = null;
+    return;
+  }
+
   const scrollY = window.scrollY;
   
-  // Interpolate mouse coordinates for soft inertia (lag)
-  currentMouseX += (targetMouseX - currentMouseX) * 0.06;
-  currentMouseY += (targetMouseY - currentMouseY) * 0.06;
-  
-  // 1. Hero 3D Parallax transformations
-  if (scrollY < window.innerHeight + 100) {
+  // 1. Hero 3D Parallax transformations (skipped on low spec, optimized on mid/high specs)
+  if (isHeroVisible && deviceProfile.category !== 'low') {
+    if (!deviceProfile.isTouch) {
+      currentMouseX += (targetMouseX - currentMouseX) * 0.06;
+      currentMouseY += (targetMouseY - currentMouseY) * 0.06;
+    } else {
+      currentMouseX = 0;
+      currentMouseY = 0;
+    }
+    
     if (heroVisual) {
-      // Hardware-accelerated slide and drift for the city nightscape background
       heroVisual.style.transform = `translate3d(${currentMouseX * 16}px, ${scrollY * 0.08}px, 0)`;
     }
     
@@ -584,7 +645,7 @@ function tick() {
   }
   
   // 2. Audio-reactive heartbeat pulse simulation
-  if (player && player.classList.contains("playing")) {
+  if (isPlaying) {
     const time = Date.now() * 0.006;
     const beatStrength = Math.abs(Math.sin(time)) * 0.12 + 0.94;
     
@@ -597,9 +658,38 @@ function tick() {
     }
   }
   
-  requestAnimationFrame(tick);
+  tickId = requestAnimationFrame(tick);
 }
-requestAnimationFrame(tick);
+
+// Observe hero section visibility to start/suspend loop
+const heroObserver = new IntersectionObserver((entries) => {
+  entries.forEach((entry) => {
+    isHeroVisible = entry.isIntersecting;
+    if (isHeroVisible && !tickId) {
+      tick();
+    }
+  });
+}, { threshold: 0.01 });
+
+const heroSection = document.querySelector(".hero");
+if (heroSection) {
+  heroObserver.observe(heroSection);
+} else {
+  tick();
+}
+
+// Manage visibility state transitions
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") {
+    if (!atmosphereLoopId && deviceProfile.category !== 'low') {
+      drawAtmosphere();
+    }
+    if (!tickId && (isHeroVisible || (player && player.classList.contains("playing")))) {
+      tick();
+    }
+  }
+});
+
 
 /* ==========================================================================
    MOBILE FULLSCREEN NAVIGATION MENU
@@ -643,12 +733,18 @@ document.querySelectorAll(".reveal").forEach((item) => revealObserver.observe(it
 
 playerToggle.addEventListener("click", () => {
   player.classList.toggle("playing");
+  if (player.classList.contains("playing") && !tickId) {
+    tick();
+  }
 });
 
 document.querySelectorAll(".album-card").forEach((card) => {
   card.addEventListener("click", () => {
     currentTrack.textContent = card.dataset.track;
     player.classList.add("playing");
+    if (!tickId) {
+      tick();
+    }
   });
 });
 
@@ -695,9 +791,17 @@ document.querySelector(".world-form").addEventListener("submit", (event) => {
 const canvas = document.querySelector("#atmosphere");
 const context = canvas.getContext("2d");
 const particles = [];
-const particleCount = 90;
+
+let particleCount = 90;
+if (deviceProfile.category === 'low') {
+  particleCount = 0;
+  if (canvas) canvas.style.display = 'none';
+} else if (deviceProfile.category === 'mid') {
+  particleCount = 25; // Drastically reduce particle count for mid/mobile spec
+}
 
 function resizeCanvas() {
+  if (deviceProfile.category === 'low' || !canvas) return;
   const ratio = window.devicePixelRatio || 1;
   canvas.width = window.innerWidth * ratio;
   canvas.height = window.innerHeight * ratio;
@@ -717,13 +821,23 @@ function resetParticle(particle) {
   particle.alpha = Math.random() * 0.55 + 0.1;
 }
 
-for (let index = 0; index < particleCount; index += 1) {
-  const particle = {};
-  resetParticle(particle);
-  particles.push(particle);
+if (deviceProfile.category !== 'low') {
+  for (let index = 0; index < particleCount; index += 1) {
+    const particle = {};
+    resetParticle(particle);
+    particles.push(particle);
+  }
 }
 
+let atmosphereLoopId = null;
+
 function drawAtmosphere() {
+  if (deviceProfile.category === 'low') return;
+  if (document.visibilityState === 'hidden') {
+    atmosphereLoopId = null;
+    return;
+  }
+
   context.clearRect(0, 0, window.innerWidth, window.innerHeight);
 
   // Check if player is active for audio-reactivity calculations
@@ -739,17 +853,18 @@ function drawAtmosphere() {
     const windDrift = Math.sin(Date.now() * 0.0008 + particle.speed) * 0.18;
     particle.x += particle.drift + windDrift;
 
-    // 2. Cursor repulsion physics
-    const dx = particle.x - mouseX;
-    const dy = particle.y - mouseY;
-    const distance = Math.sqrt(dx * dx + dy * dy);
-    
-    if (distance < 130) {
-      const force = (130 - distance) / 130;
-      const angle = Math.atan2(dy, dx);
-      // Soft repulsion push
-      particle.x += Math.cos(angle) * force * 2.8;
-      particle.y += Math.sin(angle) * force * 1.5; // lower vertical push to maintain vertical rise flow
+    // 2. Cursor repulsion physics (skip on mobile touch)
+    if (!deviceProfile.isTouch) {
+      const dx = particle.x - mouseX;
+      const dy = particle.y - mouseY;
+      const distance = Math.sqrt(dx * dx + dy * dy);
+      
+      if (distance < 130) {
+        const force = (130 - distance) / 130;
+        const angle = Math.atan2(dy, dx);
+        particle.x += Math.cos(angle) * force * 2.8;
+        particle.y += Math.sin(angle) * force * 1.5;
+      }
     }
 
     // Reset particle if it drifts off bounds
@@ -758,24 +873,33 @@ function drawAtmosphere() {
       particle.y = window.innerHeight + 15;
     }
 
-    // 3. Render calculations with procedural LFO beat-sync sizing and shadow glow
+    // 3. Render calculations
     const currentSize = particle.size * (isPlaying ? (1 + beatPulse * 0.35) : 1);
-    const shadowBlur = isPlaying ? (12 + beatPulse * 10) : 12;
 
     context.beginPath();
     context.arc(particle.x, particle.y, currentSize, 0, Math.PI * 2);
     context.fillStyle = `rgba(${particle.color}, ${particle.alpha})`;
-    context.shadowColor = `rgba(${particle.color}, ${isPlaying ? 0.95 : 0.85})`;
-    context.shadowBlur = shadowBlur;
+    
+    // Performance optimization: omit expensive context.shadowBlur on mid spec
+    if (deviceProfile.category !== 'mid') {
+      const shadowBlur = isPlaying ? (12 + beatPulse * 10) : 12;
+      context.shadowColor = `rgba(${particle.color}, ${isPlaying ? 0.95 : 0.85})`;
+      context.shadowBlur = shadowBlur;
+    } else {
+      context.shadowColor = 'transparent';
+      context.shadowBlur = 0;
+    }
     context.fill();
   });
 
-  requestAnimationFrame(drawAtmosphere);
+  atmosphereLoopId = requestAnimationFrame(drawAtmosphere);
 }
 
-resizeCanvas();
-drawAtmosphere();
-window.addEventListener("resize", resizeCanvas);
+if (deviceProfile.category !== 'low') {
+  resizeCanvas();
+  drawAtmosphere();
+  window.addEventListener("resize", resizeCanvas);
+}
 
 const objectUrls = new Map();
 const mediaManifest = readMediaManifest();
@@ -1277,6 +1401,7 @@ async function integrateBackend() {
             evt.stopPropagation();
             currentTrack.textContent = rel.title;
             player.classList.add("playing");
+            if (!tickId) tick();
             
             trackBoiEvent({
               type: "PLAYER_PREVIEW",
@@ -1288,6 +1413,7 @@ async function integrateBackend() {
           card.addEventListener("click", () => {
             currentTrack.textContent = rel.title;
             player.classList.add("playing");
+            if (!tickId) tick();
             
             trackBoiEvent({
               type: "PLAYER_PREVIEW",
@@ -1298,18 +1424,20 @@ async function integrateBackend() {
         });
         
         document.querySelectorAll(".play-chip").forEach((el) => {
-          el.addEventListener("mousemove", (event) => {
-            const rect = el.getBoundingClientRect();
-            const x = event.clientX - rect.left - rect.width / 2;
-            const y = event.clientY - rect.top - rect.height / 2;
-            el.style.transform = `translate3d(${x * 0.35}px, ${y * 0.35}px, 0) scale(1.04)`;
-            el.style.transition = "transform 100ms ease-out";
-          });
-          
-          el.addEventListener("mouseleave", () => {
-            el.style.transform = "";
-            el.style.transition = "transform 400ms cubic-bezier(0.16, 1, 0.3, 1)";
-          });
+          if (!deviceProfile.isTouch) { // Prevent pointer snapping logic on touch interfaces
+            el.addEventListener("mousemove", (event) => {
+              const rect = el.getBoundingClientRect();
+              const x = event.clientX - rect.left - rect.width / 2;
+              const y = event.clientY - rect.top - rect.height / 2;
+              el.style.transform = `translate3d(${x * 0.35}px, ${y * 0.35}px, 0) scale(1.04)`;
+              el.style.transition = "transform 100ms ease-out";
+            });
+            
+            el.addEventListener("mouseleave", () => {
+              el.style.transform = "";
+              el.style.transition = "transform 400ms cubic-bezier(0.16, 1, 0.3, 1)";
+            });
+          }
         });
       }
     }
