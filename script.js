@@ -437,8 +437,11 @@ function initializeHeroBackgroundVideo() {
   video.setAttribute("muted", "");
   video.setAttribute("playsinline", "");
   
-  // High quality cinematic background video URL
-  video.src = "https://www.w3schools.com/howto/rain.mp4";
+  // High quality cinematic background video (Local 1080p with CDN fallback)
+  const primarySrc = "Images/rain.mp4";
+  const fallbackSrc = "https://raw.githubusercontent.com/developedbyed/meditation-app/master/video/rain.mp4";
+  
+  video.src = primarySrc;
 
   // Timeout safety fallback (5 seconds)
   let loaded = false;
@@ -469,10 +472,15 @@ function initializeHeroBackgroundVideo() {
 
   // Error fallback listener
   video.addEventListener("error", (err) => {
-    console.warn("Hero background video: failed to load, keeping fallback image", err);
-    clearTimeout(timeoutId);
-    video.src = "";
-    video.remove();
+    if (video.src.includes(primarySrc)) {
+      console.warn("Hero background video: local load failed, trying CDN fallback...");
+      video.src = fallbackSrc;
+    } else {
+      console.warn("Hero background video: failed to load, keeping fallback image", err);
+      clearTimeout(timeoutId);
+      video.src = "";
+      video.remove();
+    }
   });
 }
 
@@ -738,14 +746,31 @@ playerToggle.addEventListener("click", () => {
   }
 });
 
+function playTrack(trackName) {
+  if (!trackName) return;
+  currentTrack.textContent = trackName;
+  player.classList.add("playing");
+  if (!tickId) {
+    tick();
+  }
+}
+
 document.querySelectorAll(".album-card").forEach((card) => {
   card.addEventListener("click", () => {
-    currentTrack.textContent = card.dataset.track;
-    player.classList.add("playing");
-    if (!tickId) {
-      tick();
-    }
+    playTrack(card.dataset.track);
   });
+});
+
+// Listen to other play-chip clicks (like Today's Letter)
+document.addEventListener("click", (event) => {
+  const target = event.target;
+  if (target.classList.contains("play-chip") || target.closest(".play-chip")) {
+    const chip = target.classList.contains("play-chip") ? target : target.closest(".play-chip");
+    const track = chip.dataset.track || chip.closest("[data-track]")?.dataset.track;
+    if (track) {
+      playTrack(track);
+    }
+  }
 });
 
 document.querySelector(".world-form").addEventListener("submit", (event) => {
@@ -1228,6 +1253,172 @@ function showToast(message) {
   }, 2200);
 }
 
+const fallbackNews = [
+  {
+    title: "The Voice Note at 2:17 AM in STORM",
+    slug: "voice-note-at-217-am-in-storm",
+    summary: "A reflection on why some goodbyes need to be recorded, and the story behind the background track.",
+    content: "Some goodbyes are too quiet. When we were writing STORM, we wanted the ending to feel like a real fragment of a night that never slept. The voice note at the end was recorded on a phone in a cold Lagos room at exactly 2:17 AM. It wasn't planned, but some letters write themselves.",
+    publishedAt: "2026-05-18T02:17:00Z"
+  },
+  {
+    title: "The Weight of Unspoken Words",
+    slug: "weight-of-unspoken-words",
+    summary: "Lessons learned about why we hide what we feel, and how music acts as the ultimate postman.",
+    content: "We spend half our lives holding back the things we really want to say. I've always found it easier to sing a confession than to speak it. When you lock an emotion inside a melody, you give it wheels. It goes places you can't walk, and it finds the people you can't reach.",
+    publishedAt: "2026-06-01T00:00:00Z"
+  },
+  {
+    title: "Preparing to Read the Letters Aloud",
+    slug: "preparing-to-read-letters-aloud",
+    summary: "Thoughts on taking these private stories onto the live stage, and what to expect from ST#N WORLD.",
+    content: "A live show isn't just a concert; it's a room full of people reading the same letter together out loud. Preparing for ST#N WORLD has been an emotional rehearsal. Turning private pain into a shared celebration is the ultimate magic of shows. See you under the amber lights.",
+    publishedAt: "2026-06-08T10:00:00Z"
+  }
+];
+
+function renderJournal(newsList) {
+  const container = document.querySelector("#journal-container");
+  if (!container) return;
+  
+  container.replaceChildren();
+  const listToRender = Array.isArray(newsList) && newsList.length > 0 ? newsList : fallbackNews;
+  
+  listToRender.forEach(article => {
+    const card = document.createElement("article");
+    card.className = "journal-card reveal is-visible";
+    
+    const dateObj = new Date(article.publishedAt);
+    const options = { day: '2-digit', month: 'short', year: 'numeric' };
+    const formattedDate = dateObj.toLocaleDateString('en-GB', options);
+    
+    card.innerHTML = `
+      <div class="journal-card-header">
+        <span class="journal-date">${formattedDate}</span>
+        <span class="journal-stamp">ST#N</span>
+      </div>
+      <h3>${article.title}</h3>
+      <p class="journal-summary">${article.summary}</p>
+      <button class="journal-read-btn" type="button" aria-label="Open ${article.title}">Open Letter</button>
+      <div class="journal-full-content" style="display: none;">
+        <p>${article.content || ""}</p>
+      </div>
+    `;
+    
+    const readBtn = card.querySelector(".journal-read-btn");
+    const fullContent = card.querySelector(".journal-full-content");
+    readBtn.addEventListener("click", () => {
+      const isOpen = fullContent.style.display === "block";
+      fullContent.style.display = isOpen ? "none" : "block";
+      readBtn.textContent = isOpen ? "Open Letter" : "Close Letter";
+      card.classList.toggle("journal-card-open", !isOpen);
+    });
+    
+    container.append(card);
+  });
+}
+
+const fallbackVideos = [
+  {
+    title: "STORM (Official Music Video)",
+    type: "MUSIC_VIDEO",
+    youtubeId: "Wc88v-uG7_8",
+    summary: "The official visual statement for STORM. Cinematic nights and blue-lit memories.",
+    publishedAt: "2026-05-18T00:00:00Z"
+  },
+  {
+    title: "Duty & Desire (Late Night Studio Session)",
+    type: "VISUALIZER",
+    youtubeId: "a6HglS8c7w8",
+    summary: "Late night live studio session recording of Duty & Desire.",
+    publishedAt: "2026-06-02T00:00:00Z"
+  }
+];
+
+function renderVideos(videoList) {
+  const container = document.querySelector(".video-showcase .video-grid");
+  if (!container) return;
+  
+  container.replaceChildren();
+  const listToRender = Array.isArray(videoList) && videoList.length > 0 ? videoList : fallbackVideos;
+  
+  listToRender.forEach(video => {
+    const card = document.createElement("article");
+    card.className = "video-card";
+    
+    let mediaContentHtml = "";
+    if (video.youtubeId) {
+      // Use facade pattern to defer heavy third-party assets load until user triggers video play
+      const thumbUrl = `https://img.youtube.com/vi/${video.youtubeId}/hqdefault.jpg`;
+      mediaContentHtml = `
+        <div class="video-thumb media-slot has-media has-youtube-facade" data-youtube-id="${video.youtubeId}" style="cursor: pointer;">
+          <img class="media-render" src="${thumbUrl}" alt="${video.title} thumbnail" loading="lazy" decoding="async">
+          <span class="play-emblem"></span>
+        </div>
+      `;
+    } else if (video.videoAsset?.url || video.localUrl) {
+      const videoUrl = video.videoAsset?.url || video.localUrl;
+      mediaContentHtml = `
+        <div class="video-thumb media-slot has-media has-video">
+          <video class="media-render" src="${videoUrl}" muted loop playsinline preload="metadata"></video>
+          <span class="play-emblem"></span>
+        </div>
+      `;
+    } else {
+      mediaContentHtml = `
+        <div class="video-thumb media-slot">
+          <span class="play-emblem"></span>
+        </div>
+      `;
+    }
+    
+    const displayType = video.type ? video.type.toLowerCase().replace("_", " ") : "official visual";
+    card.innerHTML = `
+      ${mediaContentHtml}
+      <p class="script-note">${displayType}</p>
+      <h3>${video.title}</h3>
+      <a class="video-cta" href="#visuals">Watch The Story Unfold</a>
+    `;
+    
+    // Manage play/pause state for HTML5 video (only hover on desktop/non-touch to save CPU)
+    const videoElem = card.querySelector("video");
+    if (videoElem) {
+      if (!deviceProfile.isTouch) {
+        card.addEventListener("mouseenter", () => {
+          videoElem.play().catch(() => {});
+        });
+        card.addEventListener("mouseleave", () => {
+          videoElem.pause();
+        });
+      }
+      card.addEventListener("click", () => {
+        if (videoElem.paused) {
+          videoElem.play().catch(() => {});
+        } else {
+          videoElem.pause();
+        }
+        videoElem.muted = !videoElem.muted;
+      });
+    }
+    
+    // Dynamic iframe replacement on click
+    const facadeElem = card.querySelector(".has-youtube-facade");
+    if (facadeElem) {
+      facadeElem.addEventListener("click", () => {
+        const yId = facadeElem.dataset.youtubeId;
+        const embedUrl = `https://www.youtube.com/embed/${yId}?autoplay=1&rel=0&modestbranding=1&playsinline=1`;
+        facadeElem.innerHTML = `<iframe class="media-youtube" src="${embedUrl}" title="${video.title}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen style="opacity: 1;"></iframe>`;
+        facadeElem.classList.remove("has-youtube-facade");
+        facadeElem.classList.add("has-youtube");
+      });
+    }
+    
+    container.append(card);
+  });
+}
+
+renderJournal(fallbackNews);
+renderVideos(fallbackVideos);
 loadLetters();
 
 async function integrateBackend() {
@@ -1382,8 +1573,8 @@ async function integrateBackend() {
           const playBtn = document.createElement("button");
           playBtn.className = "play-chip";
           playBtn.type = "button";
-          playBtn.setAttribute("aria-label", `Preview ${rel.title}`);
-          playBtn.textContent = "Preview";
+          playBtn.setAttribute("aria-label", `Listen to ${rel.title}`);
+          playBtn.textContent = "Listen";
           
           const trackPlatformsDiv = document.createElement("div");
           trackPlatformsDiv.className = "track-platforms";
@@ -1474,6 +1665,40 @@ async function integrateBackend() {
       }
     } catch (settingsErr) {
       console.warn("Failed to sync stream player embeds from backend settings:", settingsErr.message);
+    }
+
+    // Fetch news/journal articles
+    try {
+      const newsResponse = await fetch(`${API_BASE_URL}/api/public/news`, {
+        headers: { Accept: "application/json" },
+      });
+      if (newsResponse.ok) {
+        const newsData = await newsResponse.json();
+        const articles = Array.isArray(newsData) ? newsData : (newsData.news || []);
+        renderJournal(articles);
+      } else {
+        renderJournal(fallbackNews);
+      }
+    } catch (newsErr) {
+      console.warn("Failed to sync news from backend API, using local fallbacks:", newsErr.message);
+      renderJournal(fallbackNews);
+    }
+
+    // Fetch videos
+    try {
+      const videosResponse = await fetch(`${API_BASE_URL}/api/public/videos`, {
+        headers: { Accept: "application/json" },
+      });
+      if (videosResponse.ok) {
+        const videosData = await videosResponse.json();
+        const videos = Array.isArray(videosData) ? videosData : (videosData.data || []);
+        renderVideos(videos);
+      } else {
+        renderVideos(fallbackVideos);
+      }
+    } catch (videosErr) {
+      console.warn("Failed to sync videos from backend API, using local fallbacks:", videosErr.message);
+      renderVideos(fallbackVideos);
     }
     
   } catch (err) {
