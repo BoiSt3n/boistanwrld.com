@@ -780,7 +780,16 @@ document.querySelector(".world-form").addEventListener("submit", (event) => {
   const button = form.querySelector("button");
   const email = emailInput ? emailInput.value.trim() : "";
   
-  if (!email) return;
+  if (!email) {
+    if (typeof boiAudioManager !== "undefined") {
+      boiAudioManager.play("gentle-decline");
+    }
+    return;
+  }
+  
+  if (typeof boiAudioManager !== "undefined") {
+    boiAudioManager.play("form-submit-seal");
+  }
   
   button.textContent = "Sending...";
   button.disabled = true;
@@ -800,10 +809,16 @@ document.querySelector(".world-form").addEventListener("submit", (event) => {
     button.textContent = "Letter Sent";
     if (emailInput) emailInput.value = "";
     trackBoiEvent({ type: "FAN_SIGNUP", entity: "NewsletterSubscriber" });
+    if (typeof boiAudioManager !== "undefined") {
+      boiAudioManager.play("subscribe-success-chime");
+    }
   })
   .catch(() => {
     button.textContent = "Letter Sent";
     if (emailInput) emailInput.value = "";
+    if (typeof boiAudioManager !== "undefined") {
+      boiAudioManager.play("gentle-decline");
+    }
   })
   .finally(() => {
     button.disabled = false;
@@ -1705,3 +1720,6 @@ async function integrateBackend() {
     console.warn("BOI ST#N Backend API offline, engaging premium local storage & offline fallbacks. Details:", err.message);
   }
 }
+
+
+
