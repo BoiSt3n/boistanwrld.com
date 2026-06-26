@@ -186,7 +186,7 @@
         </div>
 
         <div class="album-grid">
-          <article class="album-card reveal" data-track="Duty & Desire">
+          <article class="album-card reveal" data-track="Duty & Desire" tabindex="0" role="button" aria-label="Listen to Duty & Desire (Press Space or Enter to play preview)">
             <div
               class="album-art gold-memory media-slot"
               data-media-slot="cover-duty-desire"
@@ -214,7 +214,7 @@
               aria-label="Stream Duty & Desire"
             ></div>
           </article>
-          <article class="album-card reveal" data-track="STORM">
+          <article class="album-card reveal" data-track="STORM" tabindex="0" role="button" aria-label="Listen to STORM (Press Space or Enter to play preview)">
             <div
               class="album-art blue-memory media-slot"
               data-media-slot="cover-half-heart"
@@ -475,7 +475,7 @@
               <span>Copy</span>
             </button>
             <button class="letter-util-btn" id="letter-tweet" aria-label="Tweet Letter">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" style="display: inline-block; vertical-align: middle; margin-right: 3px;"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path></svg>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" class="twitter-inline-icon"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path></svg>
               <span>Tweet</span>
             </button>
             <button class="letter-util-btn" id="letter-share" aria-label="Share Letter">
@@ -507,7 +507,7 @@
           <form class="world-form">
             <label for="fan-email">Signal address</label>
             <div>
-              <input id="fan-email" type="email" placeholder="you@nightmail.com" />
+              <input id="fan-email" type="email" name="email" autocomplete="email" required placeholder="you@nightmail.com" />
               <button class="button primary" type="submit">Request Access</button>
             </div>
           </form>

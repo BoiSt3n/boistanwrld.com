@@ -759,6 +759,12 @@ document.querySelectorAll(".album-card").forEach((card) => {
   card.addEventListener("click", () => {
     playTrack(card.dataset.track);
   });
+  card.addEventListener("keydown", (evt) => {
+    if (evt.key === "Enter" || evt.key === " ") {
+      evt.preventDefault();
+      playTrack(card.dataset.track);
+    }
+  });
 });
 
 // Listen to other play-chip clicks (like Today's Letter)
@@ -1023,7 +1029,7 @@ function youtubeEmbedUrl(slot, youtubeId) {
   return `https://www.youtube.com/embed/${youtubeId}?${params.toString()}`;
 }
 
-async function renderMedia(slot, entry) {
+async function renderMedia(slot, entry, altText) {
   ensureSlotUtilities(slot);
   clearRenderedMedia(slot);
   slot.classList.remove("has-media", "has-image", "has-video", "has-youtube");
@@ -1060,7 +1066,7 @@ async function renderMedia(slot, entry) {
       mediaElement = document.createElement("img");
       mediaElement.className = "media-render";
       mediaElement.src = url;
-      mediaElement.alt = "BOI ST#N media";
+      mediaElement.alt = altText || (entry && entry.alt) || "BOI ST#N media";
       mediaElement.loading = "lazy";
       mediaElement.decoding = "async";
     }
@@ -1078,7 +1084,7 @@ const mediaSlots = Array.from(document.querySelectorAll(".media-slot"));
 window.addEventListener("beforeunload", () => {
   objectUrls.forEach((url) => URL.revokeObjectURL(url));
 });
-Promise.all(mediaSlots.map((slot) => renderMedia(slot, mediaManifest[slot.dataset.mediaSlot])));
+Promise.all(mediaSlots.map((slot) => renderMedia(slot, mediaManifest[slot.dataset.mediaSlot], slot.dataset.mediaLabel)));
 
 /* ==========================================================================
    LETTERS FROM THE NIGHT MANAGER
@@ -1452,7 +1458,7 @@ async function integrateBackend() {
     const data = await response.json();
     console.log("BOI ST#N API Client: Connected successfully! Syncing database payloads...", data);
     
-    if (data.platforms && data.platforms.length > 0) {
+    if (data.platformLinks && data.platformLinks.length > 0) {
       const accentColors = {
         SPOTIFY: "#1db954",
         APPLE_MUSIC: "#fa586a",
@@ -1468,7 +1474,7 @@ async function integrateBackend() {
         LINKTREE: "#39e09b",
       };
       
-      const mappedPlatforms = data.platforms.map(p => {
+      const mappedPlatforms = data.platformLinks.map(p => {
         let cleanUrl = p.url;
         const platId = p.platform.toLowerCase();
         if (platId === "x" || platId === "instagram" || platId === "facebook") {
@@ -1504,11 +1510,16 @@ async function integrateBackend() {
       if (heroBody && data.hero.body) heroBody.textContent = data.hero.body;
     }
     
-    if (data.events && data.events.length > 0) {
+    if (data.lyricSnippets && data.lyricSnippets.length > 0) {
+      phrases.length = 0;
+      phrases.push(...data.lyricSnippets.map(s => s.body));
+    }
+    
+    if (data.upcomingEvents && data.upcomingEvents.length > 0) {
       const eventStack = document.querySelector(".event-stack");
       if (eventStack) {
         eventStack.replaceChildren();
-        data.events.forEach(evt => {
+        data.upcomingEvents.forEach(evt => {
           const card = document.createElement("article");
           card.className = "event-card reveal is-visible";
           
@@ -1556,6 +1567,9 @@ async function integrateBackend() {
           const card = document.createElement("article");
           card.className = "album-card reveal is-visible";
           card.setAttribute("data-track", rel.title);
+          card.setAttribute("tabindex", "0");
+          card.setAttribute("role", "button");
+          card.setAttribute("aria-label", `Listen to ${rel.title} (Press Space or Enter to play preview)`);
           
           const artDiv = document.createElement("div");
           let memoryClass = "blue-memory";
@@ -1601,7 +1615,7 @@ async function integrateBackend() {
           albumGrid.append(card);
           
           ensureSlotUtilities(artDiv);
-          renderMedia(artDiv, mediaManifest[`cover-${rel.slug}`]);
+          renderMedia(artDiv, mediaManifest[`cover-${rel.slug}`], `${rel.title} cover art`);
           
           playBtn.addEventListener("click", (evt) => {
             evt.stopPropagation();
@@ -1626,6 +1640,21 @@ async function integrateBackend() {
               entity: "Release",
               entityId: rel.id
             });
+          });
+
+          card.addEventListener("keydown", (evt) => {
+            if (evt.key === "Enter" || evt.key === " ") {
+              evt.preventDefault();
+              currentTrack.textContent = rel.title;
+              player.classList.add("playing");
+              if (!tickId) tick();
+              
+              trackBoiEvent({
+                type: "PLAYER_PREVIEW",
+                entity: "Release",
+                entityId: rel.id
+              });
+            }
           });
         });
         
@@ -1689,7 +1718,7 @@ async function integrateBackend() {
       });
       if (newsResponse.ok) {
         const newsData = await newsResponse.json();
-        const articles = Array.isArray(newsData) ? newsData : (newsData.news || []);
+        const articles = Array.isArray(newsData) ? newsData : (newsData.data || []);
         renderJournal(articles);
       } else {
         renderJournal(fallbackNews);

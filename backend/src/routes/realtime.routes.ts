@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from "fastify";
-import { redis } from "../lib/redis.js";
+import { getRedis } from "../lib/redis.js";
 
 export const realtimeRoutes: FastifyPluginAsync = async (app) => {
   app.get("/announcements", async (request, reply) => {
@@ -16,7 +16,8 @@ export const realtimeRoutes: FastifyPluginAsync = async (app) => {
 
     send("ready", { ok: true, time: new Date().toISOString() });
 
-    if (!redis) {
+    const activeRedis = getRedis();
+    if (!activeRedis) {
       const interval = setInterval(() => {
         send("heartbeat", { time: new Date().toISOString() });
       }, 30_000);
@@ -25,7 +26,7 @@ export const realtimeRoutes: FastifyPluginAsync = async (app) => {
       return reply;
     }
 
-    const subscriber = redis.duplicate();
+    const subscriber = activeRedis.duplicate();
     await subscriber.connect().catch(() => undefined);
     await subscriber.subscribe("boi-stn:announcements");
     subscriber.on("message", (_channel: string, message: string) => send("announcement", JSON.parse(message)));

@@ -83,25 +83,21 @@ class BoiAudioManager {
     this.detectDeviceProfile();
     await this.loadConfiguration();
 
-    // Check device specs
+    // Check device specs and network capabilities for adaptive degradation
     if (this.config && this.config.settings) {
       const settings = this.config.settings;
       if (settings.lowSpecMute && this.deviceCategory === 'low') {
-        console.warn("BoiAudioManager: Immersive sound system disabled on low-spec hardware.");
-        this.isEnabled = false;
-        return;
+        console.warn("BoiAudioManager: Low-spec hardware detected. Running in adaptive degraded mode (essential interaction sounds + main ambient loop only).");
       }
       if (settings.slowNetworkMute && this.slowNetwork) {
-        console.warn("BoiAudioManager: Immersive sound system disabled on slow connection.");
-        this.isEnabled = false;
-        return;
+        console.warn("BoiAudioManager: Slow connection or Data-Saver active. Running in data-saver mode (interaction sounds only, background loops skipped).");
       }
     }
 
     this.bindControls();
 
     // Browser interaction unlock gesture hooks (using click/touch/pointer/key events for compatibility)
-    const unlockGestures = ['click', 'touchstart', 'touchend', 'mousedown', 'pointerdown', 'keydown', 'scroll'];
+    const unlockGestures = ['click', 'touchstart', 'touchend', 'mousedown', 'pointerdown', 'keydown'];
     const unlock = () => {
       this.unlockAudioContext();
       unlockGestures.forEach(g => window.removeEventListener(g, unlock));
@@ -113,6 +109,11 @@ class BoiAudioManager {
 
     // Set up standard interaction event delegation (Layer 3)
     this.attachDelegatedListeners();
+
+    // Set up scroll listener for dynamic Layer 1 & 2 evolution
+    window.addEventListener('scroll', () => {
+      this.handleScrollEvolution();
+    }, { passive: true });
 
     console.log("BoiAudioManager: Immersive 3-Layer audio architecture initialized.");
   }
@@ -183,9 +184,15 @@ class BoiAudioManager {
       this.masterGain.gain.setValueAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime);
       this.masterGain.connect(this.ctx.destination);
 
+      // Create filter for Layer 2 intimate focus sweep
+      this.ambientFilter = this.ctx.createBiquadFilter();
+      this.ambientFilter.type = 'allpass';
+      this.ambientFilter.frequency.value = 10;
+      this.ambientFilter.connect(this.masterGain);
+
       this.ambientMasterGain = this.ctx.createGain();
       this.ambientMasterGain.gain.setValueAtTime(1.0, this.ctx.currentTime);
-      this.ambientMasterGain.connect(this.masterGain);
+      this.ambientMasterGain.connect(this.ambientFilter);
 
       this.interactionGain = this.ctx.createGain();
       this.interactionGain.gain.setValueAtTime(1.0, this.ctx.currentTime);
@@ -203,6 +210,9 @@ class BoiAudioManager {
       
       // Start Layer 2: Load current section
       this.updateSectionAmbience(this.currentSectionId);
+
+      // Run initial scroll evolution to align volumes with reload scroll position
+      setTimeout(() => this.handleScrollEvolution(), 100);
     } catch (e) {
       console.warn("BoiAudioManager: Failed to unlock AudioContext:", e);
       this.ctx = null;
@@ -270,10 +280,25 @@ class BoiAudioManager {
     }
   }
 
+  shouldSkipAmbient() {
+    // 1. Respect prefers-reduced-motion: Auto-off ambient loops if enabled
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReducedMotion) return true;
+
+    // 2. Respect prefers-reduced-data: Skip ambient loops on data-saver mode / slow network
+    if (this.slowNetwork) return true;
+
+    return false;
+  }
+
   isSpecAllowed(soundId) {
     if (!this.config || !this.config.sounds[soundId]) return true;
     const limit = this.config.sounds[soundId].specLimit;
     if (!limit) return true;
+
+    // Accessibility check: Users with prefers-reduced-motion get simpler/shorter sounds (only low spec limit allowed)
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReducedMotion && limit !== 'low') return false;
 
     if (limit === 'high' && this.deviceCategory !== 'high') return false;
     if (limit === 'mid' && this.deviceCategory === 'low') return false;
@@ -283,9 +308,8 @@ class BoiAudioManager {
   // -----------------------------------------------------------------------------
   // Layer 1: Ambient Foundation
   // -----------------------------------------------------------------------------
-
   async startAmbientFoundation() {
-    if (this.muted) return;
+    if (this.muted || this.shouldSkipAmbient()) return;
 
     // 1. Primary Foundation loop (always on mid/high specs)
     if (this.isSpecAllowed('ambient-foundation-loop')) {
@@ -414,7 +438,7 @@ class BoiAudioManager {
   }
 
   async updateSectionAmbience(sectionId) {
-    if (this.muted) return;
+    if (this.muted || this.shouldSkipAmbient()) return;
 
     const soundId = this.sectionAudioMap[sectionId];
     
@@ -457,9 +481,10 @@ class BoiAudioManager {
       const gainNode = this.ctx.createGain();
       const targetVolume = this.config.sounds[soundId].volume;
 
-      // 1.0 second fade-in
+      // Dynamic crossfade (2.0s for low-spec, 1.0s for others)
+      const fadeTime = this.deviceCategory === 'low' ? 2.0 : 1.0;
       gainNode.gain.setValueAtTime(0, this.ctx.currentTime);
-      gainNode.gain.linearRampToValueAtTime(targetVolume, this.ctx.currentTime + 1.0);
+      gainNode.gain.linearRampToValueAtTime(targetVolume, this.ctx.currentTime + fadeTime);
 
       source.connect(gainNode);
       gainNode.connect(this.ambientMasterGain);
@@ -476,7 +501,8 @@ class BoiAudioManager {
     if (!this.activeSectionSource || !this.activeSectionGain) return;
     
     try {
-      const fadeTime = 1.0; // 1s crossfade
+      // Dynamic crossfade (2.0s for low-spec, 1.0s for others)
+      const fadeTime = this.deviceCategory === 'low' ? 2.0 : 1.0;
       const source = this.activeSectionSource;
       const gainNode = this.activeSectionGain;
 
@@ -631,7 +657,7 @@ class BoiAudioManager {
       
       // Duck down over 150ms
       this.ambientMasterGain.gain.setValueAtTime(this.ambientMasterGain.gain.value, now);
-      this.ambientMasterGain.gain.linearRampToValueAtTime(linearDuckedRatio, now + 0.15);
+        this.ambientMasterGain.gain.linearRampToValueAtTime(linearDuckedRatio, now + 0.15);
 
       // Restore back after duration
       const recoveryTime = now + (durationMs / 1000);
@@ -640,6 +666,99 @@ class BoiAudioManager {
     } catch (e) {
       console.warn("BoiAudioManager: Gain ducking sweep failed", e);
     }
+  }
+
+  setLayerVolume(layerName, dbChange = 0, durationSec = 1.0) {
+    if (!this.ctx) return;
+    let gainNode = null;
+    let baseVol = 1.0;
+    if (layerName === 'foundation') {
+      gainNode = this.foundationGain;
+      baseVol = this.config.sounds['ambient-foundation-loop'].volume;
+    } else if (layerName === 'undertone') {
+      gainNode = this.undertoneGain;
+      baseVol = this.config.sounds['melodic-undertone-loop'].volume;
+    } else if (layerName === 'breath') {
+      gainNode = this.breathGain;
+      baseVol = this.config.sounds['silence-breath-texture'].volume;
+    } else if (layerName === 'ambientMaster') {
+      gainNode = this.ambientMasterGain;
+      baseVol = 1.0;
+    }
+    
+    if (!gainNode) return;
+    try {
+      const now = this.ctx.currentTime;
+      const targetVal = baseVol * Math.pow(10, dbChange / 20);
+      gainNode.gain.setValueAtTime(gainNode.gain.value, now);
+      gainNode.gain.linearRampToValueAtTime(targetVal, now + durationSec);
+    } catch (e) {}
+  }
+
+  handleScrollEvolution() {
+    if (!this.ctx || this.muted || this.shouldSkipAmbient()) return;
+
+    const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+    if (docHeight <= 0) return;
+
+    const scrollPercent = Math.max(0, Math.min(1.0, window.scrollY / docHeight));
+    const now = this.ctx.currentTime;
+
+    // 1. Primary Foundation Loop remains at target volume.
+    // 2. Melodic Undertone: fades in from 0% scroll to 25% scroll.
+    if (this.undertoneGain) {
+      const targetMax = this.config.sounds['melodic-undertone-loop'].volume;
+      let targetVolume = 0;
+      if (scrollPercent >= 0.25) {
+        targetVolume = targetMax;
+      } else {
+        targetVolume = targetMax * (scrollPercent / 0.25);
+      }
+      this.undertoneGain.gain.setTargetAtTime(targetVolume, now, 0.2);
+    }
+
+    // 3. Silence Breath Texture: fades in from 50% scroll to 75% scroll.
+    if (this.breathGain) {
+      const targetMax = this.config.sounds['silence-breath-texture'].volume;
+      let targetVolume = 0;
+      if (scrollPercent >= 0.75) {
+        targetVolume = targetMax;
+      } else if (scrollPercent >= 0.50) {
+        targetVolume = targetMax * ((scrollPercent - 0.50) / 0.25);
+      }
+      this.breathGain.gain.setTargetAtTime(targetVolume, now, 0.2);
+    }
+
+    // 4. Subtle master crescendo at page bottom (>= 90% scroll).
+    if (this.ambientMasterGain) {
+      let masterTarget = 1.0;
+      if (scrollPercent >= 0.90) {
+        masterTarget = 1.2; // ~ +1.5dB swell
+      }
+      this.ambientMasterGain.gain.setTargetAtTime(masterTarget, now, 0.3);
+    }
+  }
+
+  setIntimateFilter() {
+    if (!this.ctx || !this.ambientFilter) return;
+    try {
+      this.ambientFilter.type = 'highpass';
+      this.ambientFilter.frequency.setValueAtTime(this.ambientFilter.frequency.value, this.ctx.currentTime);
+      this.ambientFilter.frequency.linearRampToValueAtTime(380, this.ctx.currentTime + 0.4);
+    } catch (e) {}
+  }
+
+  restoreIntimateFilter() {
+    if (!this.ctx || !this.ambientFilter) return;
+    try {
+      this.ambientFilter.frequency.setValueAtTime(this.ambientFilter.frequency.value, this.ctx.currentTime);
+      this.ambientFilter.frequency.linearRampToValueAtTime(10, this.ctx.currentTime + 0.4);
+      setTimeout(() => {
+        try {
+          if (this.ambientFilter) this.ambientFilter.type = 'allpass';
+        } catch (err) {}
+      }, 450);
+    } catch (e) {}
   }
 
   // -----------------------------------------------------------------------------
@@ -746,13 +865,23 @@ class BoiAudioManager {
       }
     });
 
-    // 2. Focus
+    // 2. Focus (Apply dynamic highpass focus filter)
     document.addEventListener("focus", (e) => {
       if (!this.isEnabled || this.muted) return;
       const target = e.target;
       if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) {
         const sound = target.getAttribute("data-sound-focus");
         this.play(sound || "input-focus-whisper");
+        this.setIntimateFilter();
+      }
+    }, true);
+
+    // 2.1 Blur (Restore focus filter)
+    document.addEventListener("blur", (e) => {
+      if (!this.isEnabled || this.muted) return;
+      const target = e.target;
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) {
+        this.restoreIntimateFilter();
       }
     }, true);
 
@@ -773,6 +902,7 @@ class BoiAudioManager {
       const isStreaming = target.closest("[data-track-links], [data-platform-list='streaming'], [data-platform-list='hero'], [data-platform-list='footer-streaming']");
       if (isStreaming && target.closest("a")) {
         this.play("streaming-gateway");
+        this.setLayerVolume('ambientMaster', -4.0, 0.5); // Duck master by -4dB
         return;
       }
 
@@ -785,6 +915,13 @@ class BoiAudioManager {
       if (target.classList.contains("journal-read-btn")) {
         const isOpen = target.textContent.trim().toLowerCase().includes("open");
         this.play(isOpen ? "letter-unfold-swell" : "click-confirmation");
+        
+        // Swell foundation loop (+2dB) when letter is opened, restore on close
+        if (isOpen) {
+          this.setLayerVolume('foundation', 2.0, 1.5);
+        } else {
+          this.setLayerVolume('foundation', 0.0, 1.0);
+        }
         return;
       }
 

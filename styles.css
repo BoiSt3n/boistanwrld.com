@@ -1207,13 +1207,19 @@ h3 {
   color: rgba(212, 175, 55, 0.28);
 }
 
-.album-card:hover {
+.album-card:hover,
+.album-card:focus-visible {
   transform: translateY(-8px);
   border-color: rgba(212, 175, 55, 0.45);
   box-shadow: 
     inset 0 1px 0 rgba(255, 255, 255, 0.12),
     0 26px 72px rgba(0, 0, 0, 0.58),
     0 0 34px rgba(212, 175, 55, 0.08);
+}
+
+.album-card:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 4px;
 }
 
 .album-art {
@@ -2686,6 +2692,12 @@ body::after {
 .device-low .album-art::before,
 .device-mid .album-art::before {
   animation: none !important;
+}
+
+.twitter-inline-icon {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 3px;
 }
 
 

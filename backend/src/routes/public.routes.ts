@@ -95,7 +95,13 @@ export const publicRoutes: FastifyPluginAsync = async (app) => {
     let decodedCursor: { releaseDate: string; id: string } | undefined;
     if (query.cursor) {
       try {
-        decodedCursor = JSON.parse(Buffer.from(query.cursor, "base64").toString("utf8"));
+        const parsed = JSON.parse(Buffer.from(query.cursor, "base64").toString("utf8"));
+        if (parsed && typeof parsed.releaseDate === "string" && typeof parsed.id === "string") {
+          const date = new Date(parsed.releaseDate);
+          if (!isNaN(date.getTime())) {
+            decodedCursor = { releaseDate: parsed.releaseDate, id: parsed.id };
+          }
+        }
       } catch (e) {
         // ignore invalid cursor
       }
@@ -184,7 +190,17 @@ export const publicRoutes: FastifyPluginAsync = async (app) => {
     let decodedCursor: { featured: boolean; publishedAt: string | null; id: string } | undefined;
     if (query.cursor) {
       try {
-        decodedCursor = JSON.parse(Buffer.from(query.cursor, "base64").toString("utf8"));
+        const parsed = JSON.parse(Buffer.from(query.cursor, "base64").toString("utf8"));
+        if (parsed && typeof parsed.featured === "boolean" && typeof parsed.id === "string") {
+          if (parsed.publishedAt === null) {
+            decodedCursor = { featured: parsed.featured, publishedAt: null, id: parsed.id };
+          } else if (typeof parsed.publishedAt === "string") {
+            const date = new Date(parsed.publishedAt);
+            if (!isNaN(date.getTime())) {
+              decodedCursor = { featured: parsed.featured, publishedAt: parsed.publishedAt, id: parsed.id };
+            }
+          }
+        }
       } catch (e) {
         // ignore invalid cursor
       }
