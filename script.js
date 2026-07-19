@@ -402,93 +402,10 @@ function renderStreamEmbeds() {
     container.append(card);
   });
 }
-function initializeHeroBackgroundVideo() {
-  const heroVisual = document.querySelector(".hero-visual");
-  if (!heroVisual) return;
-
-  // 1. Accessibility & Resource check: skip video loading on low/mid specs, slow connection or prefers-reduced-motion
-  if (deviceProfile.category === 'low' || deviceProfile.category === 'mid' || deviceProfile.slowNetwork) {
-    console.log(`Hero background video: skipped to optimize mobile performance (${deviceProfile.category} spec)`);
-    return;
-  }
-
-  const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (prefersReducedMotion) {
-    console.log("Hero background video: skipped due to prefers-reduced-motion");
-    return;
-  }
-
-  const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-  if (connection) {
-    if (connection.saveData) {
-      console.log("Hero background video: skipped due to data saver enabled");
-      return;
-    }
-  }
-
-
-  // 3. Create video element
-  const video = document.createElement("video");
-  video.className = "hero-video";
-  video.autoplay = true;
-  video.muted = true;
-  video.loop = true;
-  video.playsInline = true;
-  video.setAttribute("muted", "");
-  video.setAttribute("playsinline", "");
-  
-  // High quality cinematic background video (Local 1080p with CDN fallback)
-  const primarySrc = "Images/rain.mp4";
-  const fallbackSrc = "https://raw.githubusercontent.com/developedbyed/meditation-app/master/video/rain.mp4";
-  
-  video.src = primarySrc;
-
-  // Timeout safety fallback (5 seconds)
-  let loaded = false;
-  const timeoutId = setTimeout(() => {
-    if (!loaded) {
-      console.warn("Hero background video: load timeout exceeded (5s), keeping fallback image");
-      video.src = ""; // Stop loading
-      video.remove();
-    }
-  }, 5000);
-
-  // Playback success listener
-  video.addEventListener("playing", () => {
-    if (loaded) return;
-    loaded = true;
-    clearTimeout(timeoutId);
-    
-    // Smooth transition
-    heroVisual.appendChild(video);
-    // Force browser paint before adding class
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        heroVisual.classList.add("video-loaded");
-        console.log("Hero background video: loaded and playing successfully");
-      });
-    });
-  });
-
-  // Error fallback listener
-  video.addEventListener("error", (err) => {
-    if (video.src.includes(primarySrc)) {
-      console.warn("Hero background video: local load failed, trying CDN fallback...");
-      video.src = fallbackSrc;
-    } else {
-      console.warn("Hero background video: failed to load, keeping fallback image", err);
-      clearTimeout(timeoutId);
-      video.src = "";
-      video.remove();
-    }
-  });
-}
-
 renderPlatformLists();
 renderTrackLinks();
 renderStreamEmbeds();
 integrateBackend();
-initializeHeroBackgroundVideo();
 trackBoiEvent({ type: "PAGE_VIEW" });
 const phraseNode = document.querySelector(".rotating-line");
 let phraseIndex = 0;
@@ -1084,7 +1001,9 @@ const mediaSlots = Array.from(document.querySelectorAll(".media-slot"));
 window.addEventListener("beforeunload", () => {
   objectUrls.forEach((url) => URL.revokeObjectURL(url));
 });
-Promise.all(mediaSlots.map((slot) => renderMedia(slot, mediaManifest[slot.dataset.mediaSlot], slot.dataset.mediaLabel)));
+// Exclude the hero slot from custom manifest overrides to ensure the default static background image is always visible
+const customMediaSlots = mediaSlots.filter((slot) => slot.dataset.mediaSlot !== "hero");
+Promise.all(customMediaSlots.map((slot) => renderMedia(slot, mediaManifest[slot.dataset.mediaSlot], slot.dataset.mediaLabel)));
 
 /* ==========================================================================
    LETTERS FROM THE NIGHT MANAGER

@@ -700,27 +700,7 @@ body.media-editing .hero-media-slot {
 }
 
 
-.hero-visual.video-loaded::before {
-  opacity: 0;
-}
 
-.hero-video {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  z-index: -2;
-  filter: brightness(0.6) contrast(1.04) saturate(0.95);
-  animation: heroPulseZoom 24s ease-in-out infinite alternate;
-  will-change: transform;
-  opacity: 0;
-  transition: opacity 1.5s ease-in-out;
-}
-
-.hero-visual.video-loaded .hero-video {
-  opacity: 1;
-}
 
 .hero-visual::after {
   content: "";
