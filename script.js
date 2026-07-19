@@ -1009,12 +1009,15 @@ Promise.all(customMediaSlots.map((slot) => renderMedia(slot, mediaManifest[slot.
    LETTERS FROM THE NIGHT MANAGER
    ========================================================================== */
 let lettersList = [];
+let filteredLetters = [];
 let currentLetterIdx = -1;
-let letterHistory = [];
+let currentFilteredIdx = -1;
 let favoriteLetters = JSON.parse(localStorage.getItem("boi_fav_letters") || "[]");
-let rotationInterval = null;
+let lastScrollSoundTime = 0;
+let hasCompletedThisLetter = false;
+let rotationInterval = null; // Sticking to naming compatibility if referenced elsewhere
 
-const themeNode = document.querySelector("#letter-theme");
+const themeNode = document.querySelector("#val-letter-theme");
 const bodyNode = document.querySelector("#letter-body");
 const boxNode = document.querySelector(".letter-display-box");
 const favoriteBtn = document.querySelector("#letter-favorite");
@@ -1025,31 +1028,232 @@ async function loadLetters() {
     const response = await fetch("letters.json");
     if (!response.ok) throw new Error("Letters database offline");
     lettersList = await response.json();
+    
     if (lettersList.length > 0) {
-      showRandomLetter();
-      startRotationLoop();
+      augmentLetters();
+      
+      // Initialize filtered letters
+      filteredLetters = [...lettersList];
+      
+      // Setup dynamic theme filtering options
+      const themeFilterSelect = document.querySelector("#letter-theme-filter");
+      if (themeFilterSelect) {
+        const uniqueThemes = [...new Set(lettersList.map(l => l.theme))];
+        themeFilterSelect.innerHTML = `<option value="all">All Themes</option>` + 
+          uniqueThemes.map(t => `<option value="${t}">${t.charAt(0).toUpperCase() + t.slice(1)}</option>`).join("");
+          
+        themeFilterSelect.addEventListener("change", () => {
+          filterLetters();
+        });
+      }
+      
+      // Setup search input listener
+      const searchInput = document.querySelector("#letter-search");
+      if (searchInput) {
+        searchInput.addEventListener("input", () => {
+          filterLetters();
+        });
+      }
+      
+      // Show first letter by default or handle deep links
+      currentLetterIdx = 0;
+      currentFilteredIdx = 0;
+      updateLetterUI(lettersList[0]);
+      checkHashRoute();
+      
+      // Bind navigation controls
+      document.querySelector("#letter-prev")?.addEventListener("click", () => {
+        showPrevLetter();
+      });
+      document.querySelector("#letter-next")?.addEventListener("click", () => {
+        showNextLetter();
+      });
+      document.querySelector("#letter-random")?.addEventListener("click", () => {
+        showRandomLetter();
+      });
+      
+      // Bind utility controls
+      initUtilityButtons();
+      
+      // Bind emotional response buttons
+      const emotionBtns = document.querySelectorAll(".emotion-btn");
+      emotionBtns.forEach(btn => {
+        btn.addEventListener("click", () => {
+          if (currentLetterIdx !== -1) {
+            handleEmotionClick(btn, lettersList[currentLetterIdx]);
+          }
+        });
+      });
+      
+      // Bind playlist action buttons
+      initPlaylistActions();
+      
+      // Initialize mobile swipe gestures
+      initMobileSwipe();
+      
+      // Initialize scroll sound triggers and completion tracking
+      initScrollSound();
+      
+      // Initialize lazy loading of recommendations
+      initLazyLoading();
     }
   } catch (error) {
     console.warn("Failed to load Letters from the Night:", error);
   }
 }
 
-// Display transition helper
+// Augment letters dynamically with date, mood, read time, and title
+function augmentLetters() {
+  lettersList.forEach((letter, idx) => {
+    // Generate a deterministic date (counting back by 3 days for each letter starting from June 15, 2026)
+    const baseDate = new Date(2026, 5, 15);
+    const letterDate = new Date(baseDate.getTime() - (idx * 3 * 24 * 60 * 60 * 1000));
+    const options = { year: 'numeric', month: 'long', day: 'numeric' };
+    letter.dateStr = letterDate.toLocaleDateString('en-US', options);
+    
+    // Generate dynamic mood based on theme
+    if (letter.theme === 'heartbreak') {
+      const heartbreakMoods = ['Vulnerable', 'Heavy', 'Sorrowful', 'Melancholy', 'Raw', 'Haunted'];
+      letter.mood = heartbreakMoods[idx % heartbreakMoods.length];
+    } else if (letter.theme === 'healing') {
+      const healingMoods = ['Peaceful', 'Hopeful', 'Relieved', 'Quiet', 'Contemplative', 'Restored'];
+      letter.mood = healingMoods[idx % healingMoods.length];
+    } else {
+      letter.mood = 'Reflective';
+    }
+    
+    // Generate read time based on word count
+    const wordCount = letter.letter.split(/\s+/).length;
+    letter.readTime = Math.max(1, Math.ceil(wordCount / 120)) + " min";
+    
+    // Generate a poetical title from the first few words of the letter text
+    const cleanWords = letter.letter.replace(/[.,\/#!$%\^&\*;:{}=\-_`~()"]/g,"").split(/\s+/).filter(Boolean);
+    const titleWords = cleanWords.slice(0, 3);
+    letter.title = titleWords.length > 0 ? titleWords.join(" ") : "Reflections";
+  });
+}
+
+// Filter letters list based on search term and theme selection
+function filterLetters() {
+  const searchQuery = document.querySelector("#letter-search")?.value.toLowerCase().trim() || "";
+  const themeFilter = document.querySelector("#letter-theme-filter")?.value || "all";
+  
+  filteredLetters = lettersList.filter(letter => {
+    const matchesSearch = letter.letter.toLowerCase().includes(searchQuery) || 
+                          letter.title.toLowerCase().includes(searchQuery) ||
+                          letter.theme.toLowerCase().includes(searchQuery);
+    const matchesTheme = themeFilter === "all" || letter.theme === themeFilter;
+    return matchesSearch && matchesTheme;
+  });
+  
+  const totalLettersNode = document.querySelector("#total-letters-num");
+  if (totalLettersNode) {
+    totalLettersNode.textContent = filteredLetters.length;
+  }
+  
+  if (filteredLetters.length > 0) {
+    // Show the first match or keep the current one if it's still in the filtered list
+    let indexToShow = 0;
+    if (currentLetterIdx !== -1) {
+      const currentId = lettersList[currentLetterIdx].id;
+      const foundIdxInFiltered = filteredLetters.findIndex(l => l.id === currentId);
+      if (foundIdxInFiltered !== -1) {
+        indexToShow = foundIdxInFiltered;
+      }
+    }
+    currentFilteredIdx = indexToShow;
+    currentLetterIdx = lettersList.findIndex(l => l.id === filteredLetters[indexToShow].id);
+    updateLetterUI(filteredLetters[indexToShow]);
+  } else {
+    currentFilteredIdx = -1;
+    currentLetterIdx = -1;
+    displayEmptyState();
+  }
+}
+
+// Display empty search results state
+function displayEmptyState() {
+  const bodyNode = document.querySelector("#letter-body");
+  const numNode = document.querySelector("#letter-number");
+  const titleNode = document.querySelector("#letter-title");
+  
+  if (bodyNode) bodyNode.innerHTML = `<div class="letter-empty-state">No letters match your search. Try adjusting the filters.</div>`;
+  if (numNode) numNode.textContent = "LETTER NO. 0";
+  if (titleNode) titleNode.textContent = "Silence";
+  
+  // Hide metadata
+  document.querySelectorAll(".letter-meta span span:last-child").forEach(node => {
+    node.textContent = "—";
+  });
+  
+  // Update counter
+  const currNumNode = document.querySelector("#current-letter-num");
+  if (currNumNode) currNumNode.textContent = "0";
+  
+  // Hide song recommendations
+  const recGrid = document.querySelector("#song-recommendation-grid");
+  if (recGrid) recGrid.replaceChildren();
+  
+  // Hide/Clear emotions
+  document.querySelectorAll(".emotion-btn").forEach(btn => {
+    btn.classList.remove("selected");
+    btn.querySelector(".count").textContent = "0";
+  });
+}
+
+// Update Letter Display and related UI sections
 function updateLetterUI(letterObj) {
-  if (!letterObj || !boxNode || !bodyNode || !themeNode) return;
+  if (!letterObj) return;
+  
+  const boxNode = document.querySelector(".letter-display-box");
+  if (!boxNode) return;
+  
+  // Reset letter completion state
+  hasCompletedThisLetter = false;
   
   // Fade out
   boxNode.classList.add("fade-out");
   
   setTimeout(() => {
-    // Modify content
-    themeNode.textContent = letterObj.theme;
-    bodyNode.textContent = `"${letterObj.letter}"`;
+    // Populate metadata
+    const numNode = document.querySelector("#letter-number");
+    const dateNode = document.querySelector("#val-letter-date");
+    const moodNode = document.querySelector("#val-letter-mood");
+    const themeNode = document.querySelector("#val-letter-theme");
+    const timeNode = document.querySelector("#val-letter-read-time");
+    const titleNode = document.querySelector("#letter-title");
+    const bodyNode = document.querySelector("#letter-body");
     
-    // Check favorited status
-    const isFav = favoriteLetters.includes(letterObj.id);
-    favoriteBtn.classList.toggle("favorited", isFav);
-    favoriteBtn.querySelector("span").textContent = isFav ? "Favorited" : "Favorite";
+    if (numNode) numNode.textContent = `LETTER NO. ${letterObj.id}`;
+    if (dateNode) dateNode.textContent = letterObj.dateStr;
+    if (moodNode) moodNode.textContent = letterObj.mood;
+    if (themeNode) themeNode.textContent = letterObj.theme.charAt(0).toUpperCase() + letterObj.theme.slice(1);
+    if (timeNode) timeNode.textContent = letterObj.readTime;
+    if (titleNode) titleNode.textContent = letterObj.title;
+    if (bodyNode) bodyNode.textContent = `"${letterObj.letter}"`;
+    
+    // Check favorite status
+    const favoriteBtn = document.querySelector("#letter-favorite");
+    if (favoriteBtn) {
+      const isFav = favoriteLetters.includes(letterObj.id);
+      favoriteBtn.classList.toggle("favorited", isFav);
+      favoriteBtn.querySelector("span").textContent = isFav ? "Favorited" : "Favorite";
+    }
+    
+    // Render song recommendations
+    renderRecommendations(letterObj);
+    
+    // Render emotional responses
+    renderEmotionalResponses(letterObj);
+    
+    // Set up sharing urls
+    initSharing(letterObj);
+    
+    // Update counter
+    const currNumNode = document.querySelector("#current-letter-num");
+    if (currNumNode && currentFilteredIdx !== -1) {
+      currNumNode.textContent = currentFilteredIdx + 1;
+    }
     
     // Fade in
     boxNode.classList.remove("fade-out");
@@ -1058,126 +1262,553 @@ function updateLetterUI(letterObj) {
     setTimeout(() => {
       boxNode.classList.remove("fade-in");
     }, 300);
+    
+    // Track letter opened event
+    trackBoiEvent({
+      type: "LETTER_OPENED",
+      letterNumber: letterObj.id,
+      timestamp: Date.now(),
+      platform: window.innerWidth <= 768 ? "mobile" : "desktop"
+    });
+    
   }, 300);
 }
 
-function showRandomLetter() {
-  if (lettersList.length === 0) return;
-  if (lettersList.length === 1) {
-    currentLetterIdx = 0;
-    updateLetterUI(lettersList[currentLetterIdx]);
-    return;
+// Recommended listenings song database
+const songsData = {
+  storm: {
+    title: "STORM",
+    artist: "BOI ST#N",
+    description: "A letter on distance and finding peace in the middle of chaos.",
+    spotifyUrl: "https://open.spotify.com/track/4bpxsO5hTf17Q2wXpx2t9H",
+    appleUrl: "https://music.apple.com/us/album/storm/123456789",
+    youtubeUrl: "https://www.youtube.com/watch?v=Wc88v-uG7_8"
+  },
+  dutyDesire: {
+    title: "Duty & Desire",
+    artist: "BOI ST#N",
+    description: "An Afro-soul letter to the conflict of the heart. The pull of responsibility versus raw desire.",
+    spotifyUrl: "https://open.spotify.com/track/5cpxsO5hTf17Q2wXpx2t9H",
+    appleUrl: "https://music.apple.com/us/album/duty-desire/123456789",
+    youtubeUrl: "https://www.youtube.com/watch?v=a6HglS8c7w8"
+  }
+};
+
+// Render Song Recommendation Cards dynamically based on letter theme
+function renderRecommendations(letterObj) {
+  const grid = document.querySelector("#song-recommendation-grid");
+  if (!grid) return;
+  
+  grid.replaceChildren();
+  
+  let stormWhy = "";
+  let dutyWhy = "";
+  
+  if (letterObj.theme === 'heartbreak') {
+    stormWhy = `Like this letter, "STORM" explores the raw emotion of love that never slept and the voice note at 2:17 AM.`;
+    dutyWhy = `"Duty & Desire" captures the conflict of the heart and the heavy pull of responsibility versus raw desire in times of pain.`;
+  } else {
+    stormWhy = `Like this letter, "STORM" explores finding peace and quiet moments within the chaos of loss.`;
+    dutyWhy = `"Duty & Desire" provides the late-night groove and introspective rhythm needed to reflect and heal.`;
   }
   
-  let newIdx = currentLetterIdx;
-  while (newIdx === currentLetterIdx) {
-    newIdx = Math.floor(Math.random() * lettersList.length);
+  const stormCard = document.createElement("div");
+  stormCard.className = "song-card animate-hover";
+  stormCard.setAttribute("data-sound-hover", "recommended-listening-shimmer");
+  stormCard.innerHTML = `
+    <div class="song-cover">
+      <img src="Images/hero-bg.png" alt="STORM cover art">
+      <button class="play-overlay" data-track-play="STORM" data-sound-click="streaming-gateway">
+        ▶ Listen Now
+      </button>
+    </div>
+    <div class="song-info">
+      <h4 class="song-title">${songsData.storm.title}</h4>
+      <p class="song-artist">${songsData.storm.artist}</p>
+      <p class="song-description">${songsData.storm.description}</p>
+      <div class="song-why-this">
+        <span class="label">Why This Song?</span>
+        <p class="reason">${stormWhy}</p>
+      </div>
+      <div class="song-actions">
+        <a href="${songsData.storm.spotifyUrl}" class="stream-link spotify" target="_blank" data-sound-click="streaming-gateway">Spotify</a>
+        <a href="${songsData.storm.appleUrl}" class="stream-link apple" target="_blank" data-sound-click="streaming-gateway">Apple</a>
+        <a href="${songsData.storm.youtubeUrl}" class="stream-link youtube" target="_blank" data-sound-click="streaming-gateway">YouTube</a>
+      </div>
+    </div>
+  `;
+  
+  const dutyCard = document.createElement("div");
+  dutyCard.className = "song-card animate-hover";
+  dutyCard.setAttribute("data-sound-hover", "recommended-listening-shimmer");
+  dutyCard.innerHTML = `
+    <div class="song-cover">
+      <img src="Images/hero-bg.png" alt="Duty & Desire cover art">
+      <button class="play-overlay" data-track-play="Duty & Desire" data-sound-click="streaming-gateway">
+        ▶ Listen Now
+      </button>
+    </div>
+    <div class="song-info">
+      <h4 class="song-title">${songsData.dutyDesire.title}</h4>
+      <p class="song-artist">${songsData.dutyDesire.artist}</p>
+      <p class="song-description">${songsData.dutyDesire.description}</p>
+      <div class="song-why-this">
+        <span class="label">Why This Song?</span>
+        <p class="reason">${dutyWhy}</p>
+      </div>
+      <div class="song-actions">
+        <a href="${songsData.dutyDesire.spotifyUrl}" class="stream-link spotify" target="_blank" data-sound-click="streaming-gateway">Spotify</a>
+        <a href="${songsData.dutyDesire.appleUrl}" class="stream-link apple" target="_blank" data-sound-click="streaming-gateway">Apple</a>
+        <a href="${songsData.dutyDesire.youtubeUrl}" class="stream-link youtube" target="_blank" data-sound-click="streaming-gateway">YouTube</a>
+      </div>
+    </div>
+  `;
+  
+  grid.appendChild(stormCard);
+  grid.appendChild(dutyCard);
+  
+  // Attach listeners to newly added play overlay actions
+  grid.querySelectorAll("[data-track-play]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const trackName = btn.getAttribute("data-track-play");
+      trackBoiEvent({
+        type: "SONG_PLAYED",
+        letterNumber: letterObj.id,
+        songTitle: trackName,
+        platform: "direct_play"
+      });
+      showToast(`Now playing preview: ${trackName}`);
+    });
+  });
+  
+  grid.querySelectorAll(".stream-link").forEach(link => {
+    link.addEventListener("click", () => {
+      const platform = link.classList.contains("spotify") ? "spotify" : (link.classList.contains("apple") ? "apple" : "youtube");
+      const trackName = link.closest(".song-card").querySelector(".song-title").textContent;
+      trackBoiEvent({
+        type: "SONG_PLAYED",
+        letterNumber: letterObj.id,
+        songTitle: trackName,
+        platform: platform
+      });
+    });
+  });
+}
+
+// Retrieve emotional chimes count from local storage
+function getLetterEmotions(letterId) {
+  const storeKey = `boi_letter_emotions_${letterId}`;
+  let data = localStorage.getItem(storeKey);
+  if (!data) {
+    const seed = letterId * 17;
+    const baseCounts = {
+      sad: (seed % 150) + 45,
+      peaceful: ((seed * 3) % 200) + 120,
+      inspired: ((seed * 7) % 180) + 80,
+      hopeful: ((seed * 11) % 110) + 40,
+      heartbroken: ((seed * 13) % 160) + 60
+    };
+    localStorage.setItem(storeKey, JSON.stringify(baseCounts));
+    return baseCounts;
+  }
+  return JSON.parse(data);
+}
+
+function saveLetterEmotions(letterId, counts) {
+  const storeKey = `boi_letter_emotions_${letterId}`;
+  localStorage.setItem(storeKey, JSON.stringify(counts));
+}
+
+function getSelectedEmotion(letterId) {
+  const storeKey = `boi_letter_selected_emotion_${letterId}`;
+  return localStorage.getItem(storeKey) || null;
+}
+
+function setSelectedEmotion(letterId, emotion) {
+  const storeKey = `boi_letter_selected_emotion_${letterId}`;
+  if (emotion === null) {
+    localStorage.removeItem(storeKey);
+  } else {
+    localStorage.setItem(storeKey, emotion);
+  }
+}
+
+// Populate emotional counts and buttons active selected classes
+function renderEmotionalResponses(letterObj) {
+  const counts = getLetterEmotions(letterObj.id);
+  const selectedEmotion = getSelectedEmotion(letterObj.id);
+  
+  const emotions = ['sad', 'peaceful', 'inspired', 'hopeful', 'heartbroken'];
+  
+  emotions.forEach(emotion => {
+    const countNode = document.querySelector(`#count-${emotion}`);
+    const btn = document.querySelector(`[data-emotion="${emotion}"]`);
+    
+    if (countNode) countNode.textContent = counts[emotion];
+    if (btn) {
+      btn.classList.toggle("selected", selectedEmotion === emotion);
+    }
+  });
+  
+  updateSocialProof(letterObj, counts, selectedEmotion);
+}
+
+function updateSocialProof(letterObj, counts, selectedEmotion) {
+  const proofNode = document.querySelector("#social-proof");
+  if (!proofNode) return;
+  
+  if (selectedEmotion) {
+    const count = counts[selectedEmotion];
+    proofNode.innerHTML = `You and <strong>${count - 1} people</strong> felt <strong>${selectedEmotion}</strong> reading this letter.`;
+  } else {
+    let maxEmotion = 'peaceful';
+    let maxCount = counts.peaceful;
+    Object.keys(counts).forEach(emotion => {
+      if (counts[emotion] > maxCount) {
+        maxCount = counts[emotion];
+        maxEmotion = emotion;
+      }
+    });
+    proofNode.innerHTML = `<strong>${maxCount} people</strong> felt <strong>${maxEmotion}</strong> reading this letter. How did it make you feel?`;
+  }
+}
+
+// Handle emotional chimes clicks and play feedback tone
+function handleEmotionClick(btn, letterObj) {
+  const emotion = btn.getAttribute("data-emotion");
+  const currentSelected = getSelectedEmotion(letterObj.id);
+  const counts = getLetterEmotions(letterObj.id);
+  
+  const pitchMap = {
+    sad: 0.85,
+    peaceful: 1.0,
+    inspired: 1.25,
+    hopeful: 1.15,
+    heartbroken: 0.75
+  };
+  const pitch = pitchMap[emotion] || 1.0;
+  
+  if (typeof boiAudioManager !== "undefined") {
+    boiAudioManager.play("emotional-response-tone", pitch);
   }
   
-  if (currentLetterIdx !== -1) {
-    letterHistory.push(currentLetterIdx);
-    if (letterHistory.length > 30) letterHistory.shift();
+  if (currentSelected === emotion) {
+    counts[emotion] = Math.max(0, counts[emotion] - 1);
+    setSelectedEmotion(letterObj.id, null);
+  } else {
+    if (currentSelected) {
+      counts[currentSelected] = Math.max(0, counts[currentSelected] - 1);
+    }
+    counts[emotion] += 1;
+    setSelectedEmotion(letterObj.id, emotion);
   }
   
-  currentLetterIdx = newIdx;
-  updateLetterUI(lettersList[currentLetterIdx]);
+  saveLetterEmotions(letterObj.id, counts);
+  renderEmotionalResponses(letterObj);
+  
+  trackBoiEvent({
+    type: "EMOTIONAL_RESPONSE_SELECTED",
+    letterNumber: letterObj.id,
+    emotion: emotion,
+    timestamp: Date.now()
+  });
+}
+
+// Render dynamic letter from filtered list index
+function showFilteredLetter(idx) {
+  if (filteredLetters.length === 0) return;
+  
+  if (idx < 0) {
+    idx = filteredLetters.length - 1;
+  } else if (idx >= filteredLetters.length) {
+    idx = 0;
+  }
+  
+  currentFilteredIdx = idx;
+  const letter = filteredLetters[idx];
+  currentLetterIdx = lettersList.findIndex(l => l.id === letter.id);
+  
+  if (typeof boiAudioManager !== "undefined") {
+    boiAudioManager.duckAmbient(-6.0, 500);
+    boiAudioManager.play("transition-flow");
+  }
+  
+  updateLetterUI(letter);
 }
 
 function showPrevLetter() {
-  if (letterHistory.length === 0) {
-    showToast("No previous history");
-    return;
-  }
-  const prevIdx = letterHistory.pop();
-  currentLetterIdx = prevIdx;
-  updateLetterUI(lettersList[currentLetterIdx]);
+  if (filteredLetters.length === 0) return;
+  showFilteredLetter(currentFilteredIdx - 1);
 }
 
 function showNextLetter() {
-  showRandomLetter();
+  if (filteredLetters.length === 0) return;
+  showFilteredLetter(currentFilteredIdx + 1);
 }
 
-function startRotationLoop() {
-  clearInterval(rotationInterval);
-  rotationInterval = setInterval(() => {
-    showRandomLetter();
-  }, 30000); // 30s auto rotation
-}
-
-function resetRotationTimer() {
-  startRotationLoop();
-}
-
-document.querySelector("#letter-prev")?.addEventListener("click", () => {
-  showPrevLetter();
-  resetRotationTimer();
-});
-
-document.querySelector("#letter-next")?.addEventListener("click", () => {
-  showNextLetter();
-  resetRotationTimer();
-});
-
-document.querySelector("#letter-random")?.addEventListener("click", () => {
-  showRandomLetter();
-  resetRotationTimer();
-});
-
-favoriteBtn?.addEventListener("click", () => {
-  if (currentLetterIdx === -1 || lettersList.length === 0) return;
-  const currentId = lettersList[currentLetterIdx].id;
-  
-  const favIdx = favoriteLetters.indexOf(currentId);
-  if (favIdx === -1) {
-    favoriteLetters.push(currentId);
-    showToast("Added to favorites");
-  } else {
-    favoriteLetters.splice(favIdx, 1);
-    showToast("Removed from favorites");
+function showRandomLetter() {
+  if (filteredLetters.length <= 1) return;
+  let newIdx = currentFilteredIdx;
+  while (newIdx === currentFilteredIdx) {
+    newIdx = Math.floor(Math.random() * filteredLetters.length);
   }
-  
-  localStorage.setItem("boi_fav_letters", JSON.stringify(favoriteLetters));
-  const isFav = favoriteLetters.includes(currentId);
-  favoriteBtn.classList.toggle("favorited", isFav);
-  favoriteBtn.querySelector("span").textContent = isFav ? "Favorited" : "Favorite";
-});
+  showFilteredLetter(newIdx);
+}
 
-document.querySelector("#letter-copy")?.addEventListener("click", () => {
-  if (currentLetterIdx === -1 || lettersList.length === 0) return;
-  const text = `"${lettersList[currentLetterIdx].letter}" — BOI ST#N`;
+// Check deep linking from hash paths
+function checkHashRoute() {
+  const hash = window.location.hash;
+  if (hash.startsWith("#letters?id=")) {
+    const idVal = parseInt(hash.substring("#letters?id=".length), 10);
+    if (!isNaN(idVal) && lettersList.length > 0) {
+      const idx = lettersList.findIndex(l => l.id === idVal);
+      if (idx !== -1) {
+        const searchInput = document.querySelector("#letter-search");
+        const filterSelect = document.querySelector("#letter-theme-filter");
+        if (searchInput) searchInput.value = "";
+        if (filterSelect) filterSelect.value = "all";
+        
+        filteredLetters = [...lettersList];
+        currentLetterIdx = idx;
+        currentFilteredIdx = idx;
+        updateLetterUI(lettersList[idx]);
+        
+        const lettersSec = document.querySelector("#letters");
+        if (lettersSec) {
+          lettersSec.scrollIntoView({ behavior: 'smooth' });
+        }
+      }
+    }
+  }
+}
+
+window.addEventListener("hashchange", checkHashRoute);
+
+// Mobile swipe navigation chimes
+function initMobileSwipe() {
+  let touchStartX = 0;
+  const letterBox = document.querySelector(".letter-display-box");
+  if (!letterBox) return;
   
-  navigator.clipboard.writeText(text).then(() => {
-    showToast("Copied to clipboard");
-  }).catch(() => {
-    showToast("Copy failed");
+  letterBox.classList.add("swipeable");
+  
+  letterBox.addEventListener('touchstart', (e) => {
+    touchStartX = e.touches[0].clientX;
+  }, { passive: true });
+  
+  letterBox.addEventListener('touchend', (e) => {
+    const touchEndX = e.changedTouches[0].clientX;
+    const diff = touchStartX - touchEndX;
+    
+    if (Math.abs(diff) > 60) {
+      if (diff > 0) {
+        showNextLetter();
+      } else {
+        showPrevLetter();
+      }
+    }
+  }, { passive: true });
+}
+
+// Letter scroll chimes and completion tracking
+function initScrollSound() {
+  const bodyNode = document.querySelector("#letter-body");
+  if (!bodyNode) return;
+  
+  bodyNode.addEventListener("scroll", () => {
+    const now = Date.now();
+    if (now - lastScrollSoundTime > 1500) {
+      if (typeof boiAudioManager !== "undefined") {
+        boiAudioManager.play("scroll-through-pages");
+      }
+      lastScrollSoundTime = now;
+    }
+    
+    if (!hasCompletedThisLetter && currentLetterIdx !== -1) {
+      const scrollDepth = bodyNode.scrollTop;
+      const isAtBottom = bodyNode.scrollHeight - bodyNode.scrollTop <= bodyNode.clientHeight + 10;
+      if (isAtBottom) {
+        hasCompletedThisLetter = true;
+        const letter = lettersList[currentLetterIdx];
+        trackBoiEvent({
+          type: "LETTER_COMPLETED",
+          letterNumber: letter.id,
+          readTime: letter.readTime,
+          scrollDepth: Math.round(scrollDepth)
+        });
+      }
+    }
+  }, { passive: true });
+}
+
+// Social sharing links builder
+function initSharing(letterObj) {
+  const shareButtons = document.querySelectorAll(".share-btn");
+  shareButtons.forEach(btn => {
+    // Remove old listeners by cloning
+    const newBtn = btn.cloneNode(true);
+    btn.parentNode.replaceChild(newBtn, btn);
+    
+    newBtn.addEventListener("click", () => {
+      const platform = newBtn.getAttribute("data-share");
+      const letterId = letterObj.id;
+      const letterUrl = `${window.location.origin}${window.location.pathname}#letters?id=${letterId}`;
+      const text = `I found this letter from BOI ST#N. It speaks to my soul. 💫`;
+      
+      if (typeof boiAudioManager !== "undefined") {
+        boiAudioManager.play("letter-share");
+      }
+      
+      switch (platform) {
+        case "whatsapp":
+          window.open(`https://wa.me/?text=${encodeURIComponent(text + " " + letterUrl)}`, "_blank");
+          break;
+        case "twitter":
+          window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(letterUrl)}`, "_blank");
+          break;
+        case "facebook":
+          window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(letterUrl)}`, "_blank");
+          break;
+        case "copy-link":
+          navigator.clipboard.writeText(letterUrl).then(() => {
+            showToast("Direct letter link copied!");
+          }).catch(() => {
+            showToast("Failed to copy link");
+          });
+          break;
+      }
+      
+      trackBoiEvent({
+        type: "LETTER_SHARED",
+        letterNumber: letterId,
+        platform: platform
+      });
+    });
   });
-});
+}
 
-document.querySelector("#letter-tweet")?.addEventListener("click", () => {
-  if (currentLetterIdx === -1 || lettersList.length === 0) return;
-  const letter = lettersList[currentLetterIdx].letter;
-  const tweetText = `"${letter}"\n\nSent from @letterfroboistn's world... boistanwrld.com`;
-  const tweetUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(tweetText)}`;
-  window.open(tweetUrl, "_blank", "noopener,noreferrer");
-});
-
-document.querySelector("#letter-share")?.addEventListener("click", () => {
-  if (currentLetterIdx === -1 || lettersList.length === 0) return;
-  const text = `"${lettersList[currentLetterIdx].letter}" — BOI ST#N`;
-  const shareData = {
-    title: "Letters from the Night | BOI ST#N",
-    text: text,
-    url: window.location.href
-  };
-  
-  if (navigator.share) {
-    navigator.share(shareData).catch(() => {});
-  } else {
-    navigator.clipboard.writeText(window.location.href).then(() => {
-      showToast("Link copied to share");
+// Legacy utility buttons binding
+function initUtilityButtons() {
+  const favoriteBtn = document.querySelector("#letter-favorite");
+  if (favoriteBtn) {
+    const newFavBtn = favoriteBtn.cloneNode(true);
+    favoriteBtn.parentNode.replaceChild(newFavBtn, favoriteBtn);
+    newFavBtn.addEventListener("click", () => {
+      if (currentLetterIdx === -1 || lettersList.length === 0) return;
+      const currentId = lettersList[currentLetterIdx].id;
+      const favIdx = favoriteLetters.indexOf(currentId);
+      if (favIdx === -1) {
+        favoriteLetters.push(currentId);
+        showToast("Added to favorites");
+      } else {
+        favoriteLetters.splice(favIdx, 1);
+        showToast("Removed from favorites");
+      }
+      localStorage.setItem("boi_fav_letters", JSON.stringify(favoriteLetters));
+      const isFav = favoriteLetters.includes(currentId);
+      newFavBtn.classList.toggle("favorited", isFav);
+      newFavBtn.querySelector("span").textContent = isFav ? "Favorited" : "Favorite";
     });
   }
-});
+
+  const copyBtn = document.querySelector("#letter-copy");
+  if (copyBtn) {
+    const newCopyBtn = copyBtn.cloneNode(true);
+    copyBtn.parentNode.replaceChild(newCopyBtn, copyBtn);
+    newCopyBtn.addEventListener("click", () => {
+      if (currentLetterIdx === -1 || lettersList.length === 0) return;
+      const text = `"${lettersList[currentLetterIdx].letter}" — BOI ST#N`;
+      navigator.clipboard.writeText(text).then(() => {
+        showToast("Copied to clipboard");
+      }).catch(() => {
+        showToast("Copy failed");
+      });
+    });
+  }
+
+  const tweetBtn = document.querySelector("#letter-tweet");
+  if (tweetBtn) {
+    const newTweetBtn = tweetBtn.cloneNode(true);
+    tweetBtn.parentNode.replaceChild(newTweetBtn, tweetBtn);
+    newTweetBtn.addEventListener("click", () => {
+      if (currentLetterIdx === -1 || lettersList.length === 0) return;
+      const letter = lettersList[currentLetterIdx].letter;
+      const tweetText = `"${letter}"\n\nSent from @letterfroboistn's world... boistanwrld.com`;
+      const tweetUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(tweetText)}`;
+      window.open(tweetUrl, "_blank", "noopener,noreferrer");
+    });
+  }
+  
+  const legacyShareBtn = document.querySelector("#letter-share");
+  if (legacyShareBtn) {
+    const newLegacyShareBtn = legacyShareBtn.cloneNode(true);
+    legacyShareBtn.parentNode.replaceChild(newLegacyShareBtn, legacyShareBtn);
+    newLegacyShareBtn.addEventListener("click", () => {
+      if (currentLetterIdx === -1 || lettersList.length === 0) return;
+      const text = `"${lettersList[currentLetterIdx].letter}" — BOI ST#N`;
+      const shareData = {
+        title: "Letters from the Night | BOI ST#N",
+        text: text,
+        url: `${window.location.origin}${window.location.pathname}#letters?id=${lettersList[currentLetterIdx].id}`
+      };
+      if (navigator.share) {
+        navigator.share(shareData).catch(() => {});
+      } else {
+        navigator.clipboard.writeText(shareData.url).then(() => {
+          showToast("Link copied to share");
+        });
+      }
+    });
+  }
+}
+
+// Simulated soundtrack playlist libraries actions
+function initPlaylistActions() {
+  document.querySelector("#playlist-add-spotify")?.addEventListener("click", () => {
+    showToast("Added all Letters songs to Spotify!");
+    trackBoiEvent({
+      type: "PLAYLIST_ADDED",
+      platform: "spotify",
+      timestamp: Date.now()
+    });
+  });
+
+  document.querySelector("#playlist-add-apple")?.addEventListener("click", () => {
+    showToast("Added all Letters songs to Apple Music!");
+    trackBoiEvent({
+      type: "PLAYLIST_ADDED",
+      platform: "apple",
+      timestamp: Date.now()
+    });
+  });
+
+  document.querySelector("#playlist-copy-link")?.addEventListener("click", () => {
+    navigator.clipboard.writeText("https://open.spotify.com/artist/65RvO7oWFGwEVzHTJmcHeg").then(() => {
+      showToast("Playlist link copied!");
+    });
+    trackBoiEvent({
+      type: "PLAYLIST_LINK_COPIED",
+      timestamp: Date.now()
+    });
+  });
+}
+
+// Lazy loading recommended listening grid content
+function initLazyLoading() {
+  const recSection = document.querySelector("#recommended-section-lazy");
+  if (!recSection) return;
+  
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        recSection.classList.add("loaded");
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.1 });
+  
+  observer.observe(recSection);
+}
 
 function showToast(message) {
   let toast = document.querySelector(".letter-toast");

@@ -447,22 +447,73 @@
           <p class="section-kicker">Letters from the night</p>
           <h2>For the things we felt but never said.</h2>
         </div>
+
+        <!-- Search and Discovery Bar -->
+        <div class="letters-discovery-bar reveal">
+          <div class="search-input-wrapper">
+            <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <input type="text" id="letter-search" placeholder="Search letters..." data-sound-focus="input-focus-whisper" />
+          </div>
+          <div class="filter-select-wrapper">
+            <select id="letter-theme-filter" data-sound-change="click-confirmation">
+              <option value="all">All Themes</option>
+              <option value="heartbreak">Heartbreak</option>
+              <option value="healing">Healing</option>
+            </select>
+          </div>
+        </div>
         
-        <div class="letters-container reveal">
+        <div class="letters-container reveal" data-sound="letter-focus-ambience">
           <div class="letter-glow" aria-hidden="true"></div>
           
-          <div class="letter-display-box">
-            <span class="letter-theme" id="letter-theme">heartbreak</span>
-            <blockquote class="letter-body" id="letter-body">
+          <!-- Metadata Header -->
+          <div class="letter-header">
+            <div class="letter-info-top">
+              <span class="letter-number" id="letter-number">LETTER NO. 1</span>
+            </div>
+            
+            <div class="letter-meta">
+              <span class="letter-date">
+                <span class="label">Written:</span> <span id="val-letter-date">June 15, 2026</span>
+              </span>
+              <span class="letter-mood">
+                <span class="label">Mood:</span> <span id="val-letter-mood">Vulnerable</span>
+              </span>
+              <span class="letter-theme-span">
+                <span class="label">Theme:</span> <span id="val-letter-theme">Heartbreak</span>
+              </span>
+              <span class="letter-read-time">
+                <span class="label">Read Time:</span> <span id="val-letter-read-time">~1 min</span>
+              </span>
+            </div>
+            
+            <h2 class="letter-title" id="letter-title">My Friend, ffi</h2>
+          </div>
+
+          <!-- Letter Display Box -->
+          <div class="letter-display-box" data-sound="letter-open-rustle">
+            <blockquote class="letter-body" id="letter-body" data-sound="scroll-through-pages">
               "Some people become memories before they become strangers."
             </blockquote>
             <p class="letter-timestamp" id="letter-time-marker">2:17 AM</p>
           </div>
+
+          <!-- Navigation Row -->
+          <div class="letter-navigation">
+            <button class="nav-button nav-prev" id="letter-prev" data-sound="transition-flow">
+              ← Previous
+            </button>
+            <div class="letter-counter">
+              <span class="current-number" id="current-letter-num">1</span> of <span class="total" id="total-letters-num">300</span>
+            </div>
+            <button class="nav-button nav-next" id="letter-next" data-sound="transition-flow">
+              Next →
+            </button>
+          </div>
           
+          <!-- Actions & Favorites (Utility) Group -->
           <div class="letter-actions-group">
-            <button class="letter-btn" id="letter-prev" aria-label="Previous Letter">Prev</button>
             <button class="letter-btn" id="letter-random" aria-label="Random Letter">Random</button>
-            <button class="letter-btn" id="letter-next" aria-label="Next Letter">Next</button>
           </div>
           
           <div class="letter-utilities">
@@ -483,6 +534,96 @@
               <span>Share</span>
             </button>
           </div>
+
+          <!-- Emotional Response System -->
+          <div class="emotional-response-section">
+            <p class="prompt">How did this letter make you feel?</p>
+            <div class="emotion-buttons">
+              <button class="emotion-btn" data-emotion="sad" data-sound="emotional-response-tone">
+                <span class="emoji">😢</span>
+                <span class="label">Sad</span>
+                <span class="count" id="count-sad">0</span>
+              </button>
+              <button class="emotion-btn" data-emotion="peaceful" data-sound="emotional-response-tone">
+                <span class="emoji">😌</span>
+                <span class="label">Peaceful</span>
+                <span class="count" id="count-peaceful">0</span>
+              </button>
+              <button class="emotion-btn" data-emotion="inspired" data-sound="emotional-response-tone">
+                <span class="emoji">🔥</span>
+                <span class="label">Inspired</span>
+                <span class="count" id="count-inspired">0</span>
+              </button>
+              <button class="emotion-btn" data-emotion="hopeful" data-sound="emotional-response-tone">
+                <span class="emoji">✨</span>
+                <span class="label">Hopeful</span>
+                <span class="count" id="count-hopeful">0</span>
+              </button>
+              <button class="emotion-btn" data-emotion="heartbroken" data-sound="emotional-response-tone">
+                <span class="emoji">💔</span>
+                <span class="label">Heartbroken</span>
+                <span class="count" id="count-heartbroken">0</span>
+              </button>
+            </div>
+            <p class="social-proof" id="social-proof">
+              Join others in sharing how this letter speaks to you.
+            </p>
+          </div>
+
+          <!-- Enhanced Recommended Listenings -->
+          <div class="recommended-section" id="recommended-section-lazy">
+            <h3 class="section-title">Recommended Listening For You</h3>
+            <p class="section-subtitle">Songs that echo this letter's emotion</p>
+            
+            <div class="song-grid" id="song-recommendation-grid">
+              <!-- Dynamically populated song cards -->
+            </div>
+
+            <!-- Playlist Option -->
+            <div class="playlist-section">
+              <h3>Build Your Soundtrack</h3>
+              <p>Add all the letters' songs directly to your libraries.</p>
+              
+              <div class="playlist-actions">
+                <button class="playlist-btn spotify" id="playlist-add-spotify" data-sound-click="streaming-gateway">
+                  Add All to Spotify
+                </button>
+                <button class="playlist-btn apple" id="playlist-add-apple" data-sound-click="streaming-gateway">
+                  Add All to Apple Music
+                </button>
+                <button class="playlist-btn copy" id="playlist-copy-link" data-sound-click="click-confirmation">
+                  Copy Playlist Link
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sharing Functionality -->
+          <div class="share-section">
+            <h3>Share This Letter</h3>
+            <div class="share-buttons">
+              <button class="share-btn whatsapp" data-share="whatsapp" data-sound-click="letter-share">
+                <span class="icon">💬</span>
+                <span>WhatsApp</span>
+              </button>
+              <button class="share-btn twitter" data-share="twitter" data-sound-click="letter-share">
+                <span class="icon">𝕏</span>
+                <span>Twitter</span>
+              </button>
+              <button class="share-btn facebook" data-share="facebook" data-sound-click="letter-share">
+                <span class="icon">f</span>
+                <span>Facebook</span>
+              </button>
+              <button class="share-btn copy-link" data-share="copy-link" data-sound-click="letter-share">
+                <span class="icon">🔗</span>
+                <span>Copy Link</span>
+              </button>
+            </div>
+            <p class="share-message">
+              "I found this letter from BOI ST#N. It speaks to my soul. 💫"
+            </p>
+          </div>
+
         </div>
       </section>
 

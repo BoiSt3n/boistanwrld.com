@@ -71,7 +71,14 @@ class BoiAudioManager {
         "input-focus-whisper": { "file": "input-focus-whisper.mp3", "volume": 0.11, "specLimit": "mid" },
         "form-submit-seal": { "file": "form-submit-seal.mp3", "volume": 0.28, "specLimit": "low" },
         "streaming-gateway": { "file": "streaming-gateway.mp3", "volume": 0.22, "specLimit": "low" },
-        "gentle-decline": { "file": "gentle-decline.mp3", "volume": 0.14, "specLimit": "low" }
+        "gentle-decline": { "file": "gentle-decline.mp3", "volume": 0.14, "specLimit": "low" },
+        "letter-focus-ambience": { "file": "letter-focus-ambience.mp3", "volume": 0.06, "specLimit": "mid" },
+        "letter-open-rustle": { "file": "letter-open-rustle.mp3", "volume": 0.39, "specLimit": "low" },
+        "scroll-through-pages": { "file": "scroll-through-pages.mp3", "volume": 0.08, "specLimit": "mid" },
+        "recommended-listening-shimmer": { "file": "recommended-listening-shimmer.mp3", "volume": 0.12, "specLimit": "mid" },
+        "emotional-response-tone": { "file": "emotional-response-tone.mp3", "volume": 0.20, "specLimit": "low" },
+        "connection-seal": { "file": "connection-seal.mp3", "volume": 0.28, "specLimit": "low" },
+        "letter-share": { "file": "letter-share.mp3", "volume": 0.18, "specLimit": "low" }
       }
     };
   }
@@ -533,14 +540,26 @@ class BoiAudioManager {
   // Layer 3: Interactive Trigger Sounds & Gain Ducking
   // -----------------------------------------------------------------------------
 
-  async play(soundId) {
+  // Dynamic wrapper matching the requested duckAmbient method name
+  duckAmbient(dbAmount, durationMs) {
+    this.duckAmbientLayers(dbAmount, durationMs);
+  }
+
+  async play(soundId, playbackRateOrOptions = 1.0) {
     if (!this.isEnabled || this.muted) return;
+
+    let playbackRate = 1.0;
+    if (typeof playbackRateOrOptions === 'number') {
+      playbackRate = playbackRateOrOptions;
+    } else if (typeof playbackRateOrOptions === 'object' && playbackRateOrOptions !== null) {
+      playbackRate = playbackRateOrOptions.playbackRate || 1.0;
+    }
 
     // Map legacy/deprecated sound IDs to new equivalents
     if (soundId === "card-hover-flutter") {
       soundId = "hover-shimmer";
     } else if (soundId === "subscribe-success-chime") {
-      soundId = "letter-unfold-swell";
+      soundId = "connection-seal";
     }
 
     if (!this.isSpecAllowed(soundId)) return;
@@ -561,8 +580,8 @@ class BoiAudioManager {
     this.logAnalyticsPlay(soundId);
 
     // Duck background loops during major swells
-    if (soundId === 'letter-unfold-swell' || soundId === 'subscribe-success-chime') {
-      this.duckAmbientLayers(-2.0, 1000); // Duck ambient loops by -2dB, recovering after 1 second
+    if (soundId === 'letter-unfold-swell' || soundId === 'letter-open-rustle' || soundId === 'connection-seal' || soundId === 'form-submit-seal') {
+      this.duckAmbientLayers(-3.0, 1000); // Duck ambient loops by -3dB, recovering after 1 second
     }
 
     if (this.ctx) {
@@ -575,6 +594,10 @@ class BoiAudioManager {
         try {
           const source = this.ctx.createBufferSource();
           source.buffer = buffer;
+          
+          if (playbackRate !== 1.0) {
+            source.playbackRate.setValueAtTime(playbackRate, this.ctx.currentTime);
+          }
 
           const gainNode = this.ctx.createGain();
           gainNode.gain.setValueAtTime(baseVolume, this.ctx.currentTime);

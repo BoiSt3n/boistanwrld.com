@@ -150,6 +150,69 @@
       "description": "Low tone + gentle decay",
       "feeling": "Kind 'try again', soft limit",
       "specLimit": "low"
+    },
+    "letter-focus-ambience": {
+      "file": "letter-focus-ambience.mp3",
+      "volume": 0.06,
+      "timingMs": 30000,
+      "context": "Layer 2 - Active letter reading loop",
+      "description": "Warm ambient paper texture and quiet vinyl layer",
+      "feeling": "Intimate presence, turning inside the recipient's space",
+      "specLimit": "mid"
+    },
+    "letter-open-rustle": {
+      "file": "letter-open-rustle.mp3",
+      "volume": 0.39,
+      "timingMs": 700,
+      "context": "Interaction - Letter unfold swell",
+      "description": "Paper rustle + high pads sweep",
+      "feeling": "Opening a new letter, personal reveal",
+      "specLimit": "low"
+    },
+    "scroll-through-pages": {
+      "file": "scroll-through-pages.mp3",
+      "volume": 0.08,
+      "timingMs": 250,
+      "context": "Interaction - Subtle scroll texture",
+      "description": "Gentle paper rustle drag",
+      "feeling": "Flipping pages in an old journal",
+      "specLimit": "mid"
+    },
+    "recommended-listening-shimmer": {
+      "file": "recommended-listening-shimmer.mp3",
+      "volume": 0.12,
+      "timingMs": 150,
+      "context": "Interaction - Song hover glow",
+      "description": "Soft ascending high bell sound",
+      "feeling": "Intrigued by music recommendations",
+      "specLimit": "mid"
+    },
+    "emotional-response-tone": {
+      "file": "emotional-response-tone.mp3",
+      "volume": 0.2,
+      "timingMs": 200,
+      "context": "Interaction - Emotional validation chime",
+      "description": "Soft keyboard confirmation tone",
+      "feeling": "My feelings are validated and recorded",
+      "specLimit": "low"
+    },
+    "connection-seal": {
+      "file": "connection-seal.mp3",
+      "volume": 0.28,
+      "timingMs": 450,
+      "context": "Interaction - Mailing list subscribe success",
+      "description": "Subtle paper fold and warm confirmation chime",
+      "feeling": "Welcome to the group, connection sealed",
+      "specLimit": "low"
+    },
+    "letter-share": {
+      "file": "letter-share.mp3",
+      "volume": 0.18,
+      "timingMs": 350,
+      "context": "Interaction - Sharing a letter",
+      "description": "Expansive sweep with echo tail",
+      "feeling": "Spreading the letter out to the world",
+      "specLimit": "low"
     }
   }
 }
