@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>BOI ST#N | The Poet</title>
+    <title>BOI ST#N</title>
     <meta
       name="description"
       content="The official cinematic music universe of BOI ST#N, Afrobeat & Afro Soul artist. Where every song is a letter to someone."
@@ -72,10 +72,11 @@
     
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Exo+2:wght@500;700;900&family=Orbitron:wght@600;800&family=Pinyon+Script&family=Rajdhani:wght@600;700&family=Rock+Salt&display=swap"
-      rel="stylesheet"
-    />
+    <link rel="preload" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" as="style" />
+    <link rel="preload" href="https://api.fontshare.com/v2/css?f[]=clash-display@400;500;600;700&display=swap" as="style" />
+    <link rel="preload" href="Images/Hero Image.webp" as="image" type="image/webp" />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://api.fontshare.com/v2/css?f[]=clash-display@400;500;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
@@ -121,61 +122,44 @@
 
 
     <main>
-      <section class="hero" id="hero">
-        <div
-          class="media-slot hero-media-slot"
-          data-media-slot="hero"
-          data-media-label="Hero portrait or video"
-          data-media-accept="image,video,youtube"
-          tabindex="0"
-          aria-label="Hero media slot"
-        >
-          <span class="slot-empty">Drop hero portrait or video</span>
+      <section class="hero" id="hero" data-sound="letter-focus-ambience">
+        <!-- Hero image as background -->
+        <div class="hero-bg">
+          <picture>
+            <source srcset="Images/Hero Image.webp" type="image/webp">
+            <img 
+              src="Images/Hero Image.webp" 
+              alt="BOI ST#N in creative studio space"
+              class="hero-image"
+              decoding="async"
+            >
+          </picture>
+          <!-- Dark overlay for text readability -->
+          <div class="hero-overlay" aria-hidden="true"></div>
         </div>
-        <div class="hero-visual" aria-hidden="true">
-          <div class="rift rift-blue"></div>
-          <div class="rift rift-gold"></div>
-          <div class="letter-fragments">
-            <span>Dear somebody,</span>
-            <span>keep this one.</span>
-            <span>sent from midnight</span>
-          </div>
-          <div class="artist-silhouette">
-            <div class="head"></div>
-            <div class="body"></div>
-            <div class="heart-crack"></div>
-          </div>
-          <div class="fog fog-one"></div>
-          <div class="fog fog-two"></div>
+        
+        <div class="hero-content">
+          <!-- Artist name - appears character by character -->
+          <h1 class="hero-title">
+            <span>B</span><span>O</span><span>I</span> <span>S</span><span>T</span><span>#</span><span>N</span>
+          </h1>
+          
+          <!-- Pulsing visual element -->
+          <div class="hero-pulse" aria-hidden="true"></div>
+          
+          <!-- Tagline - appears after name -->
+          <p class="hero-tagline">Every song is a letter</p>
+          
+          <!-- CTA Button -->
+          <button class="hero-cta" type="button" data-sound-click="letter-unfold-swell">
+            <span class="cta-text">Enter</span>
+            <span class="cta-icon">↓</span>
+          </button>
         </div>
-
-        <div class="hero-content reveal">
-          <p class="section-kicker">BOI ST#N</p>
-          <h1>Every Song Is A Letter To Someone</h1>
-          <p class="script-line">
-            For the things we feel but don&rsquo;t know how to say.
-          </p>
-          <p class="hero-copy">
-            BOI ST#N writes Afrobeat like letters &mdash; honest, personal,
-            and meant to be felt.
-          </p>
-          <p class="rotating-note rotating-line" aria-live="polite">
-            Every song is a letter to someone.
-          </p>
-          <div class="hero-actions">
-            <a class="button primary" href="#music">Open The First Letter</a>
-            <a class="button" href="#world">Enter The World Of BOI ST#N</a>
-            <a class="button ghost" href="#visuals">Watch Visuals</a>
-          </div>
-          <div
-            class="platform-strip hero-platforms"
-            data-platform-list="hero"
-            aria-label="BOI ST#N social and streaming links"
-          ></div>
-        </div>
-        <div class="scroll-signal" aria-hidden="true">
-          <span></span>
-          <small>descend</small>
+        
+        <!-- Scroll indicator -->
+        <div class="scroll-indicator" aria-hidden="true">
+          Scroll to explore
         </div>
       </section>
 

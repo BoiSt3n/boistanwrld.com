@@ -17,6 +17,7 @@ class BoiAudioManager {
     this.masterGain = null;        // Overall volume control
     this.ambientMasterGain = null;  // Master control for all background ambient loops (Layers 1 & 2)
     this.interactionGain = null;    // Master control for interaction triggers (Layer 3)
+    this.analyser = null;           // Master Analyser Node
     
     // Buffer Caches
     this.buffers = {};
@@ -189,6 +190,11 @@ class BoiAudioManager {
       // Setup master routing gain nodes
       this.masterGain = this.ctx.createGain();
       this.masterGain.gain.setValueAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime);
+      
+      // Setup master analyser node connected in parallel
+      this.analyser = this.ctx.createAnalyser();
+      this.analyser.fftSize = 256;
+      this.masterGain.connect(this.analyser);
       this.masterGain.connect(this.ctx.destination);
 
       // Create filter for Layer 2 intimate focus sweep
@@ -211,6 +217,7 @@ class BoiAudioManager {
       }
 
       console.log("BoiAudioManager: Web Audio Context active.");
+      window.dispatchEvent(new CustomEvent('boi-audio-unlocked'));
 
       // Start Layer 1: Ambient Foundation
       this.startAmbientFoundation();
@@ -251,7 +258,15 @@ class BoiAudioManager {
 
     const soundObj = this.config.sounds[soundId];
     const pathPrefix = this.config.settings ? this.config.settings.audioPath : 'audio/';
-    const fileUrl = `${pathPrefix}${soundObj.file}`;
+    
+    let fileName = soundObj.file;
+    const canPlayOgg = document.createElement('audio').canPlayType('audio/ogg; codecs="vorbis"') !== '';
+    const hasOgg = ['connection-seal', 'emotional-response-tone', 'letter-focus-ambience', 'letter-open-rustle', 'letter-share', 'recommended-listening-shimmer', 'scroll-through-pages'].includes(soundId);
+    if (canPlayOgg && hasOgg) {
+      fileName = fileName.replace('.mp3', '.ogg');
+    }
+    
+    const fileUrl = `${pathPrefix}${fileName}`;
 
     // Try local load first
     try {
@@ -270,7 +285,7 @@ class BoiAudioManager {
       try {
         const fallbackPrefix = (this.config.settings && this.config.settings.fallbackPath) 
           || 'https://raw.githubusercontent.com/BoiSt3n/boistanwrld.com/main/audio/';
-        const fallbackUrl = `${fallbackPrefix}${soundObj.file}`;
+        const fallbackUrl = `${fallbackPrefix}${fileName}`;
         
         const response = await fetch(fallbackUrl);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -931,7 +946,7 @@ class BoiAudioManager {
 
       const isVideo = target.closest(".video-play-btn, .visual-tile, [data-media-slot] iframe, .play-chip");
       if (isVideo) {
-        this.play("video-play-tone");
+        this.play("letter-unfold-swell");
         return;
       }
 
@@ -981,11 +996,40 @@ class BoiAudioManager {
 
   logAnalyticsToggle() {
     if (typeof window.trackBoiEvent === 'function') {
-      window.trackBoiEvent({
-        type: "SOUND_TOGGLE",
-        state: this.muted ? "muted" : "unmuted",
-        timestamp: Date.now()
+      window.trackBoiEvent('audio_toggled', {
+        state: this.muted ? 'off' : 'on'
       });
+    }
+  }
+
+  getByteFrequencyData() {
+    if (!this.ctx || !this.analyser || this.muted) return null;
+    const dataArray = new Uint8Array(this.analyser.frequencyBinCount);
+    this.analyser.getByteFrequencyData(dataArray);
+    return dataArray;
+  }
+
+  playOscillatorTone(pitch = 440, durationMs = 150) {
+    if (!this.ctx || this.muted) return;
+    try {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(pitch, this.ctx.currentTime);
+      
+      // Make it sound warm & round (bell/stinger tone)
+      gain.gain.setValueAtTime(0, this.ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(0.12, this.ctx.currentTime + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + durationMs / 1000);
+      
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      
+      osc.start();
+      osc.stop(this.ctx.currentTime + durationMs / 1000);
+    } catch (e) {
+      console.warn("BoiAudioManager: Oscillator play failed:", e);
     }
   }
 }

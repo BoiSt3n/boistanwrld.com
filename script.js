@@ -33,9 +33,61 @@ function detectDeviceCapabilities() {
 }
 
 const deviceProfile = detectDeviceCapabilities();
+
+function triggerCharacterEntranceTones() {
+  const manager = window.boiAudioManager;
+  if (!manager) return;
+  const pitches = [261.63, 293.66, 329.63, 349.23, 392.00, 440.00, 493.88];
+  pitches.forEach((pitch, index) => {
+    setTimeout(() => {
+      if (typeof manager.playOscillatorTone === 'function') {
+        manager.playOscillatorTone(pitch, 180);
+      }
+    }, 150 + index * 150);
+  });
+}
+
+// Bind tones and CTA on load
+window.addEventListener('DOMContentLoaded', () => {
+  // Try to play initial tones
+  triggerCharacterEntranceTones();
+  
+  // Listen for audio unlock event to trigger sweet tones
+  window.addEventListener('boi-audio-unlocked', () => {
+    triggerCharacterEntranceTones();
+  });
+
+  // Bind Enter CTA button scroll
+  const enterBtn = document.querySelector('.hero-cta');
+  if (enterBtn) {
+    enterBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      const lettersSection = document.getElementById('letters');
+      if (lettersSection) {
+        lettersSection.scrollIntoView({ behavior: 'smooth' });
+      }
+    });
+  }
+});
 document.body.classList.add(`device-${deviceProfile.category}`);
 if (deviceProfile.isTouch) {
   document.body.classList.add('device-touch');
+}
+
+let lcpValue = 0;
+try {
+  new PerformanceObserver((entryList) => {
+    const entries = entryList.getEntries();
+    const lastEntry = entries[entries.length - 1];
+    lcpValue = lastEntry.startTime;
+  }).observe({ type: 'largest-contentful-paint', buffered: true });
+} catch (e) {}
+
+function getDeviceType() {
+  const width = window.innerWidth;
+  if (width <= 480) return 'mobile';
+  if (width <= 1024) return 'tablet';
+  return 'desktop';
 }
 
 const phrases = [
@@ -138,8 +190,14 @@ const platformLinks = Array.isArray(window.BOI_PLATFORM_LINKS)
   ? window.BOI_PLATFORM_LINKS
   : defaultPlatformLinks;
 
-function trackBoiEvent(payload) {
+function trackBoiEvent(nameOrPayload, params = {}) {
   const API_BASE_URL = window.BOI_API_BASE_URL || "http://localhost:4000";
+  let payload = {};
+  if (typeof nameOrPayload === "string") {
+    payload = { type: nameOrPayload, ...params };
+  } else {
+    payload = nameOrPayload;
+  }
   const body = JSON.stringify({
     path: window.location.pathname,
     referrer: document.referrer || undefined,
@@ -331,16 +389,20 @@ function renderTrackLinksForContainer(container, trackName, relLinks = null, rel
     link.rel = "noopener";
     link.innerHTML = `<span>Stream Now</span>`;
     
-    if (relId) {
-      link.addEventListener("click", () => {
+    link.addEventListener("click", () => {
+      if (relId) {
         trackBoiEvent({
           type: "STREAM_CLICK",
           entity: "Release",
           entityId: relId,
           meta: { platform: "smartlink" }
         });
+      }
+      trackBoiEvent('song_played', {
+        songTitle: trackName,
+        platform: "smartlink"
       });
-    }
+    });
     
     container.append(link);
     return;
@@ -355,16 +417,20 @@ function renderTrackLinksForContainer(container, trackName, relLinks = null, rel
     const platUrl = customLink ? customLink.url : p.url;
     const iconLink = createIconLink({ ...p, url: platUrl }, true);
     
-    if (relId) {
-      iconLink.addEventListener("click", () => {
+    iconLink.addEventListener("click", () => {
+      if (relId) {
         trackBoiEvent({
           type: "STREAM_CLICK",
           entity: "Release",
           entityId: relId,
           meta: { platform: p.id }
         });
+      }
+      trackBoiEvent('song_played', {
+        songTitle: trackName,
+        platform: p.id
       });
-    }
+    });
     
     container.append(iconLink);
   });
@@ -406,7 +472,41 @@ renderPlatformLists();
 renderTrackLinks();
 renderStreamEmbeds();
 integrateBackend();
-trackBoiEvent({ type: "PAGE_VIEW" });
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    let lcp = 0;
+    try {
+      if (lcpValue > 0) {
+        lcp = lcpValue;
+      } else {
+        const paintEntries = performance.getEntriesByType('paint');
+        const paint = paintEntries.find(entry => entry.name === 'first-contentful-paint');
+        lcp = paint ? paint.startTime : 0;
+      }
+    } catch (e) {}
+    trackBoiEvent('page_load', {
+      device: getDeviceType(),
+      lcp: parseFloat((lcp / 1000).toFixed(2))
+    });
+  }, 1000);
+});
+
+// Global scroll depth tracking
+let trackedScrollDepths = new Set();
+window.addEventListener("scroll", () => {
+  const scrollTop = window.scrollY || document.documentElement.scrollTop;
+  const docHeight = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+  if (docHeight <= 0) return;
+  const percentage = Math.round((scrollTop / docHeight) * 100);
+
+  [25, 50, 75, 100].forEach((threshold) => {
+    if (percentage >= threshold && !trackedScrollDepths.has(threshold)) {
+      trackedScrollDepths.add(threshold);
+      trackBoiEvent('scroll_depth', { percentage: threshold });
+    }
+  });
+}, { passive: true });
+
 const phraseNode = document.querySelector(".rotating-line");
 let phraseIndex = 0;
 
@@ -670,6 +770,7 @@ function playTrack(trackName) {
   if (!tickId) {
     tick();
   }
+  trackBoiEvent('song_played', { songTitle: trackName, platform: 'preview' });
 }
 
 document.querySelectorAll(".album-card").forEach((card) => {
@@ -731,9 +832,9 @@ document.querySelector(".world-form").addEventListener("submit", (event) => {
   .then(() => {
     button.textContent = "Letter Sent";
     if (emailInput) emailInput.value = "";
-    trackBoiEvent({ type: "FAN_SIGNUP", entity: "NewsletterSubscriber" });
+    trackBoiEvent('email_signup', { source: 'footer' });
     if (typeof boiAudioManager !== "undefined") {
-      boiAudioManager.play("subscribe-success-chime");
+      boiAudioManager.play("connection-seal");
     }
   })
   .catch(() => {
@@ -1264,11 +1365,9 @@ function updateLetterUI(letterObj) {
     }, 300);
     
     // Track letter opened event
-    trackBoiEvent({
-      type: "LETTER_OPENED",
+    trackBoiEvent('letter_opened', {
       letterNumber: letterObj.id,
-      timestamp: Date.now(),
-      platform: window.innerWidth <= 768 ? "mobile" : "desktop"
+      readTime: letterObj.readTime
     });
     
   }, 300);
@@ -1506,11 +1605,9 @@ function handleEmotionClick(btn, letterObj) {
   saveLetterEmotions(letterObj.id, counts);
   renderEmotionalResponses(letterObj);
   
-  trackBoiEvent({
-    type: "EMOTIONAL_RESPONSE_SELECTED",
+  trackBoiEvent('emotional_response', {
     letterNumber: letterObj.id,
-    emotion: emotion,
-    timestamp: Date.now()
+    emotion: emotion
   });
 }
 
@@ -1678,8 +1775,7 @@ function initSharing(letterObj) {
           break;
       }
       
-      trackBoiEvent({
-        type: "LETTER_SHARED",
+      trackBoiEvent('letter_shared', {
         letterNumber: letterId,
         platform: platform
       });
