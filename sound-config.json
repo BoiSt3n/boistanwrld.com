@@ -97,6 +97,15 @@
       "feeling": "Action confirmed, noted",
       "specLimit": "low"
     },
+    "click-pen-shimmer": {
+      "file": "click-confirmation.mp3",
+      "volume": 0.20,
+      "timingMs": 200,
+      "context": "Interaction - Hero CTA click",
+      "description": "Hero click sound mapped to click-confirmation",
+      "feeling": "Action confirmed, entry into the letters",
+      "specLimit": "low"
+    },
     "letter-unfold-swell": {
       "file": "letter-unfold-swell.mp3",
       "volume": 0.39,

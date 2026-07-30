@@ -13,9 +13,30 @@
   --text: #f5f5f5;
   --muted: #a8a8a8;
   --line: rgba(255, 255, 255, 0.08);
-  --font-main: "Clash Display", system-ui, sans-serif;
-  --font-body: "Manrope", system-ui, sans-serif;
+
+  /* Outfit Typography */
+  --font-primary: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-weight-light: 300;
+  --font-weight-regular: 400;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  /* Redefine main/body for global cohesion */
+  --font-main: var(--font-primary);
+  --font-body: var(--font-primary);
   --font-script: Georgia, "Playfair Display", serif;
+
+  /* BOI ST#N Redesign Brand Colors */
+  --color-bg: #0B0B0B;
+  --color-accent: #D4AF37;
+  --color-accent-hover: #E8C547;
+  --color-accent-disabled: #6B5E2E;
+  --color-text-primary: #F5F5F5;
+  --color-text-secondary: #A8A8A8;
+  --color-text-muted: #6B6B6B;
+  --color-dark-blue: #1A2F45;
+  --color-near-black: #16161a;
+  --color-border: #2A2A2A;
   
   /* Cinematic elevation enhancements */
   --scroll-y: 0px;
@@ -628,17 +649,22 @@ body.media-editing .hero-media-slot {
   height: 100vh;
   min-height: 100svh;
   overflow: hidden;
-  background: #0B0B0B;
   display: flex;
   align-items: center;
   justify-content: center;
+  
+  /* Subtle gradient for depth */
+  background: linear-gradient(135deg, #0B0B0B 0%, #1A2F45 50%, #0B0B0B 100%);
   isolation: isolate;
 }
 
-.hero-bg {
+/* Image Container */
+.hero-image-wrapper {
   position: absolute;
   inset: 0;
   z-index: 1;
+  margin: 0;
+  padding: 0;
   pointer-events: none;
 }
 
@@ -647,19 +673,24 @@ body.media-editing .hero-media-slot {
   height: 100%;
   object-fit: cover;
   object-position: center;
-  filter: brightness(0.9) contrast(1.05);
-  animation: revealImage 1s ease-out;
+  display: block;
+  
+  /* Smooth reveal animation */
+  animation: imageReveal 0.8s ease-out;
 }
 
-@keyframes revealImage {
+@keyframes imageReveal {
   from {
-    filter: blur(10px) brightness(0.6);
+    filter: blur(10px);
+    opacity: 0.8;
   }
   to {
-    filter: blur(0) brightness(0.9);
+    filter: blur(0);
+    opacity: 1;
   }
 }
 
+/* Dark Overlay for Text Readability (Carl Cox Premium) */
 .hero-overlay {
   position: absolute;
   inset: 0;
@@ -668,13 +699,7 @@ body.media-editing .hero-media-slot {
   backdrop-filter: blur(1px);
 }
 
-/* Mobile: increase overlay opacity to ensure readable text contrast */
-@media (max-width: 768px) {
-  .hero-overlay {
-    background: rgba(11, 11, 11, 0.76);
-  }
-}
-
+/* Hero Content - Minimal, Intentional Positioning */
 .hero-content {
   position: relative;
   z-index: 3;
@@ -685,159 +710,232 @@ body.media-editing .hero-media-slot {
   height: 100%;
   text-align: center;
   padding: 2rem;
+  max-width: 800px;
+  animation: contentReveal 1s ease-out;
   pointer-events: auto;
 }
 
-.hero-title {
-  font-family: 'Clash Display', sans-serif;
-  font-size: clamp(64px, 14vw, 120px);
-  font-weight: 700;
-  color: #F5F5F5;
-  margin: 0;
-  letter-spacing: -2px;
-  line-height: 1.1;
-  text-shadow: 0 4px 32px rgba(0, 0, 0, 0.9);
-}
-
-.hero-title span {
-  display: inline-block;
-  opacity: 0;
-  transform: translateY(28px);
-  animation: fadeInUpHero 750ms cubic-bezier(0.25, 1, 0.5, 1) forwards;
-}
-
-/* Stagger letter entrances */
-.hero-title span:nth-child(1) { animation-delay: 150ms; }
-.hero-title span:nth-child(2) { animation-delay: 300ms; }
-.hero-title span:nth-child(3) { animation-delay: 450ms; }
-.hero-title span:nth-child(4) { animation-delay: 600ms; }
-.hero-title span:nth-child(5) { animation-delay: 750ms; }
-.hero-title span:nth-child(6) { animation-delay: 900ms; }
-.hero-title span:nth-child(7) { animation-delay: 1050ms; }
-
-@keyframes fadeInUpHero {
+@keyframes contentReveal {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
   to {
     opacity: 1;
     transform: translateY(0);
   }
 }
 
-.hero-pulse {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  border: 2px solid var(--gold);
-  margin: 2.5rem auto 1.5rem;
-  opacity: 0;
-  transform: scale(0.6);
-  animation: 
-    fadeInPulse 800ms cubic-bezier(0.25, 1, 0.5, 1) 1200ms forwards,
-    pulseCircle 4s ease-in-out infinite;
-  will-change: transform, opacity;
-  box-shadow: 0 0 12px rgba(212, 175, 55, 0.4);
+.hero-title {
+  font-family: var(--font-primary);
+  font-size: clamp(64px, 15vw, 120px);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-primary);
+  margin: 0 0 1rem 0;
+  letter-spacing: -2px;
+  line-height: 1.1;
+  
+  /* Text shadow for legibility over image */
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
 }
 
-@keyframes fadeInPulse {
-  to {
-    opacity: 0.8;
-    transform: scale(1);
-  }
-}
-
-@keyframes pulseCircle {
-  0%, 100% {
-    box-shadow: 0 0 12px rgba(212, 175, 55, 0.4), inset 0 0 4px rgba(212, 175, 55, 0.2);
-  }
-  50% {
-    box-shadow: 0 0 28px rgba(212, 175, 55, 0.75), inset 0 0 10px rgba(212, 175, 55, 0.4);
-  }
-}
-
-.hero-tagline {
-  font-family: 'Manrope', sans-serif;
-  font-size: clamp(14px, 4vw, 18px);
-  color: var(--text-secondary);
-  font-style: italic;
-  margin: 0;
-  letter-spacing: 2px;
-  opacity: 0;
-  animation: fadeInTagline 1.2s cubic-bezier(0.25, 1, 0.5, 1) 1400ms forwards;
-}
-
-@keyframes fadeInTagline {
-  to { opacity: 1; }
-}
-
-.hero-cta {
-  margin-top: 3.5rem;
-  padding: 16px 48px;
-  background: var(--gold);
-  color: #0B0B0B;
-  border: none;
-  border-radius: 4px;
-  font-family: 'Manrope', sans-serif;
-  font-size: 16px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 400ms cubic-bezier(0.16, 1, 0.3, 1);
+/* Support JS character stagger animation */
+.hero-title span,
+.hero-title .letter {
+  display: inline-block;
   opacity: 0;
   transform: translateY(20px);
-  animation: fadeInUpHero 800ms cubic-bezier(0.25, 1, 0.5, 1) 1600ms forwards;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  box-shadow: 0 4px 14px rgba(212, 175, 55, 0.2);
+  animation: titleReveal 800ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
-.hero-cta .cta-icon {
-  transition: transform 300ms ease;
+@keyframes titleReveal {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-.hero-cta:hover {
-  background: var(--gold-hover);
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(212, 175, 55, 0.45);
+/* Support dynamic letter animations generated by script.js */
+.reveal-letters span.letter {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(20px);
+  transition: transform 750ms cubic-bezier(0.25, 1, 0.5, 1), opacity 750ms cubic-bezier(0.25, 1, 0.5, 1);
+  transition-delay: var(--delay, 0ms);
 }
 
-.hero-cta:hover .cta-icon {
-  transform: translateY(3px);
-}
-
-.hero-cta:active {
+.reveal-letters.is-visible span.letter {
+  opacity: 1;
   transform: translateY(0);
 }
 
+.hero-tagline {
+  font-family: var(--font-primary);
+  font-size: clamp(14px, 4vw, 18px);
+  font-weight: var(--font-weight-regular);
+  font-style: italic;
+  color: var(--color-text-secondary);
+  margin: 0 0 2rem 0;
+  letter-spacing: 0.5px;
+  
+  /* Text shadow for consistency */
+  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.5);
+  
+  /* Staggered animation */
+  animation: taglineReveal 800ms cubic-bezier(0.4, 0, 0.2, 1) 200ms forwards;
+  opacity: 0;
+}
+
+@keyframes taglineReveal {
+  to {
+    opacity: 1;
+  }
+}
+
+.hero-cta {
+  padding: 16px 48px;
+  background-color: var(--color-accent);
+  color: #0B0B0B;
+  border: none;
+  border-radius: 4px;
+  
+  font-family: var(--font-primary);
+  font-size: 16px;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  
+  transition: all 300ms cubic-bezier(0.4, 0, 0.2, 1);
+  
+  /* Staggered animation */
+  animation: ctaReveal 800ms cubic-bezier(0.4, 0, 0.2, 1) 400ms forwards;
+  opacity: 0;
+  transform: translateY(20px);
+  
+  box-shadow: 0 4px 14px rgba(212, 175, 55, 0.2);
+}
+
+@keyframes ctaReveal {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Hover State */
+.hero-cta:hover {
+  background-color: var(--color-accent-hover);
+  transform: translateY(-3px);
+  box-shadow: 0 8px 24px rgba(212, 175, 55, 0.4);
+}
+
+/* Active/Click State */
+.hero-cta:active {
+  transform: translateY(-1px);
+}
+
+/* Focus State (Accessibility) */
+.hero-cta:focus-visible {
+  outline: 2px solid var(--color-accent-hover);
+  outline-offset: 4px;
+}
+
+/* Disabled State */
+.hero-cta:disabled {
+  background-color: var(--color-accent-disabled);
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Scroll Indicator (Premium Minimal) */
 .scroll-indicator {
   position: absolute;
   bottom: 2rem;
   left: 50%;
   transform: translateX(-50%);
-  font-family: 'Manrope', sans-serif;
-  font-size: 11px;
-  color: var(--text-secondary);
+  
+  font-family: var(--font-primary);
+  font-size: 12px;
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text-secondary);
   text-transform: uppercase;
-  letter-spacing: 3px;
-  opacity: 0;
-  animation: 
-    fadeInTagline 1.2s cubic-bezier(0.25, 1, 0.5, 1) 2000ms forwards,
-    bounceIndicator 2.5s ease-in-out infinite;
-  pointer-events: none;
-  z-index: 3;
+  letter-spacing: 2px;
+  
+  animation: bounce 2s ease-in-out infinite;
+  z-index: 4;
 }
 
-@keyframes bounceIndicator {
-  0%, 100% { transform: translateX(-50%) translateY(0); }
-  50% { transform: translateX(-50%) translateY(-8px); }
+@keyframes bounce {
+  0%, 100% {
+    transform: translateX(-50%) translateY(0);
+  }
+  50% {
+    transform: translateX(-50%) translateY(-10px);
+  }
+}
+
+/* Mobile Responsiveness */
+@media (max-width: 1024px) {
+  .hero {
+    height: auto;
+    min-height: 100vh;
+    padding: 6rem 1rem 4rem;
+  }
+  
+  /* Stronger overlay on mobile for text legibility */
+  .hero-overlay {
+    background: rgba(11, 11, 11, 0.72);
+  }
 }
 
 @media (max-width: 768px) {
   .hero-title {
-    font-size: clamp(48px, 12vw, 68px);
+    font-size: 48px;
     letter-spacing: -1px;
   }
+  
+  .hero-tagline {
+    font-size: 14px;
+    margin-bottom: 1.5rem;
+  }
+  
   .hero-cta {
-    padding: 14px 38px;
-    font-size: 15px;
+    padding: 14px 40px;
+    font-size: 14px;
+  }
+  
+  .scroll-indicator {
+    font-size: 11px;
+    bottom: 1.5rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .hero-title {
+    font-size: 40px;
+  }
+  
+  .hero-content {
+    padding: 1.5rem;
+  }
+  
+  .hero-cta {
+    width: 100%;
+    max-width: 280px;
+  }
+}
+
+/* Respect reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  .hero-image,
+  .hero-title,
+  .hero-title span,
+  .hero-title .letter,
+  .hero-tagline,
+  .hero-cta,
+  .scroll-indicator {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
   }
 }
 

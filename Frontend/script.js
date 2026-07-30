@@ -1,4 +1,16 @@
 /* ==========================================================================
+   DYNAMIC API BASE URL RESOLUTION
+   ========================================================================== */
+if (typeof window !== "undefined" && !window.BOI_API_BASE_URL) {
+  window.BOI_API_BASE_URL = 
+    window.location.hostname === "localhost" || 
+    window.location.hostname === "127.0.0.1" || 
+    window.location.hostname === "::1"
+      ? "http://localhost:4000"
+      : "";
+}
+
+/* ==========================================================================
    DEVICE CAPABILITY & NETWORK STATE DETECTION (ADAPTIVE EXPERIENCE SYSTEM)
    ========================================================================== */
 function detectDeviceCapabilities() {
@@ -57,15 +69,18 @@ window.addEventListener('DOMContentLoaded', () => {
     triggerCharacterEntranceTones();
   });
 
-  // Bind Enter CTA button scroll
+  // Bind Enter CTA button scroll with premium audio-swell delay
   const enterBtn = document.querySelector('.hero-cta');
   if (enterBtn) {
     enterBtn.addEventListener('click', (e) => {
       e.preventDefault();
-      const lettersSection = document.getElementById('letters');
-      if (lettersSection) {
-        lettersSection.scrollIntoView({ behavior: 'smooth' });
-      }
+      // 300ms delay to allow click confirmation/swell audio feedback to play
+      setTimeout(() => {
+        const lettersSection = document.getElementById('letters') || document.querySelector('.letters-section');
+        if (lettersSection) {
+          lettersSection.scrollIntoView({ behavior: 'smooth' });
+        }
+      }, 300);
     });
   }
 });
