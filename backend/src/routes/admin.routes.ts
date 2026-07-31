@@ -42,6 +42,7 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
   // Apply auth and role-based access control to all routes in this plugin
   app.addHook("preHandler", requireAuth(app));
   app.addHook("preHandler", requireRole(["ADMIN", "SUPER_ADMIN"]));
+  app.addHook("preValidation", app.csrfProtection);
 
   // ─── DASHBOARD ──────────────────────────────────────────
 

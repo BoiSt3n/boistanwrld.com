@@ -12,50 +12,61 @@ const loginSchema = z.object({
 });
 
 export const authRoutes: FastifyPluginAsync = async (app) => {
-  app.post("/login", async (request, reply) => {
-    noStore(reply);
-    const body = loginSchema.parse(request.body);
+  app.post(
+    "/login",
+    {
+      config: { rateLimit: { max: 5, timeWindow: "1 minute" } },
+    },
+    async (request, reply) => {
+      noStore(reply);
+      const body = loginSchema.parse(request.body);
 
-    const user = await prisma.user.findUnique({ where: { email: body.email } });
-    if (!user || !user.isActive) {
-      throw new ApiError(401, "Invalid email or password", "INVALID_LOGIN");
+      const user = await prisma.user.findUnique({ where: { email: body.email } });
+      if (!user || !user.isActive) {
+        throw new ApiError(401, "INVALID_LOGIN", "Invalid email or password");
+      }
+
+      const valid = await bcrypt.compare(body.password, user.passwordHash);
+      if (!valid) {
+        throw new ApiError(401, "INVALID_LOGIN", "Invalid email or password");
+      }
+
+      const token = await reply.jwtSign(
+        { email: user.email, role: user.role },
+        { sign: { sub: user.id, expiresIn: "12h" } }
+      );
+
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { lastLoginAt: new Date() },
+      });
+
+      await prisma.adminAuditLog.create({
+        data: {
+          actorId: user.id,
+          action: "LOGIN",
+          entity: "User",
+          entityId: user.id,
+          ip: getRequestIp(request),
+        },
+      });
+
+      reply.setCookie("boi_stn_admin", token, {
+        httpOnly: true,
+        secure: isProduction,
+        sameSite: "lax",
+        path: "/",
+        maxAge: 60 * 60 * 12,
+      });
+
+      const csrfToken = await reply.generateCsrf();
+
+      return {
+        user: { id: user.id, email: user.email, role: user.role, name: user.name },
+        csrfToken,
+      };
     }
-
-    const valid = await bcrypt.compare(body.password, user.passwordHash);
-    if (!valid) {
-      throw new ApiError(401, "Invalid email or password", "INVALID_LOGIN");
-    }
-
-    const token = await reply.jwtSign(
-      { email: user.email, role: user.role },
-      { sign: { sub: user.id, expiresIn: "12h" } }
-    );
-
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { lastLoginAt: new Date() },
-    });
-
-    await prisma.adminAuditLog.create({
-      data: {
-        actorId: user.id,
-        action: "LOGIN",
-        entity: "User",
-        entityId: user.id,
-        ip: getRequestIp(request),
-      },
-    });
-
-    reply.setCookie("boi_stn_admin", token, {
-      httpOnly: true,
-      secure: isProduction,
-      sameSite: "lax",
-      path: "/",
-      maxAge: 60 * 60 * 12,
-    });
-
-    return { user: { id: user.id, email: user.email, role: user.role, name: user.name } };
-  });
+  );
 
   app.post("/logout", { preHandler: requireAuth(app) }, async (_request, reply) => {
     noStore(reply);
@@ -70,6 +81,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
       where: { id: auth.sub },
       select: { id: true, email: true, name: true, role: true, lastLoginAt: true },
     });
-    return { user };
+    const csrfToken = await reply.generateCsrf();
+    return { user, csrfToken };
   });
 };

@@ -1140,6 +1140,7 @@ model AnalyticsEvent {
   // No updatedAt — analytics are immutable
 
   @@index([type, createdAt])
+  @@index([createdAt, type])
   @@index([entity, entityId])
   @@index([sessionId])
   @@index([visitorHash])

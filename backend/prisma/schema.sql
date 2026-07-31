@@ -84,6 +84,10 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_products_active
 CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_analytics_timeseries
   ON analytics_events (type, "createdAt" DESC, entity, "entityId");
 
+-- Composite index for analytics dashboard range filtering and grouping
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_analytics_dashboard
+  ON analytics_events ("createdAt" DESC, type, entity, "entityId");
+
 -- BRIN index on analytics (append-only, huge table — very efficient)
 CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_analytics_brin
   ON analytics_events USING BRIN ("createdAt");

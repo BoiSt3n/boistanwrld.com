@@ -29,7 +29,14 @@ export const realtimeRoutes: FastifyPluginAsync = async (app) => {
     const subscriber = activeRedis.duplicate();
     await subscriber.connect().catch(() => undefined);
     await subscriber.subscribe("boi-stn:announcements");
-    subscriber.on("message", (_channel: string, message: string) => send("announcement", JSON.parse(message)));
+    subscriber.on("message", (_channel: string, message: string) => {
+      try {
+        const parsed = JSON.parse(message);
+        send("announcement", parsed);
+      } catch (err: any) {
+        app.log.error(`Failed to parse announcement message from Redis: ${err.message}`);
+      }
+    });
 
     request.raw.on("close", async () => {
       await subscriber.unsubscribe("boi-stn:announcements").catch(() => undefined);

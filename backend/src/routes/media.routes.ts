@@ -17,12 +17,15 @@ const signUploadSchema = z.object({
 });
 
 export const mediaRoutes: FastifyPluginAsync = async (app) => {
-  app.post("/sign-upload", { preHandler: requireAdmin }, async (request) => {
-    const body = signUploadSchema.parse(request.body);
+  app.post(
+    "/sign-upload",
+    { preHandler: [requireAdmin, app.csrfProtection] },
+    async (request) => {
+      const body = signUploadSchema.parse(request.body);
 
-    if (!env.CLOUDINARY_CLOUD_NAME || !env.CLOUDINARY_API_KEY || !env.CLOUDINARY_API_SECRET) {
-      throw new ApiError(501, "Cloudinary credentials are not configured", "MEDIA_PROVIDER_MISSING");
-    }
+      if (!env.CLOUDINARY_CLOUD_NAME || !env.CLOUDINARY_API_KEY || !env.CLOUDINARY_API_SECRET) {
+        throw new ApiError(501, "MEDIA_PROVIDER_MISSING", "Cloudinary credentials are not configured");
+      }
 
     cloudinary.config({
       cloud_name: env.CLOUDINARY_CLOUD_NAME,
@@ -56,7 +59,10 @@ export const mediaRoutes: FastifyPluginAsync = async (app) => {
     };
   });
 
-  app.post("/assets", { preHandler: requireAdmin }, async (request) => {
+  app.post(
+    "/assets",
+    { preHandler: [requireAdmin, app.csrfProtection] },
+    async (request) => {
     const body = z
       .object({
         type: z.enum(["IMAGE", "VIDEO", "AUDIO", "EMBED", "DOCUMENT"]),
