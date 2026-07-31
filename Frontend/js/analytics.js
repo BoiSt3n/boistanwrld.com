@@ -12,7 +12,7 @@ export function trackBoiEvent(nameOrPayload, params = {}) {
     payload = nameOrPayload;
   }
   const body = JSON.stringify({
-    path: window.location.pathname,
+    path: window.location.pathname + window.location.hash,
     referrer: document.referrer || undefined,
     ...payload,
   });

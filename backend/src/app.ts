@@ -1,4 +1,5 @@
 import Fastify from "fastify";
+import compress from "@fastify/compress";
 import cookie from "@fastify/cookie";
 import cors from "@fastify/cors";
 import csrf from "@fastify/csrf-protection";
@@ -33,6 +34,8 @@ export async function buildApp() {
   await app.register(helmet, {
     contentSecurityPolicy: false,
   });
+
+  await app.register(compress);
 
   await app.register(cors, {
     origin: [env.PUBLIC_SITE_URL, env.API_BASE_URL],

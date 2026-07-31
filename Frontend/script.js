@@ -1252,6 +1252,45 @@ function updateLetterUI(letterObj) {
     if (titleNode) titleNode.textContent = letterObj.title;
     if (bodyNode) bodyNode.textContent = `"${letterObj.letter}"`;
     
+    // Update head elements dynamically for SEO
+    const pageUrl = `https://boistn.world/#letters?id=${letterObj.id}`;
+    const pageTitle = `${letterObj.title} | Letter No. ${letterObj.id} | BOI ST#N`;
+    const pageDesc = `Letter No. ${letterObj.id} from the night by BOI ST#N: "${letterObj.letter.substring(0, 120)}..."`;
+
+    document.title = pageTitle;
+    document.querySelector('meta[name="description"]')?.setAttribute("content", pageDesc);
+    document.querySelector('#canonical-link')?.setAttribute("href", pageUrl);
+
+    // Open Graph
+    document.querySelector('meta[property="og:title"]')?.setAttribute("content", `${letterObj.title} | BOI ST#N`);
+    document.querySelector('meta[property="og:description"]')?.setAttribute("content", pageDesc);
+    document.querySelector('meta[property="og:url"]')?.setAttribute("content", pageUrl);
+
+    // Twitter
+    document.querySelector('meta[name="twitter:title"]')?.setAttribute("content", `${letterObj.title} | BOI ST#N`);
+    document.querySelector('meta[name="twitter:description"]')?.setAttribute("content", pageDesc);
+
+    // Dynamic JSON-LD structured data for this letter
+    let letterSchema = document.querySelector("#letter-schema");
+    if (!letterSchema) {
+      letterSchema = document.createElement("script");
+      letterSchema.type = "application/ld+json";
+      letterSchema.id = "letter-schema";
+      document.head.appendChild(letterSchema);
+    }
+    letterSchema.textContent = JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "Quotation",
+      "name": letterObj.title,
+      "text": letterObj.letter,
+      "creator": {
+        "@type": "MusicGroup",
+        "name": "BOI ST#N",
+        "url": "https://boistn.world"
+      },
+      "dateCreated": letterObj.dateStr
+    });
+    
     // Check favorite status
     const favoriteBtn = document.querySelector("#letter-favorite");
     if (favoriteBtn) {

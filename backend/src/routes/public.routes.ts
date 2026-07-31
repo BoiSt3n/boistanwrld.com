@@ -80,6 +80,7 @@ export const publicRoutes: FastifyPluginAsync = async (app) => {
       return { hero, featuredRelease, releases, upcomingEvents, latestNews, platformLinks, lyricSnippets };
     });
 
+    reply.header("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=60");
     return reply.send(data);
   });
 
@@ -151,6 +152,7 @@ export const publicRoutes: FastifyPluginAsync = async (app) => {
       }
     }
 
+    reply.header("Cache-Control", "public, max-age=120, s-maxage=600, stale-while-revalidate=120");
     return reply.send({ data, nextCursor });
   });
 
@@ -175,6 +177,7 @@ export const publicRoutes: FastifyPluginAsync = async (app) => {
     });
 
     if (!data) throw new ApiError(404, "NOT_FOUND", "Release not found");
+    reply.header("Cache-Control", "public, max-age=180, s-maxage=900, stale-while-revalidate=180");
     return reply.send(data);
   });
 
@@ -256,6 +259,7 @@ export const publicRoutes: FastifyPluginAsync = async (app) => {
       }
     }
 
+    reply.header("Cache-Control", "public, max-age=120, s-maxage=600, stale-while-revalidate=120");
     return reply.send({ data, nextCursor });
   });
 
@@ -275,6 +279,7 @@ export const publicRoutes: FastifyPluginAsync = async (app) => {
       });
     });
 
+    reply.header("Cache-Control", "public, max-age=300, s-maxage=1800, stale-while-revalidate=300");
     return reply.send(data);
   });
 
@@ -307,6 +312,7 @@ export const publicRoutes: FastifyPluginAsync = async (app) => {
       });
     });
 
+    reply.header("Cache-Control", "public, max-age=30, s-maxage=120, stale-while-revalidate=30");
     return reply.send(data);
   });
 
@@ -342,6 +348,7 @@ export const publicRoutes: FastifyPluginAsync = async (app) => {
       });
     });
 
+    reply.header("Cache-Control", "public, max-age=120, s-maxage=600, stale-while-revalidate=120");
     return reply.send({ data, nextCursor: data.length === query.limit ? data[data.length - 1]?.id : null });
   });
 
@@ -356,6 +363,7 @@ export const publicRoutes: FastifyPluginAsync = async (app) => {
     });
 
     if (!data) throw new ApiError(404, "NOT_FOUND", "Article not found");
+    reply.header("Cache-Control", "public, max-age=120, s-maxage=600, stale-while-revalidate=120");
     return reply.send(data);
   });
 
@@ -365,6 +373,7 @@ export const publicRoutes: FastifyPluginAsync = async (app) => {
       const settings = await prisma.siteSetting.findMany({ where: { isPublic: true } });
       return Object.fromEntries(settings.map((s) => [s.key, s.value]));
     });
+    reply.header("Cache-Control", "public, max-age=600, s-maxage=3600, stale-while-revalidate=600");
     return reply.send(data);
   });
 
