@@ -690,17 +690,30 @@ class BoiAudioManager {
   duckAmbientLayers(dbAmount, durationMs) {
     if (!this.ctx || !this.ambientMasterGain || this.muted) return;
     try {
+      if (this.duckTimer) {
+        clearTimeout(this.duckTimer);
+        this.duckTimer = null;
+      }
       const linearDuckedRatio = Math.pow(10, dbAmount / 20); // convert dB to linear gain (e.g. -2dB ~ 0.79)
       const now = this.ctx.currentTime;
       
-      // Duck down over 150ms
+      this.ambientMasterGain.gain.cancelScheduledValues(now);
       this.ambientMasterGain.gain.setValueAtTime(this.ambientMasterGain.gain.value, now);
-        this.ambientMasterGain.gain.linearRampToValueAtTime(linearDuckedRatio, now + 0.15);
+      this.ambientMasterGain.gain.linearRampToValueAtTime(linearDuckedRatio, now + 0.15);
 
-      // Restore back after duration
       const recoveryTime = now + (durationMs / 1000);
-      this.ambientMasterGain.gain.setValueAtTime(linearDuckedRatio, recoveryTime - 0.20);
+      this.ambientMasterGain.gain.setValueAtTime(linearDuckedRatio, Math.max(now + 0.15, recoveryTime - 0.20));
       this.ambientMasterGain.gain.linearRampToValueAtTime(1.0, recoveryTime);
+
+      this.duckTimer = setTimeout(() => {
+        if (this.ctx && this.ambientMasterGain && !this.muted) {
+          try {
+            const currentNow = this.ctx.currentTime;
+            this.ambientMasterGain.gain.cancelScheduledValues(currentNow);
+            this.ambientMasterGain.gain.linearRampToValueAtTime(1.0, currentNow + 0.1);
+          } catch (e) {}
+        }
+      }, durationMs + 100);
     } catch (e) {
       console.warn("BoiAudioManager: Gain ducking sweep failed", e);
     }

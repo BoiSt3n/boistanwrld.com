@@ -898,8 +898,30 @@ function readMediaManifest() {
 function openMediaDb() {
   return new Promise((resolve) => {
     const request = indexedDB.open("boi-stn-media-db", 1);
+    request.onupgradeneeded = (event) => {
+      const db = event.target.result;
+      if (!db.objectStoreNames.contains("media")) {
+        db.createObjectStore("media");
+      }
+    };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => resolve(null);
+  });
+}
+
+async function saveMediaBlob(slotId, blob) {
+  const db = await openMediaDb();
+  if (!db) return false;
+  return new Promise((resolve) => {
+    try {
+      const transaction = db.transaction("media", "readwrite");
+      const store = transaction.objectStore("media");
+      const request = store.put(blob, slotId);
+      request.onsuccess = () => resolve(true);
+      request.onerror = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
   });
 }
 
@@ -911,7 +933,7 @@ async function getMediaBlob(slotId) {
       const transaction = db.transaction("media", "readonly");
       const store = transaction.objectStore("media");
       const request = store.get(slotId);
-      request.onsuccess = () => resolve(request.result);
+      request.onsuccess = () => resolve(request.result || null);
       request.onerror = () => resolve(null);
     } catch {
       resolve(null);
@@ -984,10 +1006,21 @@ async function renderMedia(slot, entry, altText) {
     mediaElement.allowFullscreen = true;
     mediaElement.src = youtubeEmbedUrl(slot, entry.youtubeId);
   } else {
-    const blob = await getMediaBlob(slotId);
-    if (!blob) return;
-    const url = URL.createObjectURL(blob);
-    objectUrls.set(slotId, url);
+    let blob = await getMediaBlob(slotId);
+    if (!blob && entry.url) {
+      try {
+        const response = await fetch(entry.url);
+        if (response.ok) {
+          blob = await response.blob();
+          await saveMediaBlob(slotId, blob);
+        }
+      } catch (err) {
+        console.warn(`Failed to fetch media blob for slot ${slotId}:`, err);
+      }
+    }
+    const url = blob ? URL.createObjectURL(blob) : entry.url;
+    if (!url) return;
+    if (blob) objectUrls.set(slotId, url);
 
     if (entry.kind === "video") {
       mediaElement = document.createElement("video");
