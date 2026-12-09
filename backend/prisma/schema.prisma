@@ -4,7 +4,7 @@
 //  Version: 2.0.0
 //  Domains: Admin · Artist · Releases · Songs · Videos ·
 //           Gallery · Events · News · Fans · Contact ·
-//           Analytics · Merch · UserAccounts
+//           Analytics · UserAccounts
 // ============================================================
 
 generator client {
@@ -36,7 +36,6 @@ enum Permission {
   MANAGE_MEDIA
   MANAGE_ANALYTICS
   MANAGE_FANS
-  MANAGE_MERCH
   MANAGE_SETTINGS
   VIEW_ANALYTICS
   VIEW_FANS
@@ -77,7 +76,6 @@ enum VisualType {
   BEHIND_THE_SCENES
   BACKDROP
   ARTWORK
-  MERCHANDISE
 }
 
 enum VideoType {
@@ -195,9 +193,6 @@ enum AnalyticsEventType {
   RELEASE_VIEW
   NEWS_VIEW
   SHARE
-  MERCH_VIEW
-  MERCH_ADD_CART
-  MERCH_PURCHASE
   SEARCH
   NOTIFICATION_CLICK
   DOWNLOAD
@@ -207,42 +202,10 @@ enum AnalyticsEventType {
   PLAYLIST_LINK_COPIED
 }
 
-enum ProductStatus {
-  DRAFT
-  ACTIVE
-  OUT_OF_STOCK
-  ARCHIVED
-}
-
-enum OrderStatus {
-  PENDING
-  CONFIRMED
-  PROCESSING
-  SHIPPED
-  DELIVERED
-  CANCELLED
-  REFUNDED
-}
-
-enum PaymentStatus {
-  PENDING
-  PAID
-  FAILED
-  REFUNDED
-  PARTIALLY_REFUNDED
-}
-
 enum FanAccountStatus {
   ACTIVE
   SUSPENDED
   DELETED
-}
-
-enum MembershipTier {
-  FREE
-  SUPPORTER
-  INSIDER
-  VIP
 }
 
 enum NotificationType {
@@ -250,7 +213,6 @@ enum NotificationType {
   UPCOMING_EVENT
   NEWS_POST
   NEWSLETTER
-  MERCH_DROP
   EXCLUSIVE
   SYSTEM
 }
@@ -495,7 +457,6 @@ model MediaAsset {
   newsArticles  NewsArticle[]
   eventAssets   EventAsset[]
   pressAssets   ArtistPressAsset[]
-  productImages ProductImage[]
   notifications Notification[]
 
   @@index([type, visualType])
@@ -1030,7 +991,7 @@ model NewsletterSubscriber {
   confirmedAt    DateTime?
   unsubscribedAt DateTime?
   tags           String[]         @default([])
-  preferences    Json? // { music: true, events: true, merch: false }
+  preferences    Json? // { music: true, events: true }
   // Double opt-in token
   confirmToken   String?          @unique
   confirmSentAt  DateTime?
@@ -1203,194 +1164,7 @@ model Notification {
 }
 
 // ============================================================
-//  18. MERCH STORE (Future — schema ready now)
-// ============================================================
-
-model ProductCategory {
-  id          String   @id @default(cuid())
-  slug        String   @unique
-  name        String
-  description String?
-  parentId    String?
-  sortOrder   Int      @default(0)
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  parent   ProductCategory?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
-  children ProductCategory[] @relation("CategoryTree")
-  products Product[]
-
-  @@index([parentId])
-  @@map("product_categories")
-}
-
-model Product {
-  id            String        @id @default(cuid())
-  slug          String        @unique
-  categoryId    String?
-  name          String
-  description   String?
-  status        ProductStatus @default(DRAFT)
-  basePrice     Decimal       @db.Decimal(10, 2)
-  currency      String        @default("NGN")
-  sku           String?       @unique
-  // Physical product
-  weight        Float? // kg
-  dimensions    Json? // { l, w, h } in cm
-  // Digital product
-  isDigital     Boolean       @default(false)
-  downloadUrl   String?
-  // Inventory
-  trackStock    Boolean       @default(true)
-  totalStock    Int           @default(0)
-  reservedStock Int           @default(0)
-  lowStockAlert Int           @default(5)
-  // SEO
-  metaTitle     String?
-  metaDesc      String?
-  // Soft delete
-  deletedAt     DateTime?
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
-
-  category   ProductCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  variants   ProductVariant[]
-  images     ProductImage[]
-  orderItems OrderItem[]
-
-  @@index([status, categoryId])
-  @@index([deletedAt])
-  @@map("products")
-}
-
-model ProductVariant {
-  id         String   @id @default(cuid())
-  productId  String
-  name       String // "Large / Black", "Size M"
-  sku        String?  @unique
-  price      Decimal? @db.Decimal(10, 2) // overrides base price if set
-  stock      Int      @default(0)
-  attributes Json? // { size: "L", color: "Black" }
-  sortOrder  Int      @default(0)
-  isActive   Boolean  @default(true)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-
-  product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
-  orderItems OrderItem[]
-
-  @@index([productId])
-  @@map("product_variants")
-}
-
-model ProductImage {
-  id        String   @id @default(cuid())
-  productId String
-  assetId   String
-  isPrimary Boolean  @default(false)
-  sortOrder Int      @default(0)
-  createdAt DateTime @default(now())
-
-  product Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
-  asset   MediaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
-
-  @@index([productId])
-  @@index([assetId])
-  @@map("product_images")
-}
-
-model Order {
-  id              String        @id @default(cuid())
-  orderNumber     String        @unique // human-readable e.g. "BSN-00042"
-  fanAccountId    String? // null for guest orders
-  status          OrderStatus   @default(PENDING)
-  paymentStatus   PaymentStatus @default(PENDING)
-  // Financials
-  subtotal        Decimal       @db.Decimal(10, 2)
-  discountAmount  Decimal       @default(0) @db.Decimal(10, 2)
-  shippingAmount  Decimal       @default(0) @db.Decimal(10, 2)
-  taxAmount       Decimal       @default(0) @db.Decimal(10, 2)
-  total           Decimal       @db.Decimal(10, 2)
-  currency        String        @default("NGN")
-  // Customer info (snapshot)
-  customerEmail   String
-  customerName    String
-  customerPhone   String?
-  // Shipping
-  shippingAddress Json? // full address snapshot
-  trackingNumber  String?
-  shippedAt       DateTime?
-  deliveredAt     DateTime?
-  // Payment
-  paymentMethod   String? // "paystack", "flutterwave", "stripe"
-  paymentRef      String?       @unique
-  paidAt          DateTime?
-  // Notes
-  customerNote    String?
-  internalNote    String?
-  // Soft delete (refund/cancel)
-  cancelledAt     DateTime?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
-
-  fanAccount FanAccount? @relation(fields: [fanAccountId], references: [id], onDelete: SetNull)
-  items      OrderItem[]
-  payments   Payment[]
-
-  @@index([fanAccountId])
-  @@index([status, paymentStatus])
-  @@index([customerEmail])
-  @@index([orderNumber])
-  @@index([createdAt])
-  @@map("orders")
-}
-
-model OrderItem {
-  id          String   @id @default(cuid())
-  orderId     String
-  productId   String
-  variantId   String?
-  // Snapshot at time of order
-  productName String
-  variantName String?
-  unitPrice   Decimal  @db.Decimal(10, 2)
-  quantity    Int
-  totalPrice  Decimal  @db.Decimal(10, 2)
-  createdAt   DateTime @default(now())
-
-  order   Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
-  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Restrict)
-
-  @@index([orderId])
-  @@index([productId])
-  @@index([variantId])
-  @@map("order_items")
-}
-
-model Payment {
-  id          String        @id @default(cuid())
-  orderId     String
-  amount      Decimal       @db.Decimal(10, 2)
-  currency    String        @default("NGN")
-  status      PaymentStatus @default(PENDING)
-  method      String // "paystack", "stripe", "manual"
-  externalRef String?       @unique // payment gateway reference
-  gatewayData Json? // raw gateway response
-  processedAt DateTime?
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
-
-  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
-
-  @@index([orderId])
-  @@index([status])
-  @@map("payments")
-}
-
-// ============================================================
-//  19. FUTURE USER ACCOUNTS (Fan Accounts)
+//  18. FUTURE USER ACCOUNTS (Fan Accounts)
 // ============================================================
 
 model FanAccount {
@@ -1404,8 +1178,6 @@ model FanAccount {
   country         String?
   phone           String?
   status          FanAccountStatus @default(ACTIVE)
-  membership      MembershipTier   @default(FREE)
-  memberSince     DateTime?
   // Auth
   emailVerified   Boolean          @default(false)
   emailVerifiedAt DateTime?
@@ -1423,14 +1195,13 @@ model FanAccount {
   sessions     FanSession[]
   favorites    FanFavorite[]
   playlists    FanPlaylist[]
-  orders       Order[]
   deviceTokens DeviceToken[]
   comments     FanComment[]
   reactions    FanReaction[]
 
   @@index([email])
   @@index([username])
-  @@index([status, membership])
+  @@index([status])
   @@index([deletedAt])
   @@map("fan_accounts")
 }

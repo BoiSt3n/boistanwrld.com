@@ -1,6 +1,6 @@
 /* ==========================================================================
-   BOI ST#N — Seven Worlds (preview)
-   One universe, seven rooms. Shared DNA: Deep Charcoal, light rain,
+   BOI ST#N — The Worlds
+   One universe, six rooms. Shared DNA: Deep Charcoal, light rain,
    Burnt Gold, Outfit. Each world modulates it; nothing resets.
    Mobile-first: base styles are for phones, wider screens add on top.
    ========================================================================== */
@@ -42,7 +42,6 @@ body[data-world="home"]    { --base: #0b0b0b; --glow: rgba(214,150,60,.16); --gl
 body[data-world="music"]   { --base: #0c0b09; --glow: rgba(212,175,55,.20); --glow-pos: 25% 70%; }
 body[data-world="gallery"] { --base: #0a0a0a; --glow: rgba(212,175,55,.10); --glow-pos: 50% 0%; }
 body[data-world="videos"]  { --base: #090909; --glow: rgba(212,175,55,.12); --glow-pos: 50% 50%; }
-body[data-world="merch"]   { --base: #1a1712; --glow: rgba(255,236,190,.30); --glow-pos: 50% 0%; }
 body[data-world="shows"]   { --base: #130c07; --glow: rgba(230,150,60,.30); --glow-pos: 50% 100%; }
 body[data-world="letters"] { --base: #0d0b09; --glow: rgba(212,175,55,.09); --glow-pos: 50% 40%; }
 body[data-world="about"]   { --base: #17100a; --glow: rgba(240,180,90,.32); --glow-pos: 30% 45%; }
@@ -450,30 +449,6 @@ body.intro-done .hero .world-tags { opacity: 1; transform: none; }
 }
 button.screen-frame { border: 0; padding: 0; width: 100%; cursor: pointer; }
 
-/* ---------- 04 MERCH (the daylight room) ---------- */
-#merch .world-bg {
-  background:
-    radial-gradient(80% 60% at 50% 0%, rgba(255,240,205,.32), transparent 70%),
-    linear-gradient(180deg, #2a251d 0%, #1a1712 60%);
-}
-#merch .world-title { font-weight: 300; }
-.merch-card {
-  background: var(--off-white); color: var(--charcoal);
-  border-radius: var(--radius); padding: 22px 18px;
-  box-shadow: 0 30px 80px rgba(0,0,0,.35), 0 0 0 1px rgba(212,175,55,.35);
-}
-.merch-ideas {
-  list-style: none; margin: 0 0 20px; padding: 0;
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
-}
-.merch-ideas li {
-  border-radius: 14px; padding: 14px 10px; background: #ece6d8;
-  display: grid; gap: 2px; text-align: center;
-}
-.merch-ideas b { font-weight: 600; font-size: 0.95rem; }
-.merch-ideas span { font-size: 0.75rem; color: #5a5247; }
-.merch-card label { display: block; font-weight: 500; margin-bottom: 10px; }
-
 /* ---------- Signup ---------- */
 .signup-row { display: flex; gap: 8px; }
 .signup input[type="email"] {
@@ -490,7 +465,7 @@ button.screen-frame { border: 0; padding: 0; width: 100%; cursor: pointer; }
 .join .signup input[type="email"] { background: rgba(245,245,245,.06); border-color: var(--glass-edge); color: var(--off-white); }
 .join .signup button { background: var(--off-white); color: var(--charcoal); }
 
-/* ---------- 05 SHOWS (warmer charcoal, stage pulse) ---------- */
+/* ---------- 04 SHOWS (warmer charcoal, stage pulse) ---------- */
 .stage-beam {
   position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0;
   background:
@@ -514,7 +489,7 @@ button.screen-frame { border: 0; padding: 0; width: 100%; cursor: pointer; }
 .show-empty h3 { margin: 0 0 6px; font-weight: 500; font-size: 1.3rem; }
 .show-empty p { margin: 0 0 12px; color: var(--text-dim); }
 
-/* ---------- 06 LETTERS (rain nearly still, tightest framing) ---------- */
+/* ---------- 05 LETTERS (rain nearly still, tightest framing) ---------- */
 #letters .world-title { font-size: clamp(2.2rem, 9vw, 4.6rem); }
 .themes {
   display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 18px;
@@ -548,7 +523,7 @@ button.screen-frame { border: 0; padding: 0; width: 100%; cursor: pointer; }
 .letter-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; }
 .letter-actions .arrow-link { margin-left: auto; }
 
-/* ---------- 07 ABOUT (warmest, character-forward) ---------- */
+/* ---------- 06 ABOUT (warmest, character-forward) ---------- */
 .about-grid { display: grid; gap: 26px; }
 .about-photo { margin: 0; position: relative; max-width: 280px; }
 .about-photo img {
@@ -621,7 +596,6 @@ body.is-walking .guide-anchor { opacity: 0; }
 .guide-anchor[data-character-state="idle-letters"] .guide-svg { animation: idle 7s ease-in-out infinite; }
 .guide-anchor[data-character-state="idle-letters"] .g-letter rect { fill: #fff7e4; }
 .guide-anchor[data-character-state="idle-shows"] { filter: drop-shadow(0 0 8px rgba(230,150,60,.6)); }
-.guide-anchor[data-character-state="idle-merch"] { filter: brightness(1.25); }
 .guide-anchor[data-character-state="idle-videos"] { filter: grayscale(.4); }
 .guide-anchor[data-character-state="idle-about"] { filter: drop-shadow(0 0 10px rgba(240,180,90,.55)); }
 
@@ -652,7 +626,6 @@ body.is-walking .guide-walker .guide-svg { animation: walk-bob .22s ease-in-out 
   .frame-wide { grid-column: auto; }
   .screen { grid-template-columns: 1.4fr 1fr; align-items: center; }
   .letter { padding: 40px 44px; }
-  .merch-card { padding: 30px; }
   .join-card { padding: 34px; }
   .now-card { right: auto; width: 340px; }
 }
@@ -704,8 +677,6 @@ body.is-walking .guide-walker .guide-svg { animation: walk-bob .22s ease-in-out 
   .gallery { gap: 24px; }
 
   #videos .world-inner, #shows .world-inner { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 50px; align-items: center; }
-
-  #merch .world-inner { display: grid; grid-template-columns: 1fr 1fr; gap: 50px; align-items: center; }
 
   .about-grid { grid-template-columns: 0.8fr 1.2fr; gap: 60px; align-items: center; }
   .about-photo { max-width: none; }

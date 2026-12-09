@@ -373,25 +373,7 @@ async function main() {
   });
   console.log("✅ Lyric snippet");
 
-  // ── 10. Product Categories ───────────────────────────────
-  const productCategories = [
-    { id: "pc-tshirts",   name: "T-Shirts",    slug: "t-shirts",    sortOrder: 1 },
-    { id: "pc-hoodies",   name: "Hoodies",     slug: "hoodies",     sortOrder: 2 },
-    { id: "pc-caps",      name: "Caps & Hats", slug: "caps-hats",   sortOrder: 3 },
-    { id: "pc-vinyl",     name: "Vinyl & CDs", slug: "vinyl-cds",   sortOrder: 4 },
-    { id: "pc-acc",       name: "Accessories", slug: "accessories", sortOrder: 5 },
-  ];
-
-  for (const cat of productCategories) {
-    await prisma.productCategory.upsert({
-      where: { id: cat.id },
-      update: {},
-      create: { ...cat, isActive: false },
-    });
-  }
-  console.log(`✅ Product categories: ${productCategories.length} (pre-built, inactive)`);
-
-  // ── 11. Site Settings ─────────────────────────────────────
+  // ── 10. Site Settings ─────────────────────────────────────
   const siteSettings = [
     { key: "site_name",            value: "BOI ST#N Official",              group: "general",   isPublic: true },
     { key: "site_tagline",         value: "Every song is a letter to someone.", group: "general", isPublic: true },
@@ -401,7 +383,6 @@ async function main() {
     { key: "maintenance_mode",     value: false,                           group: "general",   isPublic: false },
     { key: "analytics_enabled",    value: true,                            group: "analytics", isPublic: false },
     { key: "newsletter_enabled",   value: true,                            group: "general",   isPublic: true },
-    { key: "merch_enabled",        value: false,                           group: "general",   isPublic: true },
     { key: "fan_accounts_enabled", value: false,                           group: "general",   isPublic: true },
     { key: "seo_default_title",    value: "BOI ST#N | Official Artist Website", group: "seo", isPublic: true },
     { key: "seo_default_description", value: "BOI ST#N is a Nigerian Afrobeats artist. Stream new music on Apple Music, Spotify and more.", group: "seo", isPublic: true },

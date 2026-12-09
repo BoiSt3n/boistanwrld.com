@@ -633,7 +633,7 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
   const visualSchema = z.object({
     sectionId: z.string().optional().nullable(),
     assetId: z.string().min(1),
-    type: z.enum(["HERO", "LIFESTYLE", "STUDIO", "PERFORMANCE", "EDITORIAL", "PRESS", "COVER_ART", "MUSIC_VIDEO", "BEHIND_THE_SCENES", "BACKDROP", "ARTWORK", "MERCHANDISE"]),
+    type: z.enum(["HERO", "LIFESTYLE", "STUDIO", "PERFORMANCE", "EDITORIAL", "PRESS", "COVER_ART", "MUSIC_VIDEO", "BEHIND_THE_SCENES", "BACKDROP", "ARTWORK"]),
     title: z.string().min(1),
     caption: z.string().optional().nullable(),
     sortOrder: z.number().int().default(0),

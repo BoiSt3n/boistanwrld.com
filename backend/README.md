@@ -135,7 +135,6 @@ Key models:
 - **NewsletterSubscriber** — Fan community
 - **ContactRequest** — Booking, press, collab inquiries
 - **AnalyticsEvent** — Privacy-first event tracking
-- **Product / Order** — Future merch store (schema ready)
 - **FanAccount** — Future fan accounts (schema ready)
 
 ## Cache Strategy

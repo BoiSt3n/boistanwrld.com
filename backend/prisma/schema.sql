@@ -56,10 +56,6 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_events_fts
 CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_subscribers_email_trgm
   ON newsletter_subscribers USING GIN (email gin_trgm_ops);
 
--- Trigram index for product name search
-CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_products_name_trgm
-  ON products USING GIN (name gin_trgm_ops);
-
 -- Partial index: only published releases (most common query)
 CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_releases_published
   ON releases ("releaseDate" DESC)
@@ -74,11 +70,6 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_events_upcoming
 CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_subscribers_active
   ON newsletter_subscribers ("createdAt" DESC)
   WHERE status = 'CONFIRMED';
-
--- Partial index: active products
-CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_products_active
-  ON products ("createdAt" DESC)
-  WHERE status = 'ACTIVE' AND "deletedAt" IS NULL;
 
 -- Composite index for analytics time-series queries
 CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_analytics_timeseries
@@ -246,8 +237,6 @@ ALTER TABLE admin_sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE admin_audit_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fan_accounts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fan_sessions ENABLE ROW LEVEL SECURITY;
-ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
-ALTER TABLE payments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE contact_requests ENABLE ROW LEVEL SECURITY;
 
 -- Service role bypass (backend always has full access via service key)
@@ -256,8 +245,6 @@ CREATE POLICY "service_role_bypass" ON users
 CREATE POLICY "service_role_bypass" ON admin_sessions
   FOR ALL USING (auth.role() = 'service_role');
 CREATE POLICY "service_role_bypass" ON fan_accounts
-  FOR ALL USING (auth.role() = 'service_role');
-CREATE POLICY "service_role_bypass" ON orders
   FOR ALL USING (auth.role() = 'service_role');
 CREATE POLICY "service_role_bypass" ON contact_requests
   FOR ALL USING (auth.role() = 'service_role');
@@ -304,6 +291,4 @@ COMMENT ON TABLE fan_accounts IS 'Fan-facing user accounts. Future feature.';
 COMMENT ON TABLE analytics_events IS 'Immutable analytics event log. Partition by month when > 10M rows.';
 COMMENT ON TABLE analytics_daily_summaries IS 'Pre-aggregated daily metrics. Updated by nightly cron job.';
 COMMENT ON TABLE admin_audit_logs IS 'Immutable audit trail. Never delete rows from this table.';
-COMMENT ON TABLE orders IS 'Merch store orders. Future feature. Schema ready.';
-COMMENT ON TABLE products IS 'Merch store products. Future feature. Schema ready.';
 COMMENT ON TABLE site_settings IS 'Key-value store for runtime config. Cached in Redis.';

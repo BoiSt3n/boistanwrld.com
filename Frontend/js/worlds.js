@@ -1,5 +1,5 @@
 /**
- * BOI ST#N — Seven Worlds (preview)
+ * BOI ST#N — The Worlds
  * Intro on every visit, shared rain modulated per world, guide character
  * states, world navigation, letters, signups and live content from the API.
  * No libraries. Everything degrades: no JS = static page, reduced motion = no glides.
@@ -84,7 +84,6 @@ const MOODS = {
   music:   { d: 1.0, s: 1.1, l: 1.0, a: 0.12, o: 0.34, c: [230, 205, 150], p: 1 },   // rhythm
   gallery: { d: 0.4, s: 0.25, l: 0.6, a: 0.04, o: 0.18, c: [235, 225, 205], p: 0 },  // slows, stills
   videos:  { d: 0.8, s: 0.9, l: 2.0, a: 0.06, o: 0.22, c: [220, 215, 205], p: 0 },   // motion blur streaks
-  merch:   { d: 0.15, s: 0.6, l: 0.8, a: 0.05, o: 0.08, c: [255, 240, 210], p: 0 },  // daylight
   shows:   { d: 1.5, s: 1.7, l: 1.2, a: 0.18, o: 0.42, c: [240, 170, 80], p: 0.5 },  // electric
   letters: { d: 0.3, s: 0.12, l: 0.5, a: 0.02, o: 0.16, c: [240, 228, 205], p: 0 }, // nearly still
   about:   { d: 0.6, s: 0.5, l: 0.9, a: 0.08, o: 0.26, c: [245, 195, 120], p: 0 },  // warmest
@@ -181,7 +180,7 @@ addEventListener("resize", () => {
 /* ==========================================================================
    4. Active world — modulates mood, nav, progress and the guide's idle pose
    ========================================================================== */
-const WORLD_ORDER = ["home", "music", "gallery", "videos", "merch", "shows", "letters", "about"];
+const WORLD_ORDER = ["home", "music", "gallery", "videos", "shows", "letters", "about"];
 const worlds = $$("main > .world");
 const guide = $("#guide");
 let current = "home";
@@ -196,8 +195,9 @@ function setWorld(name) {
   guide.dataset.characterState = `idle-${name}`;
   body.classList.toggle("past-hero", name !== "home");
   const i = WORLD_ORDER.indexOf(name);
-  $("#progress-count").textContent = `${String(i).padStart(2, "0")} / 07`;
-  $("#progress-fill").style.width = `${(i / 7) * 100}%`;
+  const total = WORLD_ORDER.length - 1;
+  $("#progress-count").textContent = `${String(i).padStart(2, "0")} / ${String(total).padStart(2, "0")}`;
+  $("#progress-fill").style.width = `${(i / total) * 100}%`;
   if (reduceMotion) {
     rain.cur = { ...rain.target, c: [...rain.target.c] };
     drawRain(performance.now());
@@ -308,7 +308,7 @@ $("#letter-share").addEventListener("click", async () => {
 loadLetters();
 
 /* ==========================================================================
-   7. Signups (newsletter, merch waitlist)
+   7. Signups (newsletter)
    ========================================================================== */
 $$("form.signup").forEach((form) => {
   form.addEventListener("submit", async (e) => {
@@ -482,7 +482,7 @@ async function loadLive() {
 /* ==========================================================================
    9. Analytics
    ========================================================================== */
-trackBoiEvent({ type: "PAGE_VIEW", meta: { page: "worlds", device: device.category } });
+trackBoiEvent({ type: "PAGE_VIEW", meta: { page: "home", device: device.category } });
 document.addEventListener("click", (e) => {
   const a = e.target.closest("[data-track]");
   if (a) trackBoiEvent({ type: a.dataset.track, meta: { platform: a.dataset.platform } });

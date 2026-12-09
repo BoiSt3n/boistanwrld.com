@@ -26,8 +26,6 @@ const eventSchema = z.object({
     "RELEASE_VIEW",
     "NEWS_VIEW",
     "SHARE",
-    "MERCH_VIEW",
-    "MERCH_ADD_CART",
     "SEARCH",
     "NOTIFICATION_CLICK",
     "DOWNLOAD",

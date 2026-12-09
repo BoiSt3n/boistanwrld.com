@@ -30,7 +30,6 @@ async function verify() {
     ["hero_content",           "Hero content"],
     ["gallery_sections",       "Gallery sections"],
     ["lyric_snippets",         "Lyric snippets"],
-    ["product_categories",     "Product categories"],
     ["site_settings",          "Site settings"],
   ];
 
