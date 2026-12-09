@@ -40,7 +40,7 @@ const envSchema = z.object({
   EMAIL_PROVIDER: z.enum(["resend", "sendgrid", "smtp", "none"]).default("none"),
   RESEND_API_KEY: z.string().optional(),
   SENDGRID_API_KEY: z.string().optional(),
-  EMAIL_FROM: z.string().email().default("noreply@boistn.com"),
+  EMAIL_FROM: z.string().email().default("noreply@boistanwrld.com"),
   EMAIL_FROM_NAME: z.string().default("BOI ST#N"),
 
   // Error tracking

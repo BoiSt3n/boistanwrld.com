@@ -5,17 +5,31 @@ Welcome to the official repository for the BOI ST#N website. This project consis
 ## Project Structure
 
 ```
-├── Images/               # Frontend image assets
-├── backend/              # Fastify API server (TypeScript + Prisma ORM)
-├── favicons/             # Browser and mobile device icon files
-├── index.html            # Main HTML structure for the website
-├── script.js             # Client-side interactivity and API integration
-├── styles.css            # Custom responsive styles for the user interface
-├── letters.json          # Text animation datasets
-├── screenshots/          # Design preview screenshots
-├── sitemap.xml           # SEO sitemap
-└── robots.txt            # Search engine crawler instructions
+├── Frontend/             # The website (deployed to Vercel as static files)
+│   ├── index.html
+│   ├── script.js         # Interactivity + API calls
+│   ├── styles.css
+│   ├── js/               # analytics, UI and audio helpers
+│   ├── boi-audio-manager.js + sound-config.json
+│   ├── letters.json      # The 200 letters
+│   ├── audio/  Images/  favicons/
+│   └── sitemap.xml  robots.txt
+├── backend/              # Fastify API (deployed to Railway via Dockerfile)
+├── scripts/              # generate-sounds-v2.js (writes into Frontend/audio)
+├── .agent/               # Antigravity rules and workflows
+└── screenshots/          # Design previews
 ```
+
+## Hosting
+
+| Part | Host | Domain |
+|---|---|---|
+| Website (`Frontend/`) | Vercel (static) | `boistanwrld.com` |
+| API (`backend/`) | Railway (Docker, always-on) | `api.boistanwrld.com` |
+| Database | Supabase Postgres | — |
+| Cache | Railway Redis or Upstash | — |
+
+The site calls `https://api.boistanwrld.com` in production and `http://localhost:4000` locally (see the top of `Frontend/script.js`).
 
 ---
 
@@ -23,10 +37,10 @@ Welcome to the official repository for the BOI ST#N website. This project consis
 
 ### 1. Frontend Setup
 The frontend is a vanilla web application.
-- Simply open `index.html` directly in your browser or run a local static server:
+- Run a local static server (opening `index.html` directly won't work: the scripts are ES modules). Set `PUBLIC_SITE_URL` in `backend/.env` to the address it prints, or the API will block it (CORS):
   ```bash
   # Using live-server or similar static server:
-  npx live-server
+  npx live-server Frontend
   ```
 
 ### 2. Backend Setup
@@ -49,8 +63,8 @@ cp .env.example .env
 # 4. Generate the Prisma client
 npx prisma generate
 
-# 5. Run database migrations
-npx prisma migrate dev --name init
+# 5. Create/update database tables (this project has no migration history yet)
+npx prisma db push
 
 # 6. Apply PostgreSQL custom functions and DDL schemas
 psql $DATABASE_URL -f prisma/schema.sql
@@ -80,4 +94,4 @@ npm run dev
 - **Media**: Cloudinary + Supabase Storage
 - **Auth**: JWT (HttpOnly cookies)
 
-For more information regarding backend routes, database schema, caching policies, and deployment instructions, refer to the [backend README](file:///c:/Users/HP/Documents/Codex/2026-05-22/md-boi-st-n-official-website/backend/README.md).
+For more information regarding backend routes, database schema, caching policies, and deployment instructions, refer to the [backend README](backend/README.md).

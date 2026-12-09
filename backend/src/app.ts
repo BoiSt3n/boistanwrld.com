@@ -74,18 +74,21 @@ export async function buildApp() {
     },
   });
 
-  await app.register(swagger, {
-    openapi: {
-      info: {
-        title: "BOI ST#N Backend API",
-        version: "1.0.0",
+  // API docs only in development — don't publish a map of the API in production.
+  if (!isProduction) {
+    await app.register(swagger, {
+      openapi: {
+        info: {
+          title: "BOI ST#N Backend API",
+          version: "1.0.0",
+        },
       },
-    },
-  });
+    });
 
-  await app.register(swaggerUi, {
-    routePrefix: "/docs",
-  });
+    await app.register(swaggerUi, {
+      routePrefix: "/docs",
+    });
+  }
 
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof ApiError) {

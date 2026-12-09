@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://boistn.world/sitemap.xml
+Sitemap: https://boistanwrld.com/sitemap.xml

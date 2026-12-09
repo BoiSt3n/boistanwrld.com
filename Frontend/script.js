@@ -11,7 +11,7 @@ if (typeof window !== "undefined" && !window.BOI_API_BASE_URL) {
     window.location.hostname === "127.0.0.1" || 
     window.location.hostname === "::1"
       ? "http://localhost:4000"
-      : "";
+      : "https://api.boistanwrld.com";
 }
 
 const deviceProfile = detectDeviceCapabilities();
@@ -247,6 +247,17 @@ function getPlatformSet(kind) {
   return platformLinks;
 }
 
+// Escape text from the API/CMS before putting it into innerHTML,
+// so a title or summary can never inject markup or scripts.
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function createIconLink(platform, compact = false) {
   const link = document.createElement("a");
   link.className = `platform-link${compact ? " compact" : ""}`;
@@ -265,7 +276,7 @@ function createFooterPlatformLink(platform) {
   link.target = "_blank";
   link.rel = "noopener";
   link.style.setProperty("--platform-accent", platform.accent);
-  link.innerHTML = `${platformIcon(platform.id)}<span>${platform.label}</span>`;
+  link.innerHTML = `${platformIcon(platform.id)}<span>${escapeHtml(platform.label)}</span>`;
   return link;
 }
 
@@ -278,7 +289,7 @@ function createPlatformCard(platform) {
   link.style.setProperty("--platform-accent", platform.accent);
   link.innerHTML = `
     <span class="platform-card-icon" aria-hidden="true">${platformIcon(platform.id)}</span>
-    <span><strong>${platform.label}</strong><small>Open platform</small></span>
+    <span><strong>${escapeHtml(platform.label)}</strong><small>Open platform</small></span>
   `;
   return link;
 }
@@ -393,12 +404,12 @@ function renderStreamEmbeds() {
     card.className = "embed-card";
 
     if (embed.src) {
-      card.innerHTML = `<iframe src="${embed.src}" title="${embed.title}" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe>`;
+      card.innerHTML = `<iframe src="${escapeHtml(embed.src)}" title="${escapeHtml(embed.title)}" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe>`;
     } else {
       card.innerHTML = `
         <div class="embed-placeholder">
-          <strong>${embed.title}</strong>
-          <p>${embed.note}</p>
+          <strong>${escapeHtml(embed.title)}</strong>
+          <p>${escapeHtml(embed.note)}</p>
         </div>
       `;
     }
@@ -737,7 +748,7 @@ document.querySelector(".world-form").addEventListener("submit", (event) => {
   button.textContent = "Sending...";
   button.disabled = true;
   
-  const API_BASE_URL = window.BOI_API_BASE_URL || "http://localhost:4000";
+  const API_BASE_URL = window.BOI_API_BASE_URL ?? "http://localhost:4000";
   
   fetch(`${API_BASE_URL}/api/fans/subscribe`, {
     method: "POST",
@@ -1286,7 +1297,7 @@ function updateLetterUI(letterObj) {
     if (bodyNode) bodyNode.textContent = `"${letterObj.letter}"`;
     
     // Update head elements dynamically for SEO
-    const pageUrl = `https://boistn.world/#letters?id=${letterObj.id}`;
+    const pageUrl = `https://boistanwrld.com/#letters?id=${letterObj.id}`;
     const pageTitle = `${letterObj.title} | Letter No. ${letterObj.id} | BOI ST#N`;
     const pageDesc = `Letter No. ${letterObj.id} from the night by BOI ST#N: "${letterObj.letter.substring(0, 120)}..."`;
 
@@ -1319,7 +1330,7 @@ function updateLetterUI(letterObj) {
       "creator": {
         "@type": "MusicGroup",
         "name": "BOI ST#N",
-        "url": "https://boistn.world"
+        "url": "https://boistanwrld.com"
       },
       "dateCreated": letterObj.dateStr
     });
@@ -1955,11 +1966,11 @@ function renderJournal(newsList) {
         <span class="journal-date">${formattedDate}</span>
         <span class="journal-stamp">ST#N</span>
       </div>
-      <h3>${article.title}</h3>
-      <p class="journal-summary">${article.summary}</p>
-      <button class="journal-read-btn" type="button" aria-label="Open ${article.title}">Open Letter</button>
+      <h3>${escapeHtml(article.title)}</h3>
+      <p class="journal-summary">${escapeHtml(article.summary)}</p>
+      <button class="journal-read-btn" type="button" aria-label="Open ${escapeHtml(article.title)}">Open Letter</button>
       <div class="journal-full-content" style="display: none;">
-        <p>${article.content || ""}</p>
+        <p>${escapeHtml(article.content || "")}</p>
       </div>
     `;
     
@@ -2007,10 +2018,10 @@ function renderVideos(videoList) {
     let mediaContentHtml = "";
     if (video.youtubeId) {
       // Use facade pattern to defer heavy third-party assets load until user triggers video play
-      const thumbUrl = `https://img.youtube.com/vi/${video.youtubeId}/hqdefault.jpg`;
+      const thumbUrl = `https://img.youtube.com/vi/${encodeURIComponent(video.youtubeId)}/hqdefault.jpg`;
       mediaContentHtml = `
-        <div class="video-thumb media-slot has-media has-youtube-facade" data-youtube-id="${video.youtubeId}" style="cursor: pointer;">
-          <img class="media-render" src="${thumbUrl}" alt="${video.title} thumbnail" loading="lazy" decoding="async">
+        <div class="video-thumb media-slot has-media has-youtube-facade" data-youtube-id="${escapeHtml(video.youtubeId)}" style="cursor: pointer;">
+          <img class="media-render" src="${thumbUrl}" alt="${escapeHtml(video.title)} thumbnail" loading="lazy" decoding="async">
           <span class="play-emblem"></span>
         </div>
       `;
@@ -2018,7 +2029,7 @@ function renderVideos(videoList) {
       const videoUrl = video.videoAsset?.url || video.localUrl;
       mediaContentHtml = `
         <div class="video-thumb media-slot has-media has-video">
-          <video class="media-render" src="${videoUrl}" muted loop playsinline preload="metadata"></video>
+          <video class="media-render" src="${escapeHtml(videoUrl)}" muted loop playsinline preload="metadata"></video>
           <span class="play-emblem"></span>
         </div>
       `;
@@ -2033,8 +2044,8 @@ function renderVideos(videoList) {
     const displayType = video.type ? video.type.toLowerCase().replace("_", " ") : "official visual";
     card.innerHTML = `
       ${mediaContentHtml}
-      <p class="script-note">${displayType}</p>
-      <h3>${video.title}</h3>
+      <p class="script-note">${escapeHtml(displayType)}</p>
+      <h3>${escapeHtml(video.title)}</h3>
       <a class="video-cta" href="#visuals">Watch The Story Unfold</a>
     `;
     
@@ -2064,8 +2075,8 @@ function renderVideos(videoList) {
     if (facadeElem) {
       facadeElem.addEventListener("click", () => {
         const yId = facadeElem.dataset.youtubeId;
-        const embedUrl = `https://www.youtube.com/embed/${yId}?autoplay=1&rel=0&modestbranding=1&playsinline=1`;
-        facadeElem.innerHTML = `<iframe class="media-youtube" src="${embedUrl}" title="${video.title}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen style="opacity: 1;"></iframe>`;
+        const embedUrl = `https://www.youtube.com/embed/${encodeURIComponent(yId)}?autoplay=1&rel=0&modestbranding=1&playsinline=1`;
+        facadeElem.innerHTML = `<iframe class="media-youtube" src="${embedUrl}" title="${escapeHtml(video.title)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen style="opacity: 1;"></iframe>`;
         facadeElem.classList.remove("has-youtube-facade");
         facadeElem.classList.add("has-youtube");
       });
@@ -2080,7 +2091,7 @@ renderVideos(fallbackVideos);
 loadLetters();
 
 async function integrateBackend() {
-  const API_BASE_URL = window.BOI_API_BASE_URL || "http://localhost:4000";
+  const API_BASE_URL = window.BOI_API_BASE_URL ?? "http://localhost:4000";
   console.log("BOI ST#N API Client: Initializing connection to", API_BASE_URL);
   
   try {

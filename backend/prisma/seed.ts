@@ -13,12 +13,16 @@ import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 
+const connectionString = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
+if (!connectionString) {
+  throw new Error("Set DIRECT_URL or DATABASE_URL in backend/.env before seeding.");
+}
+if (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD) {
+  throw new Error("Set ADMIN_EMAIL and ADMIN_PASSWORD in backend/.env before seeding.");
+}
+
 const pool = new Pool({
-  host: "aws-0-eu-west-1.pooler.supabase.com",
-  port: 5432,
-  database: "postgres",
-  user: "postgres.cfyohhznphctubrqoqua",
-  password: process.env.DB_PASSWORD ?? "B0i_stan200",
+  connectionString,
   ssl: { rejectUnauthorized: false },
   max: 3,
 });
@@ -39,21 +43,21 @@ async function main() {
 
   // ── 1. Admin User ────────────────────────────────────────
   const hashedPassword = await bcrypt.hash(
-    process.env.ADMIN_PASSWORD ?? "change-this-password",
+    process.env.ADMIN_PASSWORD!,
     12
   );
 
   await prisma.user.upsert({
-    where: { email: process.env.ADMIN_EMAIL ?? "admin@boistn.local" },
+    where: { email: process.env.ADMIN_EMAIL! },
     update: {},
     create: {
-      email: process.env.ADMIN_EMAIL ?? "admin@boistn.local",
+      email: process.env.ADMIN_EMAIL!,
       passwordHash: hashedPassword,
       name: "BOI ST#N Admin",
       role: "SUPER_ADMIN",
     },
   });
-  console.log(`✅ Admin user: ${process.env.ADMIN_EMAIL ?? "admin@boistn.local"} (SUPER_ADMIN)`);
+  console.log(`✅ Admin user: ${process.env.ADMIN_EMAIL!} (SUPER_ADMIN)`);
 
   // ── 2. Streaming Platform Registry ──────────────────────
   // This is the canonical list of platforms.

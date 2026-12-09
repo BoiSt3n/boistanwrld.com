@@ -1,19 +1,11 @@
 import "dotenv/config";
 import { Pool } from "pg";
 
-const connectionString = process.env.DATABASE_URL;
-const pool = new Pool(
-  connectionString
-    ? { connectionString, ssl: { rejectUnauthorized: false } }
-    : {
-        host: process.env.DB_HOST ?? "aws-0-eu-west-1.pooler.supabase.com",
-        port: process.env.DB_PORT ? parseInt(process.env.DB_PORT, 10) : 5432,
-        database: process.env.DB_NAME ?? "postgres",
-        user: process.env.DB_USER ?? "postgres.cfyohhznphctubrqoqua",
-        password: process.env.DB_PASSWORD ?? "B0i_stan200",
-        ssl: { rejectUnauthorized: false },
-      }
-);
+const connectionString = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
+if (!connectionString) {
+  throw new Error("Set DIRECT_URL or DATABASE_URL in backend/.env.");
+}
+const pool = new Pool({ connectionString, ssl: { rejectUnauthorized: false } });
 
 async function verify() {
   console.log("🔍 BOI ST#N — Database Verification\n");

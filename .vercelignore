@@ -1,0 +1,11 @@
+# Vercel serves only the static site in Frontend/.
+# The API runs on Railway (see backend/railway.json), so keep it out of Vercel.
+# Leading slashes = root folders only (Frontend/audio, Frontend/Images etc. still deploy).
+/api/
+/backend/
+/scripts/
+/screenshots/
+/.agent/
+/audio/
+/Images/
+/favicons/

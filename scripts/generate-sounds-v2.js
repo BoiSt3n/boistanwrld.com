@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const lamejs = require('lamejs');
 
-const audioDir = path.join(__dirname, '..', 'audio');
+const audioDir = path.join(__dirname, '..', 'Frontend', 'audio');
 
 if (!fs.existsSync(audioDir)) {
   fs.mkdirSync(audioDir, { recursive: true });

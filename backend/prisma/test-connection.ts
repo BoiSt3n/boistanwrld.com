@@ -1,8 +1,8 @@
 import "dotenv/config";
 import { Pool } from "pg";
 
-let PASSWORD = process.env.DB_PASSWORD ?? "B0i_stan200";
-let PROJECT_REF = process.env.PROJECT_REF ?? "cfyohhznphctubrqoqua";
+let PASSWORD = process.env.DB_PASSWORD ?? "";
+let PROJECT_REF = process.env.PROJECT_REF ?? "";
 
 const dbUrl = process.env.DATABASE_URL;
 if (dbUrl) {
@@ -16,6 +16,10 @@ if (dbUrl) {
     }
     PASSWORD = parsed.password || PASSWORD;
   } catch {}
+}
+
+if (!PASSWORD || !PROJECT_REF) {
+  throw new Error("Set DATABASE_URL (or DB_PASSWORD and PROJECT_REF) in backend/.env.");
 }
 
 const configs = [

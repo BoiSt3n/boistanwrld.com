@@ -31,6 +31,10 @@ const eventSchema = z.object({
     "SEARCH",
     "NOTIFICATION_CLICK",
     "DOWNLOAD",
+    "SONG_PLAYED",
+    "LETTER_COMPLETED",
+    "PLAYLIST_ADDED",
+    "PLAYLIST_LINK_COPIED",
   ]),
   path: z.string().max(500).optional(),
   entity: z.string().max(100).optional(),
@@ -46,6 +50,18 @@ const eventSchema = z.object({
 });
 
 export const analyticsRoutes: FastifyPluginAsync = async (app) => {
+  // navigator.sendBeacon() posts strings as text/plain, which Fastify hands
+  // over as a raw string, so every beacon failed validation. Parse text/plain
+  // as JSON here. Scoped to this plugin only; other routes are unaffected.
+  app.removeContentTypeParser("text/plain");
+  app.addContentTypeParser("text/plain", { parseAs: "string" }, (_req, body, done) => {
+    try {
+      done(null, JSON.parse(body as string));
+    } catch {
+      done(null, undefined); // falls through to schema validation -> 400
+    }
+  });
+
   const eventHandler = async (request: any, reply: any) => {
     if (!env.ANALYTICS_ENABLED) {
       return reply.status(204).send();

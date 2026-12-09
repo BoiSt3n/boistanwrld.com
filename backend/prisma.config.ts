@@ -13,18 +13,10 @@ export default defineConfig({
       const { Pool } = await import("pg");
       // Use explicit config object to avoid URL-parsing SSL issues
       const connectionString = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
-      const pool = new Pool(
-        connectionString
-          ? { connectionString, ssl: { rejectUnauthorized: false } }
-          : {
-              host: process.env.DB_HOST ?? "aws-0-eu-west-1.pooler.supabase.com",
-              port: process.env.DB_PORT ? parseInt(process.env.DB_PORT, 10) : 5432,
-              database: process.env.DB_NAME ?? "postgres",
-              user: process.env.DB_USER ?? "postgres.cfyohhznphctubrqoqua",
-              password: process.env.DB_PASSWORD ?? "B0i_stan200",
-              ssl: { rejectUnauthorized: false },
-            }
-      );
+      if (!connectionString) {
+        throw new Error("Set DIRECT_URL or DATABASE_URL in backend/.env before running Prisma migrations.");
+      }
+      const pool = new Pool({ connectionString, ssl: { rejectUnauthorized: false } });
       return new PrismaPg(pool);
     },
   },
