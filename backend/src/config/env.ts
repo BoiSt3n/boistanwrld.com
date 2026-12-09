@@ -54,7 +54,13 @@ const envSchema = z.object({
   ADMIN_PASSWORD: z.string().min(8).optional(),
 });
 
-export const env = envSchema.parse(process.env);
+// Treat empty variables (e.g. REDIS_URL="" on Railway) as "not set",
+// so optional settings don't fail validation and crash the server.
+const rawEnv = Object.fromEntries(
+  Object.entries(process.env).filter(([, value]) => value !== undefined && value.trim() !== "")
+);
+
+export const env = envSchema.parse(rawEnv);
 export const isProduction = env.NODE_ENV === "production";
 export const isDevelopment = env.NODE_ENV === "development";
 export const isTest = env.NODE_ENV === "test";
