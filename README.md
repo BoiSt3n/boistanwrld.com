@@ -6,11 +6,9 @@ Welcome to the official repository for the BOI ST#N website. This project consis
 
 ```
 ├── Frontend/             # The website (deployed to Vercel as static files)
-│   ├── index.html
-│   ├── script.js         # Interactivity + API calls
-│   ├── styles.css
-│   ├── js/               # analytics, UI and audio helpers
-│   ├── boi-audio-manager.js + sound-config.json
+│   ├── index.html        # The whole site (single page)
+│   ├── css/worlds.css
+│   ├── js/               # worlds.js (interactivity + API calls), sound, analytics, UI helpers
 │   ├── letters.json      # The 200 letters
 │   ├── audio/  Images/  favicons/
 │   └── sitemap.xml  robots.txt
@@ -29,7 +27,7 @@ Welcome to the official repository for the BOI ST#N website. This project consis
 | Database | Supabase Postgres | — |
 | Cache | Railway Redis or Upstash | — |
 
-The site calls `https://api.boistanwrld.com` in production and `http://localhost:4000` locally (see the top of `Frontend/script.js`).
+The site calls `https://api.boistanwrld.com` in production and `http://localhost:4000` locally (see the top of `Frontend/js/worlds.js`).
 
 ---
 

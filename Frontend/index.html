@@ -58,7 +58,7 @@
   <link rel="stylesheet" href="css/worlds.css" />
   <noscript>
     <style>
-      .intro { display: none; }
+      .intro, .sound-btn { display: none; }
       .topbar, .wordmark, .figure, .hero .now-card, .hero .hero-intro, .hero .world-tags,
       .world .caption > *, .guide-anchor { opacity: 1 !important; transform: none !important; }
       body.is-intro { overflow: auto; }
@@ -69,7 +69,6 @@
 
   <!-- Shared rain: one canvas for the whole page; each section sets its own mood -->
   <canvas class="rain" id="rain" aria-hidden="true"></canvas>
-  <div class="grain" aria-hidden="true"></div>
 
   <!-- ============ INTRO (plays on every visit) ============ -->
   <div class="intro" id="intro" role="presentation">
@@ -102,6 +101,12 @@
       <a href="#about"   data-go="about">About</a>
     </nav>
 
+    <div class="topbar-right">
+    <button class="sound-btn" type="button" id="sound-btn" aria-pressed="false" aria-label="Sound off. Turn sound on">
+      <span class="sound-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="sound-label">Sound off</span>
+    </button>
+
     <a class="cta-pill" href="#join" data-go="join">
       <span>Join the world</span>
       <span class="cta-dot" aria-hidden="true">
@@ -113,6 +118,7 @@
       <span class="sr-only">Open the menu</span>
       <span class="menu-lines" aria-hidden="true"><i></i><i></i></span>
     </button>
+    </div>
   </header>
 
   <!-- Mobile menu -->
@@ -310,9 +316,27 @@
         </article>
 
         <div class="letter-actions">
-          <button type="button" class="pill-link glass" id="letter-next">Another letter</button>
+          <div class="letter-step" role="group" aria-label="Turn the letters">
+            <button type="button" class="step-btn" id="letter-prev" aria-label="Previous letter">←</button>
+            <span class="letter-count" id="letter-count">1 of 200</span>
+            <button type="button" class="step-btn" id="letter-fwd" aria-label="Next letter">→</button>
+          </div>
+          <button type="button" class="pill-link glass" id="letter-next">Any letter</button>
           <button type="button" class="pill-link glass" id="letter-share">Share</button>
-          <a class="arrow-link" href="classic.html#letters">Read all 200 letters <span aria-hidden="true">→</span></a>
+        </div>
+
+        <button type="button" class="archive-toggle" id="archive-toggle" aria-expanded="false" aria-controls="archive">
+          <span id="archive-toggle-label">Read all 200 letters</span> <span class="archive-arrow" aria-hidden="true">↓</span>
+        </button>
+
+        <div class="archive" id="archive" hidden>
+          <div class="archive-bar">
+            <label class="sr-only" for="archive-search">Search the letters</label>
+            <input type="search" id="archive-search" placeholder="Search a word, a feeling, a number" autocomplete="off" enterkeyhint="search" />
+            <p class="archive-status" id="archive-status" aria-live="polite"></p>
+          </div>
+          <ol class="archive-list" id="archive-list"></ol>
+          <button type="button" class="pill-link glass archive-more" id="archive-more" hidden>More letters</button>
         </div>
       </div>
     </section>

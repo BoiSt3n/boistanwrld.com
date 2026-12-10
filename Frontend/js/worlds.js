@@ -6,6 +6,7 @@
  */
 import { trackBoiEvent } from "./analytics.js";
 import { detectDeviceCapabilities } from "./ui-utils.js";
+import { createSound } from "./sound.js";
 
 const API_BASE =
   ["localhost", "127.0.0.1", "::1"].includes(location.hostname)
@@ -17,6 +18,9 @@ const body = document.body;
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const device = detectDeviceCapabilities();
 body.classList.add(`device-${device.category}`);
+
+// Sound: off until the visitor turns it on (header button)
+const sound = createSound({ button: document.getElementById("sound-btn"), reduceMotion });
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -193,6 +197,8 @@ function setWorld(name) {
   worlds.forEach((w) => w.classList.toggle("is-active", w.dataset.world === name));
   $$("[data-go]").forEach((a) => a.classList.toggle("is-current", a.dataset.go === name));
   guide.dataset.characterState = `idle-${name}`;
+  sound.setMood(name);
+  if (name !== "videos") sound.duck(false);
   body.classList.toggle("past-hero", name !== "home");
   const i = WORLD_ORDER.indexOf(name);
   const total = WORLD_ORDER.length - 1;
@@ -243,10 +249,21 @@ function go(name) {
   const target = name === "home" ? $("#home") : document.getElementById(name);
   if (!target) return;
   if (!menu.hidden) toggleMenu(false);
-  if (name !== current && name !== "join") walk();
+  if (name !== current && name !== "join") {
+    walk();
+    sound.note(name);
+    sound.walk(4);
+  } else {
+    sound.play("tap");
+  }
   target.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
   history.replaceState(null, "", name === "home" ? location.pathname : `#${name}`);
 }
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("a, button");
+  if (!el || el.closest("[data-go], #sound-btn, #guide, #letter-next, #letter-share, #letter-prev, #letter-fwd, #archive-toggle, #archive-more, .archive-item, .theme, form")) return;
+  sound.play("tap");
+});
 document.addEventListener("click", (e) => {
   const link = e.target.closest("[data-go]");
   if (!link) return;
@@ -258,43 +275,206 @@ guide.addEventListener("click", () => go("home"));
 
 /* ==========================================================================
    6. Letters & Journal
+   One sheet on the desk you can turn through, and the full box of letters
+   underneath it: search, filter by theme, open any one. Each letter has its
+   own link (#letter-42) so fans can share a specific one.
    ========================================================================== */
+const ARCHIVE_PAGE = 24;
 let letters = [];
 let theme = "all";
 let shown = null;
-async function loadLetters() {
-  try {
-    const res = await fetch("letters.json");
-    if (!res.ok) return;
-    letters = await res.json();
-  } catch { /* keep the letter already in the HTML */ }
+let query = "";
+let archiveLimit = ARCHIVE_PAGE;
+
+// Letters this visitor has opened. Lives only in their browser.
+const READ_KEY = "boi-letters-read";
+const readIds = new Set();
+try { JSON.parse(localStorage.getItem(READ_KEY) || "[]").forEach((id) => readIds.add(id)); } catch { /* storage blocked */ }
+function markRead(id) {
+  if (readIds.has(id)) return;
+  readIds.add(id);
+  try { localStorage.setItem(READ_KEY, JSON.stringify([...readIds])); } catch { /* storage blocked */ }
 }
-function pickLetter() {
-  const pool = theme === "all" ? letters : letters.filter((l) => l.theme === theme);
-  if (!pool.length) return;
-  let next = pool[Math.floor(Math.random() * pool.length)];
-  if (pool.length > 1 && next === shown) next = pool[(pool.indexOf(next) + 1) % pool.length];
+
+const pool = () => (theme === "all" ? letters : letters.filter((l) => l.theme === theme));
+
+function updateCount() {
+  const list = pool();
+  const i = list.indexOf(shown);
+  const label = theme === "all" ? "" : ` ${theme}`;
+  $("#letter-count").textContent = i < 0 ? `${list.length}${label}` : `${i + 1} of ${list.length}${label}`;
+}
+
+function showLetter(next, { animate = true, dir = 1 } = {}) {
+  if (!next) return;
   shown = next;
+  markRead(next.id);
   const card = $("#letter");
-  card.classList.add("is-turning");
-  setTimeout(() => {
+  const swap = () => {
     $("#letter-no").textContent = `Letter No. ${next.id}`;
     $("#letter-theme").textContent = next.theme;
     $("#letter-text").textContent = next.letter;
+    updateCount();
+    renderArchive();
+  };
+  if (!animate || reduceMotion) { swap(); return; }
+  card.dataset.dir = dir < 0 ? "back" : "fwd";
+  card.classList.remove("is-arriving");
+  card.classList.add("is-turning");
+  setTimeout(() => {
+    swap();
     card.classList.remove("is-turning");
-  }, reduceMotion ? 0 : 280);
+    card.classList.add("is-arriving");
+    setTimeout(() => card.classList.remove("is-arriving"), 420);
+  }, 260);
 }
-$("#letter-next").addEventListener("click", pickLetter);
+
+function step(dir) {
+  const list = pool();
+  if (!list.length) return;
+  const i = list.indexOf(shown);
+  const next = i < 0 ? list[0] : list[(i + dir + list.length) % list.length];
+  sound.play("paper");
+  showLetter(next, { dir });
+}
+
+function pickRandom() {
+  const list = pool();
+  if (!list.length) return;
+  let next = list[Math.floor(Math.random() * list.length)];
+  if (list.length > 1 && next === shown) next = list[(list.indexOf(next) + 1) % list.length];
+  showLetter(next);
+}
+
+/* ---------- The full box of letters ---------- */
+const archive = $("#archive");
+const archiveList = $("#archive-list");
+
+function matches(l) {
+  if (!query) return true;
+  if (/^\d+$/.test(query)) return String(l.id) === query;
+  return l.letter.toLowerCase().includes(query) || l.theme.includes(query);
+}
+
+// Wraps the searched words in <mark> without ever writing letter text as HTML
+function textWithMark(text) {
+  const frag = document.createDocumentFragment();
+  if (!query || /^\d+$/.test(query)) { frag.append(text); return frag; }
+  const lower = text.toLowerCase();
+  let at = 0;
+  for (let i = lower.indexOf(query); i !== -1; i = lower.indexOf(query, at)) {
+    frag.append(text.slice(at, i));
+    const m = document.createElement("mark");
+    m.textContent = text.slice(i, i + query.length);
+    frag.append(m);
+    at = i + query.length;
+  }
+  frag.append(text.slice(at));
+  return frag;
+}
+
+function renderArchive() {
+  if (archive.hidden || !letters.length) return;
+  const found = pool().filter(matches);
+  const visible = found.slice(0, archiveLimit);
+  const items = visible.map((l) => {
+    const li = document.createElement("li");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "archive-item";
+    btn.dataset.id = l.id;
+    if (readIds.has(l.id)) btn.classList.add("is-read");
+    if (l === shown) btn.setAttribute("aria-current", "true");
+    const no = document.createElement("span");
+    no.className = "archive-no";
+    no.textContent = String(l.id).padStart(3, "0");
+    const text = document.createElement("span");
+    text.className = "archive-text";
+    text.append(textWithMark(l.letter));
+    const tag = document.createElement("span");
+    tag.className = "archive-theme";
+    tag.textContent = l.theme;
+    btn.append(no, text, tag);
+    li.append(btn);
+    return li;
+  });
+  archiveList.replaceChildren(...items);
+
+  const readHere = pool().filter((l) => readIds.has(l.id)).length;
+  const scope = theme === "all" ? "letters" : `${theme} letters`;
+  $("#archive-status").textContent = !found.length
+    ? "No letter says that yet. Try another word."
+    : `${query ? `${found.length} of ${pool().length}` : found.length} ${scope} · you've opened ${readHere}`;
+  $("#archive-more").hidden = found.length <= archiveLimit;
+}
+
+function setArchive(open) {
+  archive.hidden = !open;
+  $("#archive-toggle").setAttribute("aria-expanded", String(open));
+  $("#archive-toggle-label").textContent = open ? "Close the letters" : `Read all ${letters.length || 200} letters`;
+  if (open) {
+    archiveLimit = ARCHIVE_PAGE;
+    renderArchive();
+    sound.play("paper");
+  } else {
+    sound.play("tap");
+  }
+}
+
+$("#archive-toggle").addEventListener("click", () => setArchive(archive.hidden));
+$("#archive-more").addEventListener("click", () => {
+  const before = archiveList.children.length;
+  archiveList.children[before - 1]?.querySelector("button")?.blur();
+  archiveLimit += ARCHIVE_PAGE;
+  renderArchive();
+  archiveList.children[before]?.querySelector("button")?.focus({ preventScroll: true });
+  sound.play("tap");
+});
+let searchTimer;
+$("#archive-search").addEventListener("input", (e) => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    query = e.target.value.trim().toLowerCase().replace(/^(no\.?|#)\s*/, "");
+    archiveLimit = ARCHIVE_PAGE;
+    renderArchive();
+  }, 120);
+});
+archiveList.addEventListener("click", (e) => {
+  const btn = e.target.closest(".archive-item");
+  if (!btn) return;
+  const l = letters.find((x) => x.id === Number(btn.dataset.id));
+  if (!l) return;
+  sound.play("paper");
+  showLetter(l);
+  history.replaceState(null, "", `#letter-${l.id}`);
+  $("#letter").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+});
+
+/* ---------- Controls ---------- */
+$("#letter-prev").addEventListener("click", () => step(-1));
+$("#letter-fwd").addEventListener("click", () => step(1));
+$("#letter-next").addEventListener("click", () => { sound.play("paper"); pickRandom(); });
 $("#themes").addEventListener("click", (e) => {
   const btn = e.target.closest(".theme");
   if (!btn) return;
   theme = btn.dataset.theme;
-  $$(".theme").forEach((b) => b.classList.toggle("is-on", b === btn));
-  pickLetter();
+  $$(".theme").forEach((b) => {
+    b.classList.toggle("is-on", b === btn);
+    b.setAttribute("aria-pressed", String(b === btn));
+  });
+  archiveLimit = ARCHIVE_PAGE;
+  sound.play("paper");
+  pickRandom();
+});
+// Arrow keys turn the letters while you're in this section (not while typing)
+$("#letters").addEventListener("keydown", (e) => {
+  if (e.target.closest("input, textarea") || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
+  if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
 });
 $("#letter-share").addEventListener("click", async () => {
   const text = `"${$("#letter-text").textContent}" — BOI ST#N`;
-  const url = "https://boistanwrld.com/#letters";
+  const url = `https://boistanwrld.com/#letter-${shown?.id ?? 1}`;
   try {
     if (navigator.share) await navigator.share({ text, url });
     else {
@@ -302,9 +482,33 @@ $("#letter-share").addEventListener("click", async () => {
       $("#letter-share").textContent = "Copied";
       setTimeout(() => ($("#letter-share").textContent = "Share"), 1600);
     }
+    sound.play("share");
     trackBoiEvent({ type: "SHARE", entity: "Letter", entityId: String(shown?.id ?? 1) });
   } catch { /* share sheet dismissed */ }
 });
+
+// A shared link (#letter-42) opens straight onto that letter
+function openFromHash() {
+  const m = location.hash.match(/^#letter-(\d+)$/);
+  if (!m) return false;
+  const l = letters.find((x) => x.id === Number(m[1]));
+  if (!l) return false;
+  showLetter(l, { animate: false });
+  requestAnimationFrame(() => $("#letters").scrollIntoView({ behavior: "auto", block: "start" }));
+  return true;
+}
+addEventListener("hashchange", openFromHash);
+
+async function loadLetters() {
+  try {
+    const res = await fetch("letters.json");
+    if (!res.ok) return;
+    letters = (await res.json()).sort((a, b) => a.id - b.id);
+  } catch { return; /* keep the letter already in the HTML */ }
+  $("#archive-toggle-label").textContent = `Read all ${letters.length} letters`;
+  $$(".theme").forEach((b) => b.setAttribute("aria-pressed", String(b.classList.contains("is-on"))));
+  if (!openFromHash()) showLetter(letters[0], { animate: false });
+}
 loadLetters();
 
 /* ==========================================================================
@@ -317,6 +521,7 @@ $$("form.signup").forEach((form) => {
     const email = form.email.value.trim();
     if (!/^\S+@\S+\.\S+$/.test(email)) {
       status.textContent = "Please enter a valid email address.";
+      sound.play("decline");
       form.email.focus();
       return;
     }
@@ -337,9 +542,11 @@ $$("form.signup").forEach((form) => {
       if (!res.ok) throw new Error(String(res.status));
       status.textContent = "You're in. Watch your inbox.";
       form.reset();
+      sound.play("seal");
       trackBoiEvent({ type: "FAN_SIGNUP", meta: { list: form.dataset.tag } });
     } catch {
       status.textContent = "That didn't go through. Please try again in a moment.";
+      sound.play("decline");
     } finally {
       btn.disabled = false;
     }
@@ -449,6 +656,7 @@ function renderVideos(videos) {
           iframe.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
           iframe.allowFullscreen = true;
           frame.replaceChildren(iframe);
+          sound.duck(true); // let the video's own audio take over
           trackBoiEvent({ type: "VIDEO_PLAY", entity: "Video", entityId: v.id });
         }, { once: true });
       } else {
