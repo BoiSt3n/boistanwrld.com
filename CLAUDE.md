@@ -1,0 +1,51 @@
+# BOI ST#N Official Website (boistanwrld.com)
+
+Artist website and fan platform for BOI ST#N, an Afrobeats/Afro Soul artist. Built and maintained by Stanley (solo developer and the artist).
+
+## How we work
+- **Propose before building.** For anything beyond a small fix, outline the plan (files, approach, trade-offs) and wait for approval. Use plan mode for multi-file changes.
+- Stanley reviews every change. Keep diffs focused; don't refactor unrelated code in the same change.
+- Never run anything that writes to the live Supabase database, Railway or Vercel production without an explicit yes in chat.
+
+## Stack
+| Part | Tech | Host |
+|---|---|---|
+| `Frontend/` | Vanilla HTML5, CSS3, ES-module JavaScript. **No frameworks, no build step.** Do not introduce React/Next/Tailwind/bundlers. | Vercel (static, `vercel.json` → `outputDirectory: Frontend`) |
+| `backend/` | TypeScript, Fastify 5, Prisma 7 (pg adapter, URLs in `prisma.config.ts`), Redis, Zod, Cloudinary, Supabase Storage | Railway (Dockerfile), service `boi-stn-backend`, `api.boistanwrld.com` |
+| Database | Supabase Postgres. No migration history yet: schema changes go through `prisma db push` + `prisma/schema.sql` | Supabase |
+
+## Pages (Frontend/)
+- `index.html`: **the live homepage** (Altura-inspired redesign). Runs on `js/worlds.js` + `css/worlds.css`; despite the names these are current, not legacy.
+- `classic.html`: the older full page, still linked from the homepage ("Read all 200 letters" → `classic.html#letters`). Runs on `script.js`, `styles.css`, `boi-audio-manager.js`.
+- `worlds.html`: tiny stub. Shared: `js/analytics.js`, `js/ui-utils.js`, `letters.json`, `audio/`, `Images/`.
+
+## Commands
+- Type-check backend: `npm run check -w backend` (runs automatically after backend edits via hook)
+- Backend dev server: `npm run dev -w backend` (port 4000)
+- Frontend locally: `npx live-server Frontend`, then set `PUBLIC_SITE_URL` in `backend/.env` to that address (CORS)
+- Prisma: `npm run prisma:generate -w backend`; schema changes → use the `/db-change` skill
+- Launch readiness: `/launch-check`
+
+## Brand (full rules in `.agent/rules/`, read them when touching UI, sections, navigation or the character)
+- Concept: "Letters": music as personal messages and journal entries. Tone: warm, honest, vulnerable, healing. Never cold, techy, cyberpunk or corporate-futuristic.
+- Palette: Deep Charcoal `#0B0B0B`, Burnt Gold `#D4AF37`, Off-White `#F5F5F5`, Grey `#A8A8A8`. Font: Outfit.
+- Single page, **six sections**: Music, Gallery, Videos, Shows, Letters & Journal, About BOI ST#N.
+- The "worlds" concept is **dropped**: never frame sections as worlds, rooms or a universe in visible copy, nav or new features. File and code names still say "worlds" (see Pages); that's fine, don't rename or delete them without asking.
+- **No merch, store, cart, checkout, payments or paid membership tiers** until Stanley says otherwise.
+- The guide character has three states (intro, idle home-anchor, transition walk); see `.agent/rules/character-guide-system.md`.
+- Domain is **boistanwrld.com** (not boistn.world). Letter share tweets tag @letterfroboistn.
+
+## Design rules (don't look "vibe coded")
+Avoid by default: purple-to-blue gradients, gradient headline text, emojis/emoji icons, bordered cards, glass cards (`backdrop-filter`), pill-shaped buttons, three icon boxes in a row, badges above headlines, Lottie icons, fade-in-on-scroll sections, cursor-following effects, fading hover buttons, uniform cookie-cutter spacing, serif italics, grain textures, buzzwords and filler copy. (The README's "glassmorphism UI" line is outdated; don't add more.)
+Always: check contrast on the dark palette, mobile-first layouts, real alt text, compressed images (WebP variants exist in `Frontend/Images/`).
+Never: fake reviews, fake stats/metrics, fake accounts, AI-generated stock photos/copy, AI generator meta tags.
+
+## Security rules
+- Never read, print or edit `.env` files; use `backend/.env.example` for variable names. Validate new env vars in `backend/src/config/env.ts`.
+- Admin routes (`/api/admin`) must require auth; check permissions on every handler.
+- Validate all input with Zod; keep rate limiting on; review CORS when adding origins.
+- Hash passwords with bcrypt; never log secrets (logger redacts auth headers/cookies/password).
+- Keep Swagger `/docs` dev-only. Keep secrets off the frontend.
+
+## Review agents (`.claude/agents/`)
+`security-reviewer`, `ui-reviewer`, `code-reviewer`, `performance-analyzer`, `api-documenter`, `test-writer`, `brand-copy-reviewer`. Run the relevant reviewers before calling a feature done.

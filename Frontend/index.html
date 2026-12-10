@@ -3,21 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>BOI ST#N | Enter the Worlds</title>
-  <meta name="description" content="The official world of BOI ST#N, Afrobeats and Afro Soul artist. Six worlds, one universe. Every song is a letter." />
+  <title>BOI ST#N | Every Song Is a Letter</title>
+  <meta name="description" content="The official site of BOI ST#N, Afrobeats and Afro Soul artist. Every song is a letter." />
   <meta name="theme-color" content="#0B0B0B" />
   <link rel="canonical" href="https://boistanwrld.com/" />
 
   <!-- Open Graph / social cards -->
-  <meta property="og:title" content="BOI ST#N | Enter the Worlds" />
-  <meta property="og:description" content="Six worlds, one universe. Afrobeats and Afro Soul from BOI ST#N, where every song is a letter." />
+  <meta property="og:title" content="BOI ST#N | Every Song Is a Letter" />
+  <meta property="og:description" content="Afrobeats and Afro Soul from BOI ST#N, where every song is a letter." />
   <meta property="og:url" content="https://boistanwrld.com/" />
   <meta property="og:type" content="website" />
   <meta property="og:image" content="https://boistanwrld.com/Images/hero-1920.jpg" />
   <meta property="og:site_name" content="BOI ST#N" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="BOI ST#N | Enter the Worlds" />
-  <meta name="twitter:description" content="Every song is a letter. Six worlds, one universe." />
+  <meta name="twitter:title" content="BOI ST#N | Every Song Is a Letter" />
+  <meta name="twitter:description" content="Every song is a letter. Afrobeats and Afro Soul from BOI ST#N." />
   <meta name="twitter:image" content="https://boistanwrld.com/Images/hero-1920.jpg" />
 
   <script type="application/ld+json">
@@ -67,7 +67,7 @@
 </head>
 <body data-world="home" class="is-intro">
 
-  <!-- Shared rain: one canvas for the whole universe, modulated per world -->
+  <!-- Shared rain: one canvas for the whole page; each section sets its own mood -->
   <canvas class="rain" id="rain" aria-hidden="true"></canvas>
   <div class="grain" aria-hidden="true"></div>
 
@@ -93,7 +93,7 @@
   <header class="topbar">
     <a class="logo" href="#home" data-go="home" aria-label="BOI ST#N, back to the beginning">BOI ST#N</a>
 
-    <nav class="world-nav glass" aria-label="Worlds">
+    <nav class="world-nav glass" aria-label="Main">
       <a href="#music"   data-go="music">Music</a>
       <a href="#gallery" data-go="gallery">Gallery</a>
       <a href="#videos"  data-go="videos">Videos</a>
@@ -110,21 +110,21 @@
     </a>
 
     <button class="menu-btn glass" type="button" aria-expanded="false" aria-controls="menu" id="menu-btn">
-      <span class="sr-only">Open the worlds menu</span>
+      <span class="sr-only">Open the menu</span>
       <span class="menu-lines" aria-hidden="true"><i></i><i></i></span>
     </button>
   </header>
 
-  <!-- Mobile world selector -->
+  <!-- Mobile menu -->
   <div class="menu glass" id="menu" hidden>
-    <p class="menu-kicker">Six worlds, one universe</p>
+    <p class="menu-kicker">Every song is a letter</p>
     <ol class="menu-list">
-      <li><a href="#music"   data-go="music"><b>01</b> Music <small>rain with rhythm</small></a></li>
-      <li><a href="#gallery" data-go="gallery"><b>02</b> Gallery <small>still and spot-lit</small></a></li>
-      <li><a href="#videos"  data-go="videos"><b>03</b> Videos <small>cinema, grain</small></a></li>
-      <li><a href="#shows"   data-go="shows"><b>04</b> Shows <small>stage light</small></a></li>
-      <li><a href="#letters" data-go="letters"><b>05</b> Letters &amp; Journal <small>the quiet room</small></a></li>
-      <li><a href="#about"   data-go="about"><b>06</b> About BOI ST#N <small>the warmest light</small></a></li>
+      <li><a href="#music"   data-go="music"><b>01</b> Music <small>the letters</small></a></li>
+      <li><a href="#gallery" data-go="gallery"><b>02</b> Gallery <small>visual letters</small></a></li>
+      <li><a href="#videos"  data-go="videos"><b>03</b> Videos <small>the screening room</small></a></li>
+      <li><a href="#shows"   data-go="shows"><b>04</b> Shows <small>read aloud</small></a></li>
+      <li><a href="#letters" data-go="letters"><b>05</b> Letters &amp; Journal <small>letters from the night</small></a></li>
+      <li><a href="#about"   data-go="about"><b>06</b> About BOI ST#N <small>who's writing</small></a></li>
     </ol>
     <a class="cta-pill menu-cta" href="#join" data-go="join"><span>Join the world</span></a>
   </div>
@@ -147,7 +147,6 @@
       <div class="hero-shade" aria-hidden="true"></div>
 
       <ul class="world-tags" aria-label="Quick facts">
-        <li class="glass"><b>06</b> worlds</li>
         <li class="glass"><b>200</b> letters</li>
         <li class="glass"><b>02</b> releases</li>
       </ul>
@@ -169,7 +168,7 @@
 
       <div class="hero-intro">
         <p>Every song is a letter. Afrobeats and Afro Soul for the things we feel but never say out loud.</p>
-        <a class="underline-link" href="#music" data-go="music">Enter the worlds <span aria-hidden="true">→</span></a>
+        <a class="underline-link" href="#music" data-go="music">Start listening <span aria-hidden="true">→</span></a>
       </div>
     </section>
 
@@ -371,8 +370,8 @@
     </section>
   </main>
 
-  <!-- World progress: rail on laptop, bar on phone -->
-  <nav class="rail" aria-label="World progress" id="rail">
+  <!-- Section progress: rail on laptop, bar on phone -->
+  <nav class="rail" aria-label="Page sections" id="rail">
     <a href="#home" data-go="home" aria-label="Home"></a>
     <a href="#music" data-go="music" aria-label="Music"></a>
     <a href="#gallery" data-go="gallery" aria-label="Gallery"></a>

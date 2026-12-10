@@ -82,7 +82,7 @@ npm run dev
 
 ### Frontend
 - **Structure**: Semantic HTML5 & SEO-optimized elements
-- **Styling**: Vanilla CSS3 (Custom properties, grid, flexbox, glassmorphism UI)
+- **Styling**: Vanilla CSS3 (custom properties, grid, flexbox). Brand palette: Deep Charcoal, Burnt Gold, Off-White, Grey; Outfit typeface
 - **Logic**: Vanilla ES6 JavaScript (Asynchronous state management, custom animation drivers)
 
 ### Backend
