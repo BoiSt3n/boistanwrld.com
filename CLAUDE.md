@@ -17,7 +17,7 @@ Artist website and fan platform for BOI ST#N, an Afrobeats/Afro Soul artist. Bui
 ## Pages (Frontend/)
 - `index.html`: **the live homepage** (Altura-inspired redesign). Runs on `js/worlds.js` + `css/site.css` (rebuilt Dec 2026 from the approved mockups; the JS name is legacy but current).
 - The full letters archive (search, themes, all 200, `#letter-N` share links) lives in the homepage Letters section. The old `classic.html` page and its `script.js`, `styles.css`, `boi-audio-manager.js`, `sound-config.json` were removed in Dec 2026; `vercel.json` redirects `/classic.html` to `/#letters`.
-- `worlds.html`: tiny stub. Shared: `js/analytics.js`, `js/ui-utils.js`, `js/sound.js`, `letters.json`, `audio/`, `Images/`.
+- `worlds.html`: tiny stub. Shared: `js/analytics.js`, `js/ui-utils.js`, `js/sound.js` (all sound is generated live with Web Audio; no audio files), `letters.json`, `Images/`.
 
 ## Commands
 - Type-check backend: `npm run check -w backend` (runs automatically after backend edits via hook)

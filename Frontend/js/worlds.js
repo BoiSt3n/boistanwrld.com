@@ -20,7 +20,7 @@ const device = detectDeviceCapabilities();
 body.classList.add(`device-${device.category}`);
 
 // Sound: off until the visitor turns it on (header button)
-const sound = createSound({ button: document.getElementById("sound-btn"), reduceMotion });
+const sound = createSound({ button: document.getElementById("sound-btn"), reduceMotion, lite: device.category === "low" });
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -204,6 +204,10 @@ function setWorld(name) {
   sound.setMood(name);
   if (name !== "videos") sound.duck(false);
   body.classList.toggle("past-hero", name !== "home");
+  if (name === "shows" && !flapsHeard && sound.isOn()) {
+    flapsHeard = true;
+    sound.play("flaps", $$("#shows .flap-t").length);
+  }
   if (name === "letters" && !lettersSeen) {
     lettersSeen = true;
     writeLetterText($("#letter-text").textContent);
@@ -274,7 +278,7 @@ function go(name) {
 }
 document.addEventListener("click", (e) => {
   const el = e.target.closest("a, button");
-  if (!el || el.closest("[data-go], #sound-btn, #guide, #letter-next, #letter-share, #letter-prev, #letter-fwd, #archive-toggle, #archive-more, .archive-item, .theme, form")) return;
+  if (!el || el.closest("[data-go], #sound-btn, #guide, #letter-next, #letter-share, #letter-prev, #letter-fwd, #archive-toggle, #archive-more, .archive-item, .theme, form, .sl, .pan")) return;
   sound.play("tap");
 });
 document.addEventListener("click", (e) => {
@@ -320,9 +324,11 @@ function updateCount() {
 
 // The words surface one at a time (Afro Unsaid: nothing is said all at once)
 let lettersSeen = false;
+let flapsHeard = false;
 function writeLetterText(text) {
   const q = $("#letter-text");
   if (reduceMotion || !lettersSeen) { q.textContent = text; return; }
+  sound.play("breath");
   const parts = text.split(/(\s+)/);
   let i = 0;
   q.replaceChildren(...parts.map((part) => {
@@ -708,6 +714,7 @@ function renderVideos(videos) {
       if (id) {
         // Load the heavy player only when asked
         pan.addEventListener("click", () => {
+          sound.play("whoosh");
           const iframe = el("iframe");
           iframe.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1`;
           iframe.title = v.title;
@@ -749,9 +756,15 @@ const finePointer = matchMedia("(hover: hover) and (pointer: fine)").matches;
 /* Record wall: on phones the vinyl eases out of its sleeve once it's on screen */
 const recordIO = "IntersectionObserver" in window
   ? new IntersectionObserver((entries) => {
-      for (const e of entries) if (e.isIntersecting) { e.target.classList.add("is-out"); recordIO.unobserve(e.target); }
+      for (const e of entries) if (e.isIntersecting) { e.target.classList.add("is-out"); sound.play("sleeve"); recordIO.unobserve(e.target); }
     }, { threshold: 0.6 })
   : null;
+// Records: the sleeve slide on hover, a needle drop when you pick one
+document.addEventListener("pointerover", (e) => {
+  const sl = e.target.closest(".sl");
+  if (sl && finePointer && !sl.contains(e.relatedTarget)) sound.play("sleeve");
+});
+document.addEventListener("click", (e) => { if (e.target.closest(".sl")) sound.play("needle"); });
 function watchRecords() {
   $$(".record").forEach((r) => (recordIO ? recordIO.observe(r) : r.classList.add("is-out")));
 }
@@ -759,9 +772,18 @@ watchRecords();
 
 /* Gallery: black and white first. On touch screens the colour comes through
    as a photo reaches the middle of the screen; with a mouse, on hover (CSS). */
+if (finePointer) {
+  document.addEventListener("pointerover", (e) => {
+    const ph = e.target.closest(".shot:not(.shot-solo), .pair");
+    if (ph && !ph.contains(e.relatedTarget)) sound.play("colour");
+  });
+}
 if (!finePointer && "IntersectionObserver" in window) {
   const colourIO = new IntersectionObserver((entries) => {
-    for (const e of entries) e.target.classList.toggle("is-colour", e.isIntersecting);
+    for (const e of entries) {
+      if (e.isIntersecting && !e.target.classList.contains("is-colour")) sound.play("colour");
+      e.target.classList.toggle("is-colour", e.isIntersecting);
+    }
   }, { rootMargin: "-38% 0px -38% 0px" });
   $$(".shot:not(.shot-solo), .pair").forEach((s) => colourIO.observe(s));
 }
@@ -807,6 +829,7 @@ function drawDots(data) {
   const ease = (k) => 1 - Math.pow(1 - k, 3);
   const start = performance.now();
   dotsFig.classList.add("is-live");
+  sound.play("gather", (DUR + 700) / 1000);
   function frame(now) {
     const el2 = now - start;
     ctx.clearRect(0, 0, box.width, box.height);
