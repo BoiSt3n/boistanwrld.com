@@ -83,6 +83,8 @@ create table public.rate_limits (
 );
 create function public.rate_hit(p_key text, p_max int, p_seconds int) returns boolean
   language sql set search_path = '' as $$
+  -- Old counters are dropped as new ones arrive, so nothing is kept for more than about a day.
+  delete from public.rate_limits where window_start < now() - interval '1 day' and key <> p_key;
   insert into public.rate_limits as r (key, hits, window_start) values (p_key, 1, now())
   on conflict (key) do update set
     hits = case when r.window_start < now() - make_interval(secs => p_seconds) then 1 else r.hits + 1 end,
@@ -131,3 +133,6 @@ create policy admin_all on public.letter_categories for all to authenticated
   using ((select private.is_admin())) with check ((select private.is_admin()));
 create policy admin_read on public.subscribers for select to authenticated using ((select private.is_admin()));
 create policy admin_read on public.admin_activity for select to authenticated using ((select private.is_admin()));
+
+-- The Data API roles need to see the schema (access to each table is still granted one by one above).
+grant usage on schema public to authenticated, service_role;

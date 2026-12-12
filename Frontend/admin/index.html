@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#0B0B0B" />
+  <title>Admin | BOI ST#N</title>
+  <link rel="icon" href="/favicons/favicon.ico" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/admin/admin.css" />
+</head>
+<body>
+  <header class="top">
+    <a href="/" class="logo">BOI ST#N</a>
+    <button type="button" class="link" id="sign-out" hidden>Sign out</button>
+  </header>
+  <p class="notice" id="notice" role="status" hidden></p>
+
+  <main>
+    <section id="view-sign-in" hidden>
+      <h1>Sign in</h1>
+      <form id="sign-in">
+        <label>Email<input name="email" type="email" autocomplete="username" required /></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required /></label>
+        <button type="submit" class="primary">Sign in</button>
+        <button type="button" class="link" id="forgot">Forgot password</button>
+      </form>
+    </section>
+
+    <section id="view-password" hidden>
+      <h1>Choose a new password</h1>
+      <form id="new-password">
+        <label>New password<input name="password" type="password" autocomplete="new-password" minlength="10" required /></label>
+        <button type="submit" class="primary">Save password</button>
+      </form>
+    </section>
+
+    <section id="view-app" hidden>
+      <nav class="tabs" aria-label="Admin">
+        <button type="button" data-tab="letters" aria-current="page">Letters</button>
+        <button type="button" data-tab="categories">Categories</button>
+        <button type="button" data-tab="subscribers">Subscribers</button>
+      </nav>
+
+      <section data-panel="letters">
+        <div class="bar">
+          <button type="button" class="primary" id="new-letter">Write a letter</button>
+          <label class="sr-only" for="search">Search letters</label>
+          <input id="search" type="search" placeholder="Search words or a number" />
+          <label class="sr-only" for="filter-status">Status</label>
+          <select id="filter-status">
+            <option value="">Every status</option>
+            <option value="draft">Drafts</option>
+            <option value="scheduled">Scheduled</option>
+            <option value="published">Published</option>
+            <option value="archived">Archived</option>
+          </select>
+        </div>
+        <p class="count" id="letter-count"></p>
+        <ul class="list" id="letter-list"></ul>
+        <button type="button" class="link" id="more-letters" hidden>Show more</button>
+        <p class="exports">
+          Download every letter:
+          <button type="button" class="link" id="export-json">JSON</button>
+          <button type="button" class="link" id="export-md">Markdown</button>
+        </p>
+      </section>
+
+      <section data-panel="editor" hidden>
+        <button type="button" class="link" id="back">← All letters</button>
+        <h1 id="editor-title">New letter</h1>
+        <form id="editor">
+          <label>Letter<textarea name="body" rows="9" maxlength="20000" required></textarea></label>
+          <label>Title (optional)<input name="title" maxlength="200" /></label>
+          <label>Category<select name="category" required></select></label>
+          <label>Tags, separated by commas<input name="tags" /></label>
+          <label class="check"><input type="checkbox" name="featured" /> Featured</label>
+          <label>Publish date and time (only for scheduling)<input name="publish_at" type="datetime-local" /></label>
+
+          <div class="preview" aria-label="Preview">
+            <p class="preview-meta" id="preview-meta"></p>
+            <blockquote id="preview-body"></blockquote>
+            <p class="preview-sign">— BOI ST#N, 2:17 AM</p>
+          </div>
+
+          <p class="state" id="editor-state"></p>
+          <div class="actions">
+            <button type="submit" class="primary" value="published">Publish</button>
+            <button type="submit" value="scheduled">Schedule</button>
+            <button type="submit" value="draft">Save as draft</button>
+            <button type="submit" value="archived" data-existing>Archive</button>
+            <button type="button" class="danger" id="delete" data-existing>Delete</button>
+          </div>
+        </form>
+      </section>
+
+      <section data-panel="categories" hidden>
+        <h1>Categories</h1>
+        <form id="add-category" class="bar">
+          <label class="sr-only" for="category-name">New category name</label>
+          <input id="category-name" name="name" maxlength="40" placeholder="New category name" required />
+          <button type="submit" class="primary">Add</button>
+        </form>
+        <ul class="list" id="category-list"></ul>
+      </section>
+
+      <section data-panel="subscribers" hidden>
+        <h1>Subscribers</h1>
+        <p class="count" id="subscriber-count"></p>
+        <button type="button" class="link" id="export-csv">Download as CSV</button>
+        <ul class="list" id="subscriber-list"></ul>
+      </section>
+    </section>
+  </main>
+  <script type="module" src="/admin/admin.js"></script>
+</body>
+</html>

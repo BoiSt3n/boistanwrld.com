@@ -325,7 +325,7 @@ button.pan { width: 100%; border: 0; padding: 0; text-align: left; font: inherit
 @keyframes letter-away-back { to { transform: translateX(24px); opacity: 0; } }
 @keyframes letter-in-back { from { transform: translateX(-24px); opacity: 0; } }
 .letter-meta { margin: 0 0 22px; font-size: 0.85rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--text-dim); }
-.letter blockquote { margin: 0; font-size: clamp(1.6rem, 6.4vw, 2.6rem); line-height: 1.35; font-weight: 300; }
+.letter blockquote { margin: 0; font-size: clamp(1.6rem, 6.4vw, 2.6rem); line-height: 1.35; font-weight: 300; white-space: pre-line; }
 .letter blockquote .w { opacity: 0; animation: word-in 0.7s var(--ease) forwards; animation-delay: calc(var(--i, 0) * 55ms); }
 @keyframes word-in { from { opacity: 0; filter: blur(3px); } to { opacity: 1; filter: none; } }
 .letter-sign { margin: 22px 0 0; font-size: 0.95rem; color: var(--grey); }
@@ -358,7 +358,7 @@ button.pan { width: 100%; border: 0; padding: 0; text-align: left; font: inherit
   padding: 16px 0; border: 0; border-bottom: 1px solid var(--rule); background: transparent; text-align: left;
 }
 .archive-no { grid-row: span 2; padding-top: .28em; font-size: .82rem; color: var(--gold); font-variant-numeric: tabular-nums; }
-.archive-text { font-size: 1.08rem; line-height: 1.45; }
+.archive-text { font-size: 1.08rem; line-height: 1.45; white-space: pre-line; }
 .archive-theme { font-size: .8rem; letter-spacing: .16em; text-transform: uppercase; color: var(--grey); }
 .archive-item.is-read .archive-text { color: var(--text-dim); }
 .archive-item:hover .archive-text { color: var(--gold); }

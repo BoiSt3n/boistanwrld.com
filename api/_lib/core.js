@@ -1,0 +1,79 @@
+// Shared helpers for the Vercel functions. No dependencies: fetch and node:crypto only.
+import { createHash } from "node:crypto";
+
+export const env = (name) => process.env[name]?.trim() || "";
+
+export const json = (data, status = 200, headers = {}) =>
+  Response.json(data, { status, headers: { "Cache-Control": "no-store", ...headers } });
+
+/** Call Supabase REST with the server-only secret key. Throws on any failure. */
+export async function db(path, { method = "GET", body, prefer } = {}) {
+  const url = env("SUPABASE_URL");
+  const key = env("SUPABASE_SECRET_KEY");
+  if (!url || !key) throw new Error("Supabase is not configured");
+  const headers = { apikey: key, "Content-Type": "application/json" };
+  // Legacy service_role keys are JWTs and also go in Authorization; sb_secret_ keys do not.
+  if (key.startsWith("eyJ")) headers.Authorization = `Bearer ${key}`;
+  if (prefer) headers.Prefer = prefer;
+  const res = await fetch(`${url}/rest/v1/${path}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(8000),
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`Supabase ${res.status}: ${text.slice(0, 200)}`);
+  return text ? JSON.parse(text) : null;
+}
+
+export const hash = (value) => createHash("sha256").update(value).digest("hex").slice(0, 32);
+
+export const clientIp = (request) =>
+  (request.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "unknown";
+
+/** true while the caller is within `max` hits per `seconds`. */
+export const allow = (key, max, seconds) =>
+  db("rpc/rate_hit", { method: "POST", body: { p_key: key, p_max: max, p_seconds: seconds } });
+
+export const isUuid = (value) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value || "");
+
+export const tokenFrom = (request) => new URL(request.url).searchParams.get("token") || "";
+
+/** A small branded page. `body` must be trusted markup: never pass visitor input into it. */
+export function page(title, body, status = 200) {
+  return new Response(
+    `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>${title} | BOI ST#N</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/page.css">
+</head>
+<body>
+<header class="page-top"><a class="page-logo" href="/">BOI ST#N</a><a class="page-back" href="/">Back to the site</a></header>
+<main class="page">
+<h1>${title}</h1>
+${body}
+</main>
+</body>
+</html>`,
+    {
+      status,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Referrer-Policy": "no-referrer",
+      },
+    },
+  );
+}
+
+export const badLink = () =>
+  page("This link doesn't work", "<p>It may be incomplete or out of date. Sign up again on the site to get a fresh one.</p>", 404);
+
+export const trouble = () =>
+  page("Something went wrong", "<p>Nothing was changed. Please try the link again in a moment.</p>", 502);

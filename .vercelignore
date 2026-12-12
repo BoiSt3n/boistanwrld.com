@@ -1,7 +1,6 @@
-# Vercel serves only the static site in Frontend/.
-# The API runs on Railway (see backend/railway.json), so keep it out of Vercel.
+# Vercel serves the static site in Frontend/ and the functions in api/.
+# The old API in backend/ still runs on Railway until it is retired.
 # Leading slashes = root folders only (Frontend/audio, Frontend/Images etc. still deploy).
-/api/
 /backend/
 /scripts/
 /screenshots/
@@ -9,3 +8,7 @@
 /audio/
 /Images/
 /favicons/
+/Frontend/letters.json
+/tests/
+/supabase/
+/docs/

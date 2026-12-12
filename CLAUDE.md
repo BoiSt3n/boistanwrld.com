@@ -11,8 +11,10 @@ Artist website and fan platform for BOI ST#N, an Afrobeats/Afro Soul artist. Bui
 | Part | Tech | Host |
 |---|---|---|
 | `Frontend/` | Vanilla HTML5, CSS3, ES-module JavaScript. **No frameworks, no build step.** Do not introduce React/Next/Tailwind/bundlers. | Vercel (static, `vercel.json` → `outputDirectory: Frontend`) |
-| `backend/` | TypeScript, Fastify 5, Prisma 7 (pg adapter, URLs in `prisma.config.ts`), Redis, Zod, Cloudinary, Supabase Storage | Railway (Dockerfile), service `boi-stn-backend`, `api.boistanwrld.com` |
-| Database | Supabase Postgres. No migration history yet: schema changes go through `prisma db push` + `prisma/schema.sql` | Supabase |
+| `api/` | Vercel functions, plain JavaScript, no dependencies: public letters, signup, confirm, unsubscribe, admin config | Vercel |
+| `Frontend/admin/` | `/admin`: letters, categories, subscribers. Signs in with Supabase Auth; row-level security is the access control | Vercel |
+| `backend/` (**old, being retired**) | TypeScript, Fastify 5, Prisma 7 (pg adapter, URLs in `prisma.config.ts`), Redis, Zod, Cloudinary, Supabase Storage | Railway (Dockerfile), service `boi-stn-backend`, `api.boistanwrld.com` |
+| Database | Supabase Postgres. New tables are in `supabase/migrations/`; the old ones came from `prisma db push` | Supabase |
 
 ## Pages (Frontend/)
 - `index.html`: **the live homepage** (Altura-inspired redesign). Runs on `js/worlds.js` + `css/site.css` (rebuilt Dec 2026 from the approved mockups; the JS name is legacy but current).
@@ -20,6 +22,10 @@ Artist website and fan platform for BOI ST#N, an Afrobeats/Afro Soul artist. Bui
 - `worlds.html`: tiny stub. Shared: `js/analytics.js`, `js/ui-utils.js`, `js/sound.js` (all sound is generated live with Web Audio; no audio files), `letters.json`, `Images/`.
 
 ## Commands
+- Function tests: `node --test tests/*.test.js`
+- Local site with working letters and signup: `vercel dev` (a plain static server has no `/api`)
+- Vercel env: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`, `SITE_URL`
+- Letters are edited in `/admin`, not in `Frontend/letters.json` (that file is only the original import)
 - Type-check backend: `npm run check -w backend` (runs automatically after backend edits via hook)
 - Backend dev server: `npm run dev -w backend` (port 4000)
 - Frontend locally: `npx live-server Frontend`, then set `PUBLIC_SITE_URL` in `backend/.env` to that address (CORS)

@@ -535,12 +535,30 @@ function openFromHash() {
 }
 addEventListener("hashchange", openFromHash);
 
+// Categories added in the admin get their own theme button
+function addNewThemes() {
+  const known = new Set($$(".theme").map((b) => b.dataset.theme));
+  letters.forEach((l) => {
+    if (known.has(l.theme)) return;
+    known.add(l.theme);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "theme";
+    btn.dataset.theme = l.theme;
+    btn.textContent = l.themeName || l.theme;
+    $("#themes").append(btn);
+  });
+}
+
 async function loadLetters() {
   try {
-    const res = await fetch("letters.json");
+    // Only published letters, managed from /admin
+    const res = await fetch("/api/letters");
     if (!res.ok) return;
     letters = (await res.json()).sort((a, b) => a.id - b.id);
   } catch { return; /* keep the letter already in the HTML */ }
+  if (!letters.length) return;
+  addNewThemes();
   $("#archive-toggle-label").textContent = `Read all ${letters.length} letters`;
   $$(".theme").forEach((b) => b.setAttribute("aria-pressed", String(b.classList.contains("is-on"))));
   if (!openFromHash()) showLetter(letters[0], { animate: false });
@@ -565,23 +583,21 @@ $$("form.signup").forEach((form) => {
     btn.disabled = true;
     status.textContent = "Sealing your letter…";
     try {
-      const res = await fetch(`${API_BASE}/api/fans/subscribe`, {
+      const res = await fetch("/api/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email,
-          source: "worlds",
-          tags: [form.dataset.tag],
-          honeypot: form.honeypot.value,
-        }),
+        body: JSON.stringify({ email, honeypot: form.honeypot.value }),
       });
       if (!res.ok) throw new Error(String(res.status));
-      status.textContent = "You're in. Watch your inbox.";
+      status.textContent = "Check your inbox to confirm. Already on the list? You're set.";
       form.reset();
       sound.play("seal");
       trackBoiEvent({ type: "FAN_SIGNUP", meta: { list: form.dataset.tag } });
-    } catch {
-      status.textContent = "That didn't go through. Please try again in a moment.";
+    } catch (err) {
+      status.textContent =
+        err.message === "400" ? "Please check that email address."
+        : err.message === "429" ? "Too many tries just now. Please try again later."
+        : "That didn't go through. Please try again in a moment.";
       sound.play("decline");
     } finally {
       btn.disabled = false;
