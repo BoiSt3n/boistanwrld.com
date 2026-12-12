@@ -766,11 +766,6 @@ if (!finePointer && "IntersectionObserver" in window) {
   $$(".shot:not(.shot-solo), .pair").forEach((s) => colourIO.observe(s));
 }
 
-if (!finePointer) {
-  const hint = $("#wall-hint");
-  if (hint) hint.textContent = "Scroll and the records slide out. Tap one to listen.";
-}
-
 /* Shows: departures-board letters */
 function flapify(node, text) {
   node.classList.add("flap");
