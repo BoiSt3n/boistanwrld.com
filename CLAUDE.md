@@ -36,6 +36,7 @@ Artist website and fan platform for BOI ST#N, an Afrobeats/Afro Soul artist. Bui
 - Domain is **boistanwrld.com** (not boistn.world). Letter share tweets tag @letterfroboistn.
 
 ## Design rules (don't look "vibe coded")
+Stanley's rule (Dec 2026): premium beats these bans. Where a banned look is chosen on purpose to make the site feel premium, it's allowed; flag the override. Grain is approved site-wide (`.grain` in `worlds.css`), plus the record wall, gallery black-and-white-to-colour, departures-board shows, word-by-word letters and the About dot portrait.
 Avoid by default: purple-to-blue gradients, gradient headline text, emojis/emoji icons, bordered cards, glass cards (`backdrop-filter`), pill-shaped buttons, three icon boxes in a row, badges above headlines, Lottie icons, fade-in-on-scroll sections, cursor-following effects, fading hover buttons, uniform cookie-cutter spacing, serif italics, grain textures, buzzwords and filler copy. (The README's "glassmorphism UI" line is outdated; don't add more.)
 Always: check contrast on the dark palette, mobile-first layouts, real alt text, compressed images (WebP variants exist in `Frontend/Images/`).
 Never: fake reviews, fake stats/metrics, fake accounts, AI-generated stock photos/copy, AI generator meta tags.

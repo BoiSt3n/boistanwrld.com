@@ -69,6 +69,7 @@
 
   <!-- Shared rain: one canvas for the whole page; each section sets its own mood -->
   <canvas class="rain" id="rain" aria-hidden="true"></canvas>
+  <div class="grain" aria-hidden="true"></div>
 
   <!-- ============ INTRO (plays on every visit) ============ -->
   <div class="intro" id="intro" role="presentation">
@@ -153,6 +154,7 @@
       <div class="hero-shade" aria-hidden="true"></div>
 
       <ul class="world-tags" aria-label="Quick facts">
+        <li class="glass genre">Afro Unsaid</li>
         <li class="glass"><b>200</b> letters</li>
         <li class="glass"><b>02</b> releases</li>
       </ul>
@@ -173,7 +175,7 @@
       </article>
 
       <div class="hero-intro">
-        <p>Every song is a letter. Afrobeats and Afro Soul for the things we feel but never say out loud.</p>
+        <p><span class="hero-genre">Afro Unsaid</span> For those who find it hard to open up or be honest about their feelings (whatever it might be).</p>
         <a class="underline-link" href="#music" data-go="music">Start listening <span aria-hidden="true">→</span></a>
       </div>
     </section>
@@ -190,7 +192,7 @@
 
         <div class="release-grid" id="release-grid">
           <article class="release glass">
-            <div class="release-art art-gold" aria-hidden="true"><span>DD</span></div>
+            <div class="sleeve" aria-hidden="true"><span class="disc"></span><div class="release-art art-gold"><span>DD</span></div></div>
             <div class="release-body">
               <p class="eyebrow">Letter four · double-edged devotion</p>
               <h3>Duty &amp; Desire</h3>
@@ -198,7 +200,7 @@
             </div>
           </article>
           <article class="release glass">
-            <div class="release-art art-night" aria-hidden="true"><span>ST</span></div>
+            <div class="sleeve" aria-hidden="true"><span class="disc"></span><div class="release-art art-night"><span>ST</span></div></div>
             <div class="release-body">
               <p class="eyebrow">Letter one · cold love, warm truth</p>
               <h3>STORM</h3>
@@ -225,19 +227,51 @@
           <h2 class="world-title" id="gallery-title">Visual Letters</h2>
           <p class="subline">Some stories are heard. Some are seen.</p>
         </header>
-        <div class="gallery" id="gallery-grid">
-          <figure class="frame frame-tall">
-            <img src="Images/worlds/boistn-about-720.webp" width="720" height="1080" loading="lazy" decoding="async"
-                 alt="BOI ST#N in a black vest, hand over his face, seated in a red wooden chair" />
-            <figcaption>editorial silence</figcaption>
+        <div class="wall" id="gallery-grid">
+          <figure class="shot">
+            <img src="Images/gallery/dsc1978-bw-480.webp" srcset="Images/gallery/dsc1978-bw-480.webp 480w, Images/gallery/dsc1978-bw-960.webp 960w" sizes="(min-width: 960px) 30vw, 48vw" width="960" height="1440" loading="lazy" decoding="async" alt="BOI ST#N seated side-on in a wooden chair, legs crossed, fist to his chin" />
+            <img class="shot-c" src="Images/gallery/dsc1978-480.webp" srcset="Images/gallery/dsc1978-480.webp 480w, Images/gallery/dsc1978-960.webp 960w" sizes="(min-width: 960px) 30vw, 48vw" width="960" height="1440" loading="lazy" decoding="async" alt="" />
           </figure>
-          <figure class="frame frame-wide">
-            <img src="Images/worlds/boistn-shadow-1080.webp" width="1080" height="608" loading="lazy" decoding="async"
-                 alt="BOI ST#N reclining in a chair in black and white, deep in thought" />
-            <figcaption>cinematic shadow</figcaption>
+          <figure class="shot">
+            <img src="Images/gallery/dsc1983-bw-480.webp" srcset="Images/gallery/dsc1983-bw-480.webp 480w, Images/gallery/dsc1983-bw-960.webp 960w" sizes="(min-width: 960px) 30vw, 48vw" width="960" height="1440" loading="lazy" decoding="async" alt="BOI ST#N leaning back in a chair in a black vest and cross chain, looking straight at you" />
+            <img class="shot-c" src="Images/gallery/dsc1983-480.webp" srcset="Images/gallery/dsc1983-480.webp 480w, Images/gallery/dsc1983-960.webp 960w" sizes="(min-width: 960px) 30vw, 48vw" width="960" height="1440" loading="lazy" decoding="async" alt="" />
           </figure>
-          <p class="gallery-note">More frames are being developed. <br />Photography: KELpro</p>
+          <figure class="shot shot-filter">
+            <img src="Images/gallery/dsc2014-480.webp" srcset="Images/gallery/dsc2014-480.webp 480w, Images/gallery/dsc2014-960.webp 960w" sizes="(min-width: 960px) 30vw, 48vw" width="960" height="1440" loading="lazy" decoding="async" alt="Close-up of BOI ST#N resting his face on his forearm, eyes on the camera" />
+          </figure>
+          <figure class="shot">
+            <img src="Images/gallery/dsc1969-bw-480.webp" srcset="Images/gallery/dsc1969-bw-480.webp 480w, Images/gallery/dsc1969-bw-960.webp 960w" sizes="(min-width: 960px) 30vw, 48vw" width="960" height="1440" loading="lazy" decoding="async" alt="BOI ST#N standing in black, head bowed, hands behind his back" />
+            <img class="shot-c" src="Images/gallery/dsc1969-480.webp" srcset="Images/gallery/dsc1969-480.webp 480w, Images/gallery/dsc1969-960.webp 960w" sizes="(min-width: 960px) 30vw, 48vw" width="960" height="1440" loading="lazy" decoding="async" alt="" />
+          </figure>
+          <figure class="shot">
+            <img src="Images/gallery/dsc2021-bw-480.webp" srcset="Images/gallery/dsc2021-bw-480.webp 480w, Images/gallery/dsc2021-bw-960.webp 960w" sizes="(min-width: 960px) 30vw, 48vw" width="960" height="1344" loading="lazy" decoding="async" alt="BOI ST#N in side profile, arms resting on his knees, in warm light" />
+            <img class="shot-c" src="Images/gallery/dsc2021-480.webp" srcset="Images/gallery/dsc2021-480.webp 480w, Images/gallery/dsc2021-960.webp 960w" sizes="(min-width: 960px) 30vw, 48vw" width="960" height="1344" loading="lazy" decoding="async" alt="" />
+          </figure>
+          <figure class="shot">
+            <img src="Images/gallery/dsc1997-bw-480.webp" srcset="Images/gallery/dsc1997-bw-480.webp 480w, Images/gallery/dsc1997-bw-960.webp 960w" sizes="(min-width: 960px) 30vw, 48vw" width="960" height="1440" loading="lazy" decoding="async" alt="BOI ST#N leaning back in a chair, one hand covering his face" />
+            <img class="shot-c" src="Images/gallery/dsc1997-480.webp" srcset="Images/gallery/dsc1997-480.webp 480w, Images/gallery/dsc1997-960.webp 960w" sizes="(min-width: 960px) 30vw, 48vw" width="960" height="1440" loading="lazy" decoding="async" alt="" />
+          </figure>
+          <figure class="shot">
+            <img src="Images/gallery/dsc2024-bw-480.webp" srcset="Images/gallery/dsc2024-bw-480.webp 480w, Images/gallery/dsc2024-bw-960.webp 960w" sizes="(min-width: 960px) 30vw, 48vw" width="960" height="1440" loading="lazy" decoding="async" alt="BOI ST#N crouched on a black plinth in a white vest, looking into the lens" />
+            <img class="shot-c" src="Images/gallery/dsc2024-480.webp" srcset="Images/gallery/dsc2024-480.webp 480w, Images/gallery/dsc2024-960.webp 960w" sizes="(min-width: 960px) 30vw, 48vw" width="960" height="1440" loading="lazy" decoding="async" alt="" />
+          </figure>
+          <figure class="shot">
+            <img src="Images/gallery/dsc1964-bw-480.webp" srcset="Images/gallery/dsc1964-bw-480.webp 480w, Images/gallery/dsc1964-bw-960.webp 960w" sizes="(min-width: 960px) 30vw, 48vw" width="960" height="1440" loading="lazy" decoding="async" alt="BOI ST#N in glasses and a black vest, looking to his left" />
+            <img class="shot-c" src="Images/gallery/dsc1964-480.webp" srcset="Images/gallery/dsc1964-480.webp 480w, Images/gallery/dsc1964-960.webp 960w" sizes="(min-width: 960px) 30vw, 48vw" width="960" height="1440" loading="lazy" decoding="async" alt="" />
+          </figure>
+          <figure class="shot">
+            <img src="Images/gallery/dsc1982-bw-480.webp" srcset="Images/gallery/dsc1982-bw-480.webp 480w, Images/gallery/dsc1982-bw-960.webp 960w" sizes="(min-width: 960px) 30vw, 48vw" width="960" height="1440" loading="lazy" decoding="async" alt="BOI ST#N slumped in a chair, looking down" />
+            <img class="shot-c" src="Images/gallery/dsc1982-480.webp" srcset="Images/gallery/dsc1982-480.webp 480w, Images/gallery/dsc1982-960.webp 960w" sizes="(min-width: 960px) 30vw, 48vw" width="960" height="1440" loading="lazy" decoding="async" alt="" />
+          </figure>
+          <figure class="shot">
+            <img src="Images/gallery/dsc1968-bw-480.webp" srcset="Images/gallery/dsc1968-bw-480.webp 480w, Images/gallery/dsc1968-bw-960.webp 960w" sizes="(min-width: 960px) 30vw, 48vw" width="960" height="1440" loading="lazy" decoding="async" alt="BOI ST#N standing with a hand over his face, looking up" />
+            <img class="shot-c" src="Images/gallery/dsc1968-480.webp" srcset="Images/gallery/dsc1968-480.webp 480w, Images/gallery/dsc1968-960.webp 960w" sizes="(min-width: 960px) 30vw, 48vw" width="960" height="1440" loading="lazy" decoding="async" alt="" />
+          </figure>
+          <figure class="shot shot-solo">
+            <img src="Images/gallery/dsc2004-480.webp" srcset="Images/gallery/dsc2004-480.webp 480w, Images/gallery/dsc2004-960.webp 960w" sizes="(min-width: 960px) 30vw, 48vw" width="960" height="1344" loading="lazy" decoding="async" alt="BOI ST#N sitting on the floor against a chair, barefoot" />
+          </figure>
         </div>
+        <p class="gallery-note">Black and white first. Hover, or scroll a photo to the middle of your screen, and the colour comes through. Photography: KELpro</p>
       </div>
     </section>
 
@@ -278,6 +312,7 @@
         </header>
         <ul class="show-list" id="show-list" aria-live="polite">
           <li class="show-empty glass">
+            <p class="flap" data-flap="DATES SOON">DATES SOON</p>
             <p class="eyebrow">No dates on the calendar yet</p>
             <h3>The next night is being planned</h3>
             <p>Join the world and you will hear about it before anyone else.</p>
@@ -345,9 +380,10 @@
     <section class="world" id="about" data-world="about" aria-labelledby="about-title">
       <div class="world-bg" aria-hidden="true"></div>
       <div class="world-inner about-grid">
-        <figure class="about-photo">
-          <img src="Images/worlds/boistn-about-720.webp" width="720" height="1080" loading="lazy" decoding="async"
-               alt="Portrait of BOI ST#N in warm light, hand over his face" />
+        <figure class="about-photo about-dots" id="about-dots">
+          <img class="dots-still" src="Images/about-dots-600.webp" width="600" height="760" loading="lazy" decoding="async"
+               alt="Portrait of BOI ST#N, his face resting on his arm, drawn in gold and ivory dots" />
+          <canvas class="dots-canvas" aria-hidden="true"></canvas>
           <figcaption>Photo: KELpro</figcaption>
         </figure>
         <div class="about-copy">

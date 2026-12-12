@@ -200,6 +200,10 @@ function setWorld(name) {
   sound.setMood(name);
   if (name !== "videos") sound.duck(false);
   body.classList.toggle("past-hero", name !== "home");
+  if (name === "letters" && !lettersSeen) {
+    lettersSeen = true;
+    writeLetterText($("#letter-text").textContent);
+  }
   const i = WORLD_ORDER.indexOf(name);
   const total = WORLD_ORDER.length - 1;
   $("#progress-count").textContent = `${String(i).padStart(2, "0")} / ${String(total).padStart(2, "0")}`;
@@ -305,6 +309,23 @@ function updateCount() {
   $("#letter-count").textContent = i < 0 ? `${list.length}${label}` : `${i + 1} of ${list.length}${label}`;
 }
 
+// The words surface one at a time (Afro Unsaid: nothing is said all at once)
+let lettersSeen = false;
+function writeLetterText(text) {
+  const q = $("#letter-text");
+  if (reduceMotion || !lettersSeen) { q.textContent = text; return; }
+  const parts = text.split(/(\s+)/);
+  let i = 0;
+  q.replaceChildren(...parts.map((part) => {
+    if (/^\s+$/.test(part) || !part) return document.createTextNode(part);
+    const w = document.createElement("span");
+    w.className = "w";
+    w.style.setProperty("--i", String(Math.min(i++, 40)));
+    w.textContent = part;
+    return w;
+  }));
+}
+
 function showLetter(next, { animate = true, dir = 1 } = {}) {
   if (!next) return;
   shown = next;
@@ -313,7 +334,7 @@ function showLetter(next, { animate = true, dir = 1 } = {}) {
   const swap = () => {
     $("#letter-no").textContent = `Letter No. ${next.id}`;
     $("#letter-theme").textContent = next.theme;
-    $("#letter-text").textContent = next.letter;
+    writeLetterText(next.letter);
     updateCount();
     renderArchive();
   };
@@ -585,6 +606,8 @@ function renderReleases(releases) {
   grid.replaceChildren(
     ...releases.slice(0, 4).map((r, i) => {
       const card = el("article", "release glass");
+      const sleeve = el("div", "sleeve");
+      sleeve.setAttribute("aria-hidden", "true");
       const art = el("div", `release-art ${i % 2 ? "art-night" : "art-gold"}`);
       const cover = safeUrl(r.coverAsset?.secureUrl || r.coverAsset?.url);
       if (cover) {
@@ -599,10 +622,12 @@ function renderReleases(releases) {
       if (r.subtitle) bodyEl.append(el("p", "eyebrow", r.subtitle));
       bodyEl.append(el("h3", null, r.title));
       if (r.description) bodyEl.append(el("p", null, r.description));
-      card.append(art, bodyEl);
+      sleeve.append(el("span", "disc"), art);
+      card.append(sleeve, bodyEl);
       return card;
     })
   );
+  watchRecords();
 }
 
 function renderEvents(events) {
@@ -613,7 +638,9 @@ function renderEvents(events) {
       const li = el("li", "show glass");
       const d = new Date(ev.startsAt);
       const date = el("div", "show-date");
-      date.append(el("b", null, d.toLocaleDateString("en-GB", { day: "2-digit" })), el("span", null, d.toLocaleDateString("en-GB", { month: "short" })));
+      const when = `${d.toLocaleDateString("en-GB", { day: "2-digit" })} ${d.toLocaleDateString("en-GB", { month: "short" })}`.toUpperCase();
+      date.setAttribute("aria-label", d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }));
+      date.append(flapify(el("span", "flap"), when));
       const info = el("div");
       info.append(el("h3", null, ev.title), el("p", null, [ev.venue, ev.city, ev.country].filter(Boolean).join(" · ")));
       li.append(date, info);
@@ -688,7 +715,102 @@ async function loadLive() {
 ("requestIdleCallback" in window ? requestIdleCallback : setTimeout)(loadLive, { timeout: 2500 });
 
 /* ==========================================================================
-   9. Analytics
+   9. Afro Unsaid effects (approved mockups, Dec 2026)
+   ========================================================================== */
+const finePointer = matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+/* Record wall: on phones the vinyl eases out of its sleeve once it's on screen */
+const recordIO = "IntersectionObserver" in window
+  ? new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) { e.target.classList.add("is-out"); recordIO.unobserve(e.target); }
+    }, { threshold: 0.6 })
+  : null;
+function watchRecords() {
+  $$(".release").forEach((r) => (recordIO ? recordIO.observe(r) : r.classList.add("is-out")));
+}
+watchRecords();
+
+/* Gallery: black and white first. On touch screens the colour comes through
+   as a photo reaches the middle of the screen; with a mouse, on hover (CSS). */
+if (!finePointer && "IntersectionObserver" in window) {
+  const colourIO = new IntersectionObserver((entries) => {
+    for (const e of entries) e.target.classList.toggle("is-colour", e.isIntersecting);
+  }, { rootMargin: "-38% 0px -38% 0px" });
+  $$(".shot:not(.shot-solo)").forEach((s) => colourIO.observe(s));
+}
+
+/* Shows: departures-board letters */
+function flapify(node, text) {
+  node.classList.add("flap");
+  node.setAttribute("aria-label", node.getAttribute("aria-label") || text);
+  node.replaceChildren(...[...text].map((ch, i) => {
+    const t = el("span", ch === " " ? "flap-t gap" : "flap-t", ch === " " ? "" : ch);
+    t.setAttribute("aria-hidden", "true");
+    t.style.setProperty("--i", String(i));
+    return t;
+  }));
+  return node;
+}
+$$("[data-flap]").forEach((n) => flapify(n, n.dataset.flap));
+
+/* About: the dot portrait gathers itself when you arrive */
+const dotsFig = $("#about-dots");
+function drawDots(data) {
+  const cv = $(".dots-canvas", dotsFig);
+  const ctx = cv.getContext && cv.getContext("2d");
+  if (!ctx) return;
+  const box = dotsFig.getBoundingClientRect();
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.width = Math.round(box.width * dpr);
+  cv.height = Math.round(box.height * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const cell = box.width / data.w;
+  const dots = [];
+  for (let i = 0; i < data.p.length; i += 3) {
+    const t = data.p[i + 2] / 9;
+    dots.push({
+      x: (data.p[i] + 0.5) * cell, y: (data.p[i + 1] + 0.5) * (box.height / data.h),
+      r: cell * (0.12 + 0.34 * t),
+      c: t > 0.55 ? `rgba(245,236,214,${0.35 + 0.65 * t})` : `rgba(212,175,55,${0.35 + 0.65 * t})`,
+      sx: Math.random() * box.width, sy: box.height + Math.random() * box.height * 0.6,
+      delay: Math.random() * 700,
+    });
+  }
+  const DUR = 1400;
+  const ease = (k) => 1 - Math.pow(1 - k, 3);
+  const start = performance.now();
+  dotsFig.classList.add("is-live");
+  function frame(now) {
+    const el2 = now - start;
+    ctx.clearRect(0, 0, box.width, box.height);
+    let moving = false;
+    for (const d of dots) {
+      let k = reduceMotion || device.category === "low" ? 1 : Math.min(1, Math.max(0, (el2 - d.delay) / DUR));
+      if (k < 1) moving = true;
+      k = ease(k);
+      ctx.fillStyle = d.c;
+      ctx.beginPath();
+      ctx.arc(d.sx + (d.x - d.sx) * k, d.sy + (d.y - d.sy) * k, d.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (moving) requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+if (dotsFig && "IntersectionObserver" in window) {
+  const dotsIO = new IntersectionObserver(async (entries) => {
+    if (!entries.some((e) => e.isIntersecting)) return;
+    dotsIO.disconnect();
+    try {
+      const res = await fetch("Images/about-dots.json");
+      if (res.ok) drawDots(await res.json());
+    } catch { /* the still dot portrait stays */ }
+  }, { threshold: 0.25 });
+  dotsIO.observe(dotsFig);
+}
+
+/* ==========================================================================
+   10. Analytics
    ========================================================================== */
 trackBoiEvent({ type: "PAGE_VIEW", meta: { page: "home", device: device.category } });
 document.addEventListener("click", (e) => {
