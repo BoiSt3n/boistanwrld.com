@@ -7,7 +7,7 @@ Welcome to the official repository for the BOI ST#N website. This project consis
 ```
 ├── Frontend/             # The website (deployed to Vercel as static files)
 │   ├── index.html        # The whole site (single page)
-│   ├── css/worlds.css
+│   ├── css/site.css
 │   ├── js/               # worlds.js (interactivity + API calls), sound, analytics, UI helpers
 │   ├── letters.json      # The 200 letters
 │   ├── audio/  Images/  favicons/

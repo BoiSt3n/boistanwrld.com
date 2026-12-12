@@ -18,7 +18,7 @@ Start with `git status` and `git diff` (plus `git diff --staged`) to find what c
 **Frontend (vanilla ES modules)**
 - No framework or build tooling introduced.
 - API base URL logic stays at the top of `js/worlds.js` and `script.js` (production `https://api.boistanwrld.com`, local `http://localhost:4000`).
-- The homepage is `index.html` + `js/worlds.js` + `css/worlds.css` (live, despite the names); `classic.html` + `script.js` + `styles.css` is the older letters page, still linked.
+- The homepage is `index.html` + `js/worlds.js` + `css/site.css` (live, despite the names); `classic.html` + `script.js` + `styles.css` is the older letters page, still linked.
 - Event listeners cleaned up; no global leaks; DOM queries not repeated inside loops or animation frames.
 **Scope rules**: no merch/sales, no "worlds" framing, domain is boistanwrld.com.
 **Hygiene**: dead code, duplicated logic between `js/worlds.js` (live homepage) and `script.js` (classic page), unclear names, leftover `console.log` or debug code.
