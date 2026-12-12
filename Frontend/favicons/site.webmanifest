@@ -1,11 +1,11 @@
 {
   "name": "BOI ST#N",
   "short_name": "BOI ST#N",
-  "description": "The official cinematic music universe of BOI ST#N",
+  "description": "Afrobeats and Afro Soul from BOI ST#N. Every song is a letter.",
   "start_url": "/",
   "display": "standalone",
-  "theme_color": "#000000",
-  "background_color": "#000000",
+  "theme_color": "#0B0B0B",
+  "background_color": "#0B0B0B",
   "icons": [
     {
       "src": "/favicons/android-chrome-192x192.png",

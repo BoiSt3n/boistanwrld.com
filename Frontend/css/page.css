@@ -1,0 +1,51 @@
+/* Plain reading pages: privacy, terms, 404. Same palette and type as the homepage. */
+:root {
+  --charcoal: #0b0b0b;
+  --gold: #d4af37;
+  --off-white: #f5f5f5;
+  --grey: #a8a8a8;
+  --text-dim: rgba(245, 245, 245, 0.78);
+  --rule: rgba(245, 235, 210, 0.12);
+  --font: "Outfit", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; min-height: 100svh;
+  background: radial-gradient(70% 50% at 50% 0%, rgba(212,175,55,.08), transparent 70%), var(--charcoal);
+  color: var(--off-white); font-family: var(--font); font-weight: 300; line-height: 1.65;
+}
+a { color: var(--off-white); text-underline-offset: 3px; text-decoration-color: rgba(212,175,55,.6); }
+a:hover { color: var(--gold); }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+
+.page-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  max-width: 760px; margin: 0 auto; padding: 24px clamp(18px, 5vw, 32px);
+}
+.page-logo { font-weight: 700; letter-spacing: 0.04em; text-decoration: none; }
+.page-back { font-size: 0.9rem; text-decoration: none; color: var(--text-dim); }
+
+.page { max-width: 760px; margin: 0 auto; padding: 24px clamp(18px, 5vw, 32px) 80px; }
+.page-kicker { margin: 0 0 8px; font-size: 0.72rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold); font-weight: 400; }
+.page h1 { margin: 0 0 10px; font-size: clamp(2rem, 8vw, 3.2rem); line-height: 1.05; font-weight: 300; text-transform: uppercase; letter-spacing: 0.01em; }
+.page-meta { margin: 0 0 40px; color: var(--grey); font-size: 0.88rem; }
+.page h2 { margin: 40px 0 10px; padding-top: 22px; border-top: 1px solid var(--rule); font-size: 1.15rem; font-weight: 500; }
+.page p, .page li { color: var(--text-dim); }
+.page ul { padding-left: 1.2em; }
+.page li { margin: 6px 0; }
+.page strong { color: var(--off-white); font-weight: 500; }
+
+.page-foot { max-width: 760px; margin: 0 auto; padding: 0 clamp(18px, 5vw, 32px) 40px; color: var(--grey); font-size: 0.85rem; }
+.page-foot a { color: var(--grey); }
+
+/* 404 */
+.lost { min-height: 70svh; display: flex; flex-direction: column; justify-content: center; }
+.lost .page-meta { max-width: 32em; font-size: 1.05rem; color: var(--text-dim); }
+.lost-links { display: flex; flex-wrap: wrap; gap: 10px; }
+.lost-links a {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px;
+  border-radius: 4px; background: #15120e; text-decoration: none;
+}
+.lost-links a:first-child { background: var(--off-white); color: var(--charcoal); }
+.lost-links a:first-child:hover { background: var(--gold); }

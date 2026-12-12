@@ -7,6 +7,7 @@
 import { trackBoiEvent } from "./analytics.js";
 import { detectDeviceCapabilities } from "./ui-utils.js";
 import { createSound } from "./sound.js";
+import { createNav } from "./nav.js";
 
 const API_BASE =
   ["localhost", "127.0.0.1", "::1"].includes(location.hostname)
@@ -24,6 +25,10 @@ const sound = createSound({ button: document.getElementById("sound-btn"), reduce
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+// Header links, the sliding gold line and the full-screen menu (js/nav.js)
+const nav = createNav({ reduceMotion });
+const menuEl = document.getElementById("menu");
 
 /* ==========================================================================
    1. Intro — plays on every visit (brand rule). Tap, click or any key enters.
@@ -196,6 +201,7 @@ function setWorld(name) {
   rain.target = MOODS[name] || MOODS.home;
   worlds.forEach((w) => w.classList.toggle("is-active", w.dataset.world === name));
   $$("[data-go]").forEach((a) => a.classList.toggle("is-current", a.dataset.go === name));
+  nav.setCurrent(name);
   guide.dataset.characterState = `idle-${name}`;
   sound.setMood(name);
   if (name !== "videos") sound.duck(false);
@@ -222,19 +228,6 @@ $("#home").classList.add("is-active");
 /* ==========================================================================
    5. Navigation — the guide walks you into the next world
    ========================================================================== */
-const menu = $("#menu");
-const menuBtn = $("#menu-btn");
-function toggleMenu(open = menu.hidden) {
-  menu.hidden = !open;
-  menuBtn.setAttribute("aria-expanded", String(open));
-  body.classList.toggle("menu-open", open);
-  if (open) menu.querySelector("a")?.focus();
-}
-menuBtn.addEventListener("click", () => toggleMenu());
-addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !menu.hidden) { toggleMenu(false); menuBtn.focus(); }
-});
-
 let walkTimer;
 function walk() {
   if (reduceMotion) return;
@@ -245,10 +238,13 @@ function walk() {
   walkTimer = setTimeout(() => body.classList.remove("is-walking"), 1150);
 }
 
-function go(name) {
+async function go(name) {
   const target = name === "home" ? $("#home") : document.getElementById(name);
   if (!target) return;
-  if (!menu.hidden) toggleMenu(false);
+  // Close the menu first so the guide's walk isn't hidden behind it
+  const fromMenu = nav.isMenuOpen() || Boolean(menuEl.contains(document.activeElement));
+  if (nav.isMenuOpen()) await nav.closeMenu({ returnFocus: false });
+  else await nav.whenClosed();
   if (name !== current && name !== "join") {
     walk();
     sound.note(name);
@@ -257,6 +253,11 @@ function go(name) {
     sound.play("tap");
   }
   target.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+  if (fromMenu) {
+    // The link that was focused is gone with the menu; carry focus to where we landed
+    if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+    target.focus({ preventScroll: true });
+  }
   history.replaceState(null, "", name === "home" ? location.pathname : `#${name}`);
 }
 document.addEventListener("click", (e) => {

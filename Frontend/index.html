@@ -49,7 +49,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@100..900&display=swap" rel="stylesheet" />
 
   <link rel="preload" as="image" type="image/webp"
         href="Images/worlds/boistn-figure-700.webp"
@@ -92,7 +92,7 @@
   <header class="topbar">
     <a class="logo" href="#home" data-go="home" aria-label="BOI ST#N, back to the beginning">BOI ST#N</a>
 
-    <nav class="world-nav glass" aria-label="Main">
+    <nav class="world-nav" aria-label="Main">
       <a href="#music"   data-go="music">Music</a>
       <a href="#gallery" data-go="gallery">Gallery</a>
       <a href="#videos"  data-go="videos">Videos</a>
@@ -108,31 +108,46 @@
     </button>
 
     <a class="cta-pill" href="#join" data-go="join">
-      <span>Join the world</span>
+      <span>Get the letters</span>
       <span class="cta-dot" aria-hidden="true">
         <svg viewBox="0 0 16 16"><path d="M5 11 11 5M6 5h5v5" /></svg>
       </span>
     </a>
 
-    <button class="menu-btn glass" type="button" aria-expanded="false" aria-controls="menu" id="menu-btn">
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu" id="menu-btn">
       <span class="sr-only">Open the menu</span>
       <span class="menu-lines" aria-hidden="true"><i></i><i></i></span>
     </button>
     </div>
   </header>
 
-  <!-- Mobile menu -->
-  <div class="menu glass" id="menu" hidden>
-    <p class="menu-kicker">Every song is a letter</p>
-    <ol class="menu-list">
-      <li><a href="#music"   data-go="music"><b>01</b> Music <small>the letters</small></a></li>
-      <li><a href="#gallery" data-go="gallery"><b>02</b> Gallery <small>visual letters</small></a></li>
-      <li><a href="#videos"  data-go="videos"><b>03</b> Videos <small>the screening room</small></a></li>
-      <li><a href="#shows"   data-go="shows"><b>04</b> Shows <small>read aloud</small></a></li>
-      <li><a href="#letters" data-go="letters"><b>05</b> Letters &amp; Journal <small>letters from the night</small></a></li>
-      <li><a href="#about"   data-go="about"><b>06</b> About BOI ST#N <small>who's writing</small></a></li>
-    </ol>
-    <a class="cta-pill menu-cta" href="#join" data-go="join"><span>Join the world</span></a>
+  <!-- Mobile menu: full screen, opens from the menu button -->
+  <div class="menu" id="menu" role="dialog" aria-label="Menu" hidden>
+    <div class="menu-inner">
+      <div class="menu-main">
+        <p class="menu-kicker">Every song is a letter</p>
+        <ol class="menu-list">
+          <li style="--i:0"><a href="#music"   data-go="music"><b>01</b> Music <small>the letters</small></a></li>
+          <li style="--i:1"><a href="#gallery" data-go="gallery"><b>02</b> Gallery <small>visual letters</small></a></li>
+          <li style="--i:2"><a href="#videos"  data-go="videos"><b>03</b> Videos <small>the screening room</small></a></li>
+          <li style="--i:3"><a href="#shows"   data-go="shows"><b>04</b> Shows <small>read aloud</small></a></li>
+          <li style="--i:4"><a href="#letters" data-go="letters"><b>05</b> Letters &amp; Journal <small>letters from the night</small></a></li>
+          <li style="--i:5"><a href="#about"   data-go="about"><b>06</b> About BOI ST#N <small>who's writing</small></a></li>
+        </ol>
+        <div class="menu-foot" style="--i:6">
+          <a class="cta-pill menu-cta" href="#join" data-go="join"><span>Get the letters</span></a>
+          <nav class="menu-social" aria-label="Social">
+            <a href="https://www.instagram.com/lettersfromboistn" target="_blank" rel="noopener" data-track="SOCIAL_CLICK" data-platform="instagram">Instagram</a>
+            <a href="https://www.tiktok.com/@lettersfromboistn" target="_blank" rel="noopener" data-track="SOCIAL_CLICK" data-platform="tiktok">TikTok</a>
+            <a href="https://x.com/letterfroboistn" target="_blank" rel="noopener" data-track="SOCIAL_CLICK" data-platform="x">X</a>
+            <a href="https://www.youtube.com/@lettersfromboistn" target="_blank" rel="noopener" data-track="SOCIAL_CLICK" data-platform="youtube">YouTube</a>
+          </nav>
+        </div>
+      </div>
+      <figure class="menu-photo" aria-hidden="true">
+        <img src="Images/worlds/boistn-about-720.webp" width="720" height="1080" loading="lazy" decoding="async" alt="" />
+      </figure>
+    </div>
   </div>
 
   <main id="top">
@@ -280,7 +295,7 @@
           <li class="show-empty glass">
             <p class="eyebrow">No dates on the calendar yet</p>
             <h3>The next night is being planned</h3>
-            <p>Join the world and you will hear about it before anyone else.</p>
+            <p>Sign up and you will hear about it before anyone else.</p>
             <a class="arrow-link" href="#join" data-go="join">Get notified <span aria-hidden="true">→</span></a>
           </li>
         </ul>
@@ -369,7 +384,7 @@
     <!-- ============ JOIN + FOOTER ============ -->
     <section class="join" id="join" data-world="about" aria-labelledby="join-title">
       <div class="join-card glass">
-        <h2 id="join-title">Join the world</h2>
+        <h2 id="join-title">Get the letters first</h2>
         <p>New letters, first listens and show dates, straight to your inbox. No noise.</p>
         <form class="signup" data-tag="stn-world" novalidate>
           <label class="sr-only" for="join-email">Email address</label>
@@ -380,6 +395,7 @@
           </div>
           <p class="signup-status" role="status"></p>
         </form>
+        <p class="join-note">By joining you agree to the <a href="/privacy">privacy policy</a>. Unsubscribe any time.</p>
       </div>
       <footer class="footer">
         <nav aria-label="Social">
@@ -389,7 +405,7 @@
           <a href="https://www.youtube.com/@lettersfromboistn" target="_blank" rel="noopener" data-track="SOCIAL_CLICK" data-platform="youtube">YouTube</a>
           <a href="https://linktr.ee/lettersfromboi_stn" target="_blank" rel="noopener" data-track="SOCIAL_CLICK" data-platform="linktree">Linktree</a>
         </nav>
-        <p>© 2026 BOI ST#N · boistanwrld.com</p>
+        <p>© 2026 BOI ST#N · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>
       </footer>
     </section>
   </main>
