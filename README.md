@@ -12,8 +12,7 @@ Welcome to the official repository for the BOI ST#N website. This project consis
 │   ├── letters.json      # The 200 letters
 │   ├── Images/  favicons/
 │   └── sitemap.xml  robots.txt
-├── backend/              # Fastify API (deployed to Railway via Dockerfile)
-├── scripts/              # generate-sounds-v2.js (writes into Frontend/audio)
+├── backend/              # Old Fastify API, retired Dec 2026 (kept for reference)
 ├── .agent/               # Antigravity rules and workflows
 └── screenshots/          # Design previews
 ```
