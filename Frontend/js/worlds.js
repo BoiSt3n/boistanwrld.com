@@ -739,8 +739,7 @@ if (finePointer) {
     if (ph && !ph.contains(e.relatedTarget)) sound.play("colour");
   });
 }
-// With motion on, visitors paint the colour in with the character instead (hero.js)
-if (!finePointer && reduceMotion && "IntersectionObserver" in window) {
+if (!finePointer && "IntersectionObserver" in window) {
   const colourIO = new IntersectionObserver((entries) => {
     for (const e of entries) {
       if (e.isIntersecting && !e.target.classList.contains("is-colour")) sound.play("colour");

@@ -47,23 +47,7 @@ async function sendLetter(){
  prop=now=>{const e=Math.min(1,(now-t1)/900),f=1-(1-e)**3;const px=ax+(bx-ax)*f,py=ay+(by-ay)*f-Math.sin(f*Math.PI)*90;el.style.transform=`translate(${px}px,${py}px) translate(-50%,-50%) rotate(${(1-f)*-6}rad) scale(${.15+.85*f})`;if(e<1&&Math.random()<.5)burst(px,py,1)};
  await wait(1100);el.classList.add('open');zap={x:bx,y:by,l:.35};await wait(450);
  burst(bx,by,40);$('#letter-next').click();prop=null;el.classList.add('gone');await wait(500);el.remove()}
-// GALLERY: wherever he passes, the photo turns to colour
-const paint=new WeakMap();
-function brush(px,py){for(const f of $$('#gallery .shot:not(.shot-solo):not(.shot-filter), .hero-photo')){
- if(f.classList.contains('is-colour'))continue;const img=f.querySelector('.shot-c');if(!img)continue;const r=f.getBoundingClientRect();
- if(px<r.left||px>r.right||py<r.top||py>r.bottom)continue;const lx=px-r.left,ly=py-r.top;
- let q=paint.get(f);if(!q)paint.set(f,q={d:[],cells:new Set(),x:-99,y:-99});if(Math.hypot(lx-q.x,ly-q.y)<14)return;q.x=lx;q.y=ly;
- const R=r.width*.24;q.d.push(`radial-gradient(circle at ${lx|0}px ${ly|0}px,#000 ${R*.6|0}px,transparent ${R|0}px)`);
- for(let i=0;i<5;i++)for(let j=0;j<7;j++)if(Math.hypot((i+.5)*r.width/5-lx,(j+.5)*r.height/7-ly)<R)q.cells.add(i*7+j);
- img.style.transition='none';img.style.opacity=1;img.style.maskImage=img.style.webkitMaskImage=q.d.join(',');burst(px,py,3);
- if(q.cells.size>22){img.removeAttribute('style');f.classList.add('is-colour');paint.delete(f);burst(r.left+r.width/2,r.top+r.height/2,45)}}}
-async function paintOne(){
- const el=$$('#gallery .shot:not(.shot-solo):not(.shot-filter)').filter(seen).find(f=>!f.classList.contains('is-colour')&&mid(f)[1]>60&&mid(f)[1]<H-40);
- if(!el){$$('#gallery .shot.is-colour').filter(seen).forEach(f=>f.classList.remove('is-colour'));return}
- const r=el.getBoundingClientRect(),off=s*.11;
- for(let i=0;i<8&&!el.classList.contains('is-colour');i++){fly(i%2?r.right-r.width*.15:r.left+r.width*.15,r.top+r.height*(.1+i*.12)+off);await wait(330)}
- if(!el.classList.contains('is-colour')){const img=el.querySelector('.shot-c');img.removeAttribute('style');el.classList.add('is-colour');paint.delete(el)}}
-const tricks={home:stealHash,letters:sendLetter,gallery:paintOne};
+const tricks={home:stealHash,letters:sendLetter};
 // what he does when tapped
 async function act(){
  if(busy)return;const trick=calm?null:tricks[sec];if(calm&&sec==='letters')$('#letter-next').click();
@@ -107,7 +91,7 @@ function frame(now){
   x+=vx*k;y+=vy*k;
   if(x<s*.3){x=s*.3;vx=Math.abs(vx)*.8;burst(0,y,10)}if(x>W-s*.3){x=W-s*.3;vx=-Math.abs(vx)*.8;burst(W,y,10)}
   if(inSite&&y<s*.4){y=s*.4;vy=Math.abs(vy)*.8}if(inSite&&y>H-s*.35){y=H-s*.35;vy=-Math.abs(vy)*.8}}
- if(prop)prop(now);if(sec==='gallery'&&(held||busy))brush(x,y-s*.11);
+ if(prop)prop(now);
  s+=(ts-s)*.07*k;spin*=Math.pow(.9,k);
  const lean=Math.max(-.5,Math.min(.5,vx*.028));rot+=(lean-rot)*.12*k;
  const dn=dance>now,ang=rot+(calm?0:spin+(dn?Math.sin(t*12)*.16:0)+(sleep?.35:0));
