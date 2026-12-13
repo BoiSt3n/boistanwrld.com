@@ -10,20 +10,39 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/page.css" />
+  <link rel="stylesheet" href="/css/404.css" />
 </head>
 <body>
-  <header class="page-top">
-    <a class="page-logo" href="/">BOI ST#N</a>
-  </header>
-  <main class="page lost">
-    <p class="page-kicker">404</p>
-    <h1>This letter never arrived</h1>
-    <p class="page-meta">The page you were looking for isn't here. It may have moved, or the link was mistyped.</p>
-    <div class="lost-links">
-      <a href="/">Back to the homepage</a>
-      <a href="/#letters">Read the letters</a>
+  <main class="lost">
+    <a class="logo" href="/">BOI ST#N</a>
+
+    <!-- Phones and upright tablets -->
+    <div class="record">
+      <div class="deck" role="img" aria-label="A spinning record labelled 404">
+        <div class="disc"><div class="label"><strong>404</strong><small>BOI ST#N</small></div></div>
+        <div class="shine"></div>
+      </div>
+      <div>
+        <h1>This one skipped</h1>
+        <p>There's no track at this address. Pick another and keep listening.</p>
+        <div class="actions"><a href="/">Back to home</a><a href="/#music">Go to Music</a></div>
+      </div>
+    </div>
+
+    <!-- Laptops and landscape screens -->
+    <div class="letter">
+      <h1>This letter never arrived</h1>
+      <p>The page moved, or the link was mistyped.</p>
+      <div class="actions"><a href="/">Back to home</a><a href="/#letters">Read the letters</a></div>
+    </div>
+    <div class="art">
+      <span>404</span>
+      <picture>
+        <source media="(min-width: 760px) and (min-aspect-ratio: 1/1)" srcset="/Images/404-portrait.webp" />
+        <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="BOI ST#N leaning back in a chair, one hand over his face" />
+      </picture>
     </div>
   </main>
+  <div class="grain" aria-hidden="true"></div>
 </body>
 </html>
