@@ -41,6 +41,7 @@
         <button type="button" data-tab="letters" aria-current="page">Letters</button>
         <button type="button" data-tab="categories">Categories</button>
         <button type="button" data-tab="subscribers">Subscribers</button>
+        <button type="button" data-tab="mailings">Mailings</button>
       </nav>
 
       <section data-panel="letters">
@@ -110,6 +111,53 @@
         <p class="count" id="subscriber-count"></p>
         <button type="button" class="link" id="export-csv">Download as CSV</button>
         <ul class="list" id="subscriber-list"></ul>
+      </section>
+
+      <section data-panel="mailings" hidden>
+        <h1>Mailings</h1>
+        <button type="button" class="primary" id="new-mailing">Write a mailing</button>
+        <p class="count" id="mailing-count"></p>
+        <ul class="list" id="mailing-list"></ul>
+      </section>
+
+      <section data-panel="mailing-editor" hidden>
+        <button type="button" class="link" id="mailing-back">← All mailings</button>
+        <h1 id="mailing-title">New mailing</h1>
+        <form id="mailing-form">
+          <fieldset id="mailing-fields">
+          <label>Subject<input name="subject" maxlength="150" required /></label>
+          <label>Message<textarea name="body" rows="10" maxlength="20000" required></textarea></label>
+          <label>Who gets it<select name="audience">
+            <option value="all">Everyone on the list</option>
+            <option value="letters">People who want letters</option>
+            <option value="music">People who want music news</option>
+            <option value="shows">People who want show dates</option>
+            <option value="general">People who want general news</option>
+          </select></label>
+          <label>Button text (optional)<input name="button_label" maxlength="40" placeholder="Listen now" /></label>
+          <label>Button link (optional)<input name="button_url" type="url" inputmode="url" maxlength="500" placeholder="https://" /></label>
+
+          <div class="mail-preview" role="region" aria-label="Email preview">
+            <p class="mail-subject" id="mail-preview-subject"></p>
+            <div class="mail-body">
+              <p class="mail-brand">BOI ST#N</p>
+              <div id="mail-preview-body"></div>
+              <p class="mail-button" id="mail-preview-button" hidden></p>
+              <p class="mail-sign">— BOI ST#N</p>
+              <p class="mail-foot">You're getting this because you signed up at boistanwrld.com. Unsubscribe</p>
+            </div>
+          </div>
+
+          <p class="state" id="mailing-state" role="status"></p>
+          <div class="actions">
+            <button type="button" class="primary" id="mailing-send" data-draft>Send</button>
+            <button type="button" id="mailing-test" data-draft>Send a test to me</button>
+            <button type="button" id="mailing-save" data-draft>Save draft</button>
+            <button type="button" class="primary" id="mailing-continue" hidden>Continue sending</button>
+            <button type="button" class="danger" id="mailing-delete" data-draft>Delete draft</button>
+          </div>
+          </fieldset>
+        </form>
       </section>
     </section>
   </main>
