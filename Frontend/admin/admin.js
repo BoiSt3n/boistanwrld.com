@@ -388,7 +388,7 @@ async function saveMailing() {
 async function sendCall(action) {
   const res = await fetch("/api/admin/mailing", {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${await token()}` },
+    headers: { "Content-Type": "application/json", "X-Admin-Token": await token() },
     body: JSON.stringify({ id: mailing.id, action }),
   });
   const data = await res.json().catch(() => ({}));
@@ -400,7 +400,7 @@ async function sendCall(action) {
     incomplete: "The mailing is missing a subject, a message or a valid button link.",
     already_sent: "This mailing has already been sent.",
     busy: "This mailing is already sending. Give it a minute, then check again.",
-  }[data.error] || "That didn't go through. Nothing was sent. Try again in a moment.");
+  }[data.error] || `That didn't go through. Nothing was sent. (Code ${res.status}${data.error ? `: ${data.error}` : ""})`);
 }
 
 async function testMailing() {

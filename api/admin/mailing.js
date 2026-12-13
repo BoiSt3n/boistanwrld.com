@@ -1,16 +1,22 @@
 // Sends a mailing from /admin. Admin only: every request must carry a signed-in admin's token.
+// The admin's Supabase session token comes in the X-Admin-Token header.
 //   POST { id, action: "test" }  one copy to the admin's own inbox, marked [Test]
 //   POST { id, action: "send" }  to everyone still due it; call again to continue a paused one
 import { allow, db, env, hash, isUuid, json } from "../_lib/core.js";
 import { mailingEmail, sendBatch } from "../_lib/email.js";
+
+const refuse = (error, status) => {
+  console.warn(`mailing: refused ${status} ${error}`);
+  return json({ error }, status);
+};
 
 const BATCH = 25;               // small enough to fit what is left of a free-plan day
 const TIME_BUDGET_MS = 240_000; // stop starting new batches well before the function's limit
 
 /** The signed-in admin behind this request, or null. */
 async function adminFrom(request) {
-  const auth = request.headers.get("authorization") || "";
-  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  // Its own header, not Authorization: Vercel's preview protection claims that one.
+  const token = request.headers.get("x-admin-token") || "";
   if (!token || token.length > 4000) return null;
   const res = await fetch(`${env("SUPABASE_URL")}/auth/v1/user`, {
     headers: { apikey: env("SUPABASE_PUBLISHABLE_KEY"), Authorization: `Bearer ${token}` },
@@ -87,25 +93,26 @@ async function send(mailing) {
 
 export async function POST(request) {
   if (!env("RESEND_API_KEY") || !env("EMAIL_FROM") || !env("SITE_URL") || !env("SUPABASE_PUBLISHABLE_KEY")) {
-    return json({ error: "unavailable" }, 503);
+    const missing = ["RESEND_API_KEY", "EMAIL_FROM", "SITE_URL", "SUPABASE_PUBLISHABLE_KEY"].filter((k) => !env(k));
+    return refuse(`unavailable (missing ${missing.join(", ")})`, 503);
   }
   let input;
   try {
     const raw = await request.text();
-    if (raw.length > 500) return json({ error: "invalid" }, 413);
+    if (raw.length > 500) return refuse("invalid", 413);
     input = JSON.parse(raw);
   } catch {
-    return json({ error: "invalid" }, 400);
+    return refuse("invalid", 400);
   }
-  if (!isUuid(input?.id) || !["test", "send"].includes(input?.action)) return json({ error: "invalid" }, 400);
+  if (!isUuid(input?.id) || !["test", "send"].includes(input?.action)) return refuse("invalid", 400);
 
   try {
     const admin = await adminFrom(request);
-    if (!admin) return json({ error: "unauthorized" }, 401);
+    if (!admin) return refuse("unauthorized", 401);
 
     const [mailing] = await db(`mailings?id=eq.${input.id}&select=${MAILING_COLUMNS}`);
-    if (!mailing) return json({ error: "not_found" }, 404);
-    if (!valid(mailing)) return json({ error: "incomplete" }, 400);
+    if (!mailing) return refuse("not_found", 404);
+    if (!valid(mailing)) return refuse("incomplete", 400);
 
     return input.action === "test" ? await sendTest(mailing, admin) : await send(mailing);
   } catch (err) {

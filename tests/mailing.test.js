@@ -65,7 +65,7 @@ globalThis.fetch = async (url, init = {}) => {
 const post = (body, token = "good") =>
   mailing.POST(new Request("https://site.test/api/admin/mailing", {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    headers: { "Content-Type": "application/json", ...(token ? { "X-Admin-Token": token } : {}) },
     body: JSON.stringify(body),
   }));
 const sentTo = () => batches.flat().map((e) => e.to[0]);
