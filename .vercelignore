@@ -1,5 +1,5 @@
 # Vercel serves the static site in Frontend/ and the functions in api/.
-# The old API in backend/ still runs on Railway until it is retired.
+# backend/ is the retired Railway API (kept in git for reference, never deployed).
 # Leading slashes = root folders only (Frontend/audio, Frontend/Images etc. still deploy).
 /backend/
 /scripts/

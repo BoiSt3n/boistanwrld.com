@@ -21,9 +21,12 @@ const TOP_LEVEL_FIELDS = new Set([
   "meta",
 ]);
 
+function deviceType() {
+  if (!matchMedia("(pointer: coarse)").matches) return "desktop";
+  return Math.min(screen.width, screen.height) < 600 ? "phone" : "tablet";
+}
+
 export function trackBoiEvent(nameOrPayload, params = {}) {
-  // `??` not `||`: in production BOI_API_BASE_URL is "" (same origin).
-  const API_BASE_URL = window.BOI_API_BASE_URL ?? "http://localhost:4000";
   const raw =
     typeof nameOrPayload === "string"
       ? { type: nameOrPayload, ...params }
@@ -39,6 +42,8 @@ export function trackBoiEvent(nameOrPayload, params = {}) {
   if (Object.keys(extra).length) {
     payload.meta = { ...(payload.meta || {}), ...extra };
   }
+  // Phone, tablet or computer: the only device detail the privacy page allows.
+  payload.meta = { ...(payload.meta || {}), device: deviceType() };
 
   const body = JSON.stringify({
     path: window.location.pathname + window.location.hash,
@@ -46,10 +51,9 @@ export function trackBoiEvent(nameOrPayload, params = {}) {
     ...payload,
   });
 
-  const url = `${API_BASE_URL}/api/analytics/event`;
+  const url = "/api/analytics/event"; // same-origin Vercel function
 
-  // sendBeacon sends the body as text/plain; the backend's analytics routes
-  // accept text/plain and parse it as JSON. Fall back to fetch if the
+  // sendBeacon sends the body as text/plain; the function parses it as JSON. Fall back to fetch if the
   // browser refuses to queue the beacon.
   if (navigator.sendBeacon && navigator.sendBeacon(url, body)) {
     return;

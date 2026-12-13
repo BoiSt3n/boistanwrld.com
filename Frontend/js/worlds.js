@@ -8,12 +8,6 @@ import { trackBoiEvent } from "./analytics.js";
 import { detectDeviceCapabilities } from "./ui-utils.js";
 import { createSound } from "./sound.js";
 
-const API_BASE =
-  ["localhost", "127.0.0.1", "::1"].includes(location.hostname)
-    ? "http://localhost:4000"
-    : "https://api.boistanwrld.com";
-window.BOI_API_BASE_URL ??= API_BASE;
-
 const body = document.body;
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const device = detectDeviceCapabilities();
@@ -606,20 +600,10 @@ $$("form.signup").forEach((form) => {
 });
 
 /* ==========================================================================
-   8. Live content from the API (falls back to what's already in the HTML)
+   8. Releases, shows and videos
+   The page ships with this content in the HTML. The render functions below are
+   kept for when shows, videos and releases can be edited in /admin.
    ========================================================================== */
-async function getJson(path) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 5000);
-  try {
-    const res = await fetch(`${API_BASE}${path}`, { signal: ctrl.signal, credentials: "omit" });
-    return res.ok ? await res.json() : null;
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
-}
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
@@ -748,21 +732,6 @@ function renderVideos(videos) {
     })
   );
 }
-
-async function loadLive() {
-  const [home, videos] = await Promise.all([getJson("/api/public/home"), getJson("/api/public/videos?limit=4")]);
-  if (home) {
-    renderReleases(home.releases, home.featuredRelease);
-    renderEvents(home.upcomingEvents);
-    const f = home.featuredRelease;
-    if (f?.title) {
-      $("#now-title").textContent = f.title;
-    }
-  }
-  if (videos) renderVideos(videos.data);
-}
-// Don't compete with the hero for bandwidth
-("requestIdleCallback" in window ? requestIdleCallback : setTimeout)(loadLive, { timeout: 2500 });
 
 /* ==========================================================================
    9. Afro Unsaid effects (approved mockups, Dec 2026)
@@ -907,7 +876,7 @@ if (layers && !reduceMotion && device.category !== "low") {
 /* ==========================================================================
    10. Analytics
    ========================================================================== */
-trackBoiEvent({ type: "PAGE_VIEW", meta: { page: "home", device: device.category } });
+trackBoiEvent({ type: "PAGE_VIEW", meta: { page: "home" } });
 document.addEventListener("click", (e) => {
   const a = e.target.closest("[data-track]");
   if (a) trackBoiEvent({ type: a.dataset.track, meta: { platform: a.dataset.platform } });

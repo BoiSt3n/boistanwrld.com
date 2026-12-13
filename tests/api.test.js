@@ -6,6 +6,7 @@ import * as subscribe from "../api/subscribe.js";
 import * as confirm from "../api/confirm.js";
 import * as unsubscribe from "../api/unsubscribe.js";
 import * as config from "../api/config.js";
+import * as analytics from "../api/analytics/event.js";
 
 let people, sent, calls, resendStatus, limited;
 
@@ -29,6 +30,7 @@ globalThis.fetch = async (url, init = {}) => {
     return Response.json({}, { status: resendStatus });
   }
   if (u.pathname.endsWith("/rpc/rate_hit")) return Response.json(!limited);
+  if (u.pathname.endsWith("/site_events")) return new Response(null, { status: 201 });
   if (u.pathname.endsWith("/letters")) {
     return Response.json([{ number: 201, title: null, body: "<b>x</b>", category: "love", featured: false, letter_categories: { name: "Love" } }]);
   }
@@ -119,4 +121,37 @@ test("bad tokens are refused without touching the database", async () => {
 
 test("config: never exposes the secret key", async () => {
   assert.deepEqual(await config.GET().json(), { url: "https://db.test", key: "sb_publishable_x" });
+});
+
+const track = (payload, headers = {}) =>
+  analytics.POST(new Request("https://boistanwrld.com/api/analytics/event", {
+    method: "POST", headers: { "Content-Type": "text/plain", "x-forwarded-for": "1.2.3.4", ...headers },
+    body: typeof payload === "string" ? payload : JSON.stringify(payload),
+  }));
+const stored = () => calls.filter((c) => c.u.pathname.endsWith("/site_events")).map((c) => c.body);
+
+test("analytics: keeps only what the privacy page lists", async () => {
+  const res = await track({
+    type: "STREAM_CLICK", path: "/#music", referrer: "https://www.instagram.com/p/abc",
+    entity: "Release", entityId: 7, sessionId: "s1", visitorHash: "v1",
+    meta: { platform: "spotify", device: "phone", nested: { a: 1 }, "bad key": "x" },
+  }, { "x-vercel-ip-country": "NG" });
+  assert.equal(res.status, 204);
+  assert.deepEqual(stored(), [{
+    type: "STREAM_CLICK", path: "/#music", referrer: "instagram.com", device: "phone",
+    country: "NG", entity: "Release", entity_id: "7", meta: { platform: "spotify" },
+  }]);
+  assert.ok(!JSON.stringify(stored()).includes("1.2.3.4"));
+});
+
+test("analytics: ignores junk, unknown events, own-site referrers and floods", async () => {
+  for (const bad of ["not json", { type: "DROP_TABLE" }, "x".repeat(3000)]) {
+    assert.equal((await track(bad)).status, 204);
+  }
+  assert.equal(stored().length, 0);
+  await track({ type: "PAGE_VIEW", referrer: "https://boistanwrld.com/privacy", meta: { device: "fridge" } });
+  assert.deepEqual([stored()[0].referrer, stored()[0].device], [null, null]);
+  limited = true;
+  await track({ type: "PAGE_VIEW" });
+  assert.equal(stored().length, 1);
 });
