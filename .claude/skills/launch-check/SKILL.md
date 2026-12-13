@@ -46,7 +46,7 @@ Run every check below against the repo (and the live preview URL if Stanley give
 
 ## 7. Scope
 - [ ] No merch, shop, cart, checkout or membership tiers anywhere in the frontend or backend.
-- [ ] No "worlds" framing in visible copy (headings, buttons, meta tags, e.g. "Join the world"). The file names `js/worlds.js`/`css/worlds.css` power the live homepage, so leave them.
+- [ ] No "worlds" framing in visible copy (headings, buttons, meta tags, e.g. "Join the world"). The file names `js/worlds.js` and `css/site.css` power the live homepage, so leave them.
 
 ## Report format
 One table per group: Item | ✅ Pass / ❌ Fail / ⚠️ Needs check | Evidence (file:line or command output). Finish with "Blocking launch" (the fails) and "Nice to have".

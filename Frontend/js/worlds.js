@@ -7,7 +7,6 @@
 import { trackBoiEvent } from "./analytics.js";
 import { detectDeviceCapabilities } from "./ui-utils.js";
 import { createSound } from "./sound.js";
-import { createNav } from "./nav.js";
 
 const API_BASE =
   ["localhost", "127.0.0.1", "::1"].includes(location.hostname)
@@ -21,14 +20,10 @@ const device = detectDeviceCapabilities();
 body.classList.add(`device-${device.category}`);
 
 // Sound: off until the visitor turns it on (header button)
-const sound = createSound({ button: document.getElementById("sound-btn"), reduceMotion });
+const sound = createSound({ button: document.getElementById("sound-btn"), reduceMotion, lite: device.category === "low" });
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
-
-// Header links, the sliding gold line and the full-screen menu (js/nav.js)
-const nav = createNav({ reduceMotion });
-const menuEl = document.getElementById("menu");
 
 /* ==========================================================================
    1. Intro — plays on every visit (brand rule). Tap, click or any key enters.
@@ -200,16 +195,29 @@ function setWorld(name) {
   body.dataset.world = name;
   rain.target = MOODS[name] || MOODS.home;
   worlds.forEach((w) => w.classList.toggle("is-active", w.dataset.world === name));
-  $$("[data-go]").forEach((a) => a.classList.toggle("is-current", a.dataset.go === name));
-  nav.setCurrent(name);
+  $$("[data-go]").forEach((a) => {
+    const on = a.dataset.go === name;
+    a.classList.toggle("is-current", on);
+    if (a.closest(".nav, .menu")) on ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current");
+  });
   guide.dataset.characterState = `idle-${name}`;
   sound.setMood(name);
   if (name !== "videos") sound.duck(false);
   body.classList.toggle("past-hero", name !== "home");
+  if (name === "shows" && !flapsHeard && sound.isOn()) {
+    flapsHeard = true;
+    sound.play("flaps", $$("#shows .flap-t").length);
+  }
+  if (name === "letters" && !lettersSeen) {
+    lettersSeen = true;
+    writeLetterText($("#letter-text").textContent);
+  }
   const i = WORLD_ORDER.indexOf(name);
   const total = WORLD_ORDER.length - 1;
-  $("#progress-count").textContent = `${String(i).padStart(2, "0")} / ${String(total).padStart(2, "0")}`;
-  $("#progress-fill").style.width = `${(i / total) * 100}%`;
+  const count = $("#progress-count");
+  if (count) count.textContent = `${String(i).padStart(2, "0")} / ${String(total).padStart(2, "0")}`;
+  const fill = $("#progress-fill");
+  if (fill) fill.style.width = `${(i / total) * 100}%`;
   if (reduceMotion) {
     rain.cur = { ...rain.target, c: [...rain.target.c] };
     drawRain(performance.now());
@@ -228,6 +236,22 @@ $("#home").classList.add("is-active");
 /* ==========================================================================
    5. Navigation — the guide walks you into the next world
    ========================================================================== */
+const menu = $("#menu");
+const menuBtn = $("#menu-btn");
+function toggleMenu(open = menu.hidden) {
+  menu.hidden = !open;
+  menuBtn.setAttribute("aria-expanded", String(open));
+  body.classList.toggle("menu-open", open);
+  // Keep keyboard focus inside the open menu
+  $("main").inert = open;
+  guide.inert = open;
+  if (open) menu.querySelector("a")?.focus();
+}
+menuBtn.addEventListener("click", () => toggleMenu());
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !menu.hidden) { toggleMenu(false); menuBtn.focus(); }
+});
+
 let walkTimer;
 function walk() {
   if (reduceMotion) return;
@@ -238,13 +262,10 @@ function walk() {
   walkTimer = setTimeout(() => body.classList.remove("is-walking"), 1150);
 }
 
-async function go(name) {
+function go(name) {
   const target = name === "home" ? $("#home") : document.getElementById(name);
   if (!target) return;
-  // Close the menu first so the guide's walk isn't hidden behind it
-  const fromMenu = nav.isMenuOpen() || Boolean(menuEl.contains(document.activeElement));
-  if (nav.isMenuOpen()) await nav.closeMenu({ returnFocus: false });
-  else await nav.whenClosed();
+  if (!menu.hidden) toggleMenu(false);
   if (name !== current && name !== "join") {
     walk();
     sound.note(name);
@@ -253,16 +274,11 @@ async function go(name) {
     sound.play("tap");
   }
   target.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
-  if (fromMenu) {
-    // The link that was focused is gone with the menu; carry focus to where we landed
-    if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
-    target.focus({ preventScroll: true });
-  }
   history.replaceState(null, "", name === "home" ? location.pathname : `#${name}`);
 }
 document.addEventListener("click", (e) => {
   const el = e.target.closest("a, button");
-  if (!el || el.closest("[data-go], #sound-btn, #guide, #letter-next, #letter-share, #letter-prev, #letter-fwd, #archive-toggle, #archive-more, .archive-item, .theme, form")) return;
+  if (!el || el.closest("[data-go], #sound-btn, #guide, #letter-next, #letter-share, #letter-prev, #letter-fwd, #archive-toggle, #archive-more, .archive-item, .theme, form, .sl, .pan")) return;
   sound.play("tap");
 });
 document.addEventListener("click", (e) => {
@@ -306,6 +322,25 @@ function updateCount() {
   $("#letter-count").textContent = i < 0 ? `${list.length}${label}` : `${i + 1} of ${list.length}${label}`;
 }
 
+// The words surface one at a time (Afro Unsaid: nothing is said all at once)
+let lettersSeen = false;
+let flapsHeard = false;
+function writeLetterText(text) {
+  const q = $("#letter-text");
+  if (reduceMotion || !lettersSeen) { q.textContent = text; return; }
+  sound.play("breath");
+  const parts = text.split(/(\s+)/);
+  let i = 0;
+  q.replaceChildren(...parts.map((part) => {
+    if (/^\s+$/.test(part) || !part) return document.createTextNode(part);
+    const w = document.createElement("span");
+    w.className = "w";
+    w.style.setProperty("--i", String(Math.min(i++, 40)));
+    w.textContent = part;
+    return w;
+  }));
+}
+
 function showLetter(next, { animate = true, dir = 1 } = {}) {
   if (!next) return;
   shown = next;
@@ -314,7 +349,7 @@ function showLetter(next, { animate = true, dir = 1 } = {}) {
   const swap = () => {
     $("#letter-no").textContent = `Letter No. ${next.id}`;
     $("#letter-theme").textContent = next.theme;
-    $("#letter-text").textContent = next.letter;
+    writeLetterText(next.letter);
     updateCount();
     renderArchive();
   };
@@ -474,7 +509,7 @@ $("#letters").addEventListener("keydown", (e) => {
   if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
 });
 $("#letter-share").addEventListener("click", async () => {
-  const text = `"${$("#letter-text").textContent}" — BOI ST#N`;
+  const text = `"${$("#letter-text").textContent}" — BOI ST#N @letterfroboistn`;
   const url = `https://boistanwrld.com/#letter-${shown?.id ?? 1}`;
   try {
     if (navigator.share) await navigator.share({ text, url });
@@ -580,30 +615,40 @@ const safeUrl = (u) => {
   catch { return null; }
 };
 
-function renderReleases(releases) {
+function renderReleases(releases, featured) {
   if (!Array.isArray(releases) || !releases.length) return;
-  const grid = $("#release-grid");
-  grid.replaceChildren(
-    ...releases.slice(0, 4).map((r, i) => {
-      const card = el("article", "release glass");
-      const art = el("div", `release-art ${i % 2 ? "art-night" : "art-gold"}`);
-      const cover = safeUrl(r.coverAsset?.secureUrl || r.coverAsset?.url);
-      if (cover) {
+  const wall = $("#release-grid");
+  wall.replaceChildren(
+    ...releases.slice(0, 8).map((r, i) => {
+      const rec = el("div", "record");
+      const link = safeUrl(r.streamUrl || r.spotifyUrl || r.links?.spotify) || "https://open.spotify.com/artist/65RvO7oWFGwEVzHTJmcHeg";
+      const sl = el("a", "sl");
+      sl.href = link; sl.target = "_blank"; sl.rel = "noopener";
+      sl.dataset.track = "STREAM_CLICK"; sl.dataset.platform = "spotify";
+      sl.setAttribute("aria-label", `Listen to ${r.title}`);
+      const cover = el("span", `cover ${i % 2 ? "art-night" : "art-gold"}`);
+      const art = safeUrl(r.coverAsset?.secureUrl || r.coverAsset?.url);
+      if (art) {
         const img = el("img");
-        img.src = cover; img.alt = r.coverAsset?.alt || `${r.title} cover art`;
-        img.loading = "lazy"; img.decoding = "async";
-        art.append(img);
+        img.src = art; img.alt = ""; img.loading = "lazy"; img.decoding = "async";
+        cover.append(img);
       } else {
-        art.append(el("span", null, (r.title || "").slice(0, 2).toUpperCase()));
+        cover.append(el("span", "cover-mark", (r.title || "").slice(0, 2).toUpperCase()));
       }
-      const bodyEl = el("div", "release-body");
-      if (r.subtitle) bodyEl.append(el("p", "eyebrow", r.subtitle));
-      bodyEl.append(el("h3", null, r.title));
-      if (r.description) bodyEl.append(el("p", null, r.description));
-      card.append(art, bodyEl);
-      return card;
+      sl.append(el("span", "disc"), cover);
+      rec.append(sl, el("p", "rec-title", r.title));
+      if (r.subtitle) rec.append(el("p", "rec-meta", r.subtitle));
+      return rec;
     })
   );
+  watchRecords();
+  const f = featured?.title ? featured : releases[0];
+  if (f?.title) {
+    $("#feature-title").textContent = f.title;
+    $("#feature-mark").textContent = f.title.slice(0, 2).toUpperCase();
+    if (f.subtitle) $("#feature-sub").textContent = f.subtitle;
+    if (f.description) $("#feature-desc").textContent = f.description;
+  }
 }
 
 function renderEvents(events) {
@@ -611,22 +656,31 @@ function renderEvents(events) {
   const list = $("#show-list");
   list.replaceChildren(
     ...events.map((ev) => {
-      const li = el("li", "show glass");
+      const row = el("div", "board-row");
+      row.setAttribute("role", "row");
       const d = new Date(ev.startsAt);
-      const date = el("div", "show-date");
-      date.append(el("b", null, d.toLocaleDateString("en-GB", { day: "2-digit" })), el("span", null, d.toLocaleDateString("en-GB", { month: "short" })));
-      const info = el("div");
-      info.append(el("h3", null, ev.title), el("p", null, [ev.venue, ev.city, ev.country].filter(Boolean).join(" · ")));
-      li.append(date, info);
+      const when = `${d.toLocaleDateString("en-GB", { day: "2-digit" })} ${d.toLocaleDateString("en-GB", { month: "short" })}`.toUpperCase();
+      const date = el("span");
+      date.setAttribute("role", "cell");
+      date.setAttribute("aria-label", d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }));
+      flapify(date, when);
+      const city = el("span");
+      city.setAttribute("role", "cell");
+      city.setAttribute("aria-label", ev.city || "");
+      flapify(city, (ev.city || "").toUpperCase().slice(0, 10));
+      const venue = el("span", "board-note", [ev.title, ev.venue, ev.country].filter(Boolean).join(" · "));
+      venue.setAttribute("role", "cell");
+      const tix = el("span");
+      tix.setAttribute("role", "cell");
+      row.append(date, city, venue, tix);
       const url = safeUrl(ev.ticketUrl);
       if (url) {
-        const a = el("a", "arrow-link", ev.status === "SOLD_OUT" ? "Sold out" : "Tickets ");
+        const a = el("a", "board-tix", ev.status === "SOLD_OUT" ? "Sold out" : "Get tickets");
         a.href = url; a.target = "_blank"; a.rel = "noopener";
-        if (ev.status !== "SOLD_OUT") a.append(el("span", null, "→"));
         a.addEventListener("click", () => trackBoiEvent({ type: "EVENT_INTEREST", entity: "Event", entityId: ev.id }));
-        li.append(a);
+        tix.append(a);
       }
-      return li;
+      return row;
     })
   );
 }
@@ -638,36 +692,43 @@ function youtubeId(url) {
 function renderVideos(videos) {
   if (!Array.isArray(videos) || !videos.length) return;
   const list = $("#video-list");
+  const playIcon = () => {
+    const span = el("span", "pan-play");
+    span.innerHTML = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14"><path d="M3 1l10 6-10 6z"/></svg>';
+    return span;
+  };
   list.replaceChildren(
-    ...videos.slice(0, 2).map((v) => {
-      const card = el("article", "screen glass");
+    ...videos.slice(0, 5).map((v) => {
       const id = youtubeId(v.embedUrl);
-      const frame = el(id ? "button" : "div", "screen-frame");
+      const pan = el(id ? "button" : "div", "pan");
       if (id) {
-        frame.type = "button";
-        frame.setAttribute("aria-label", `Play ${v.title}`);
+        pan.type = "button";
+        pan.setAttribute("aria-label", `Play ${v.title}`);
         const img = el("img");
         img.src = `https://img.youtube.com/vi/${id}/hqdefault.jpg`; img.alt = ""; img.loading = "lazy";
-        frame.append(img, el("span", "play", "▶"));
+        pan.append(img);
+      }
+      const copy = el("span", "pan-copy");
+      copy.append(el("span", "pan-title", v.title));
+      pan.append(el("span", "pan-shade"), playIcon(), copy);
+      if (id) {
         // Load the heavy player only when asked
-        frame.addEventListener("click", () => {
+        pan.addEventListener("click", () => {
+          sound.play("whoosh");
           const iframe = el("iframe");
           iframe.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1`;
           iframe.title = v.title;
           iframe.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
           iframe.allowFullscreen = true;
-          frame.replaceChildren(iframe);
-          sound.duck(true); // let the video's own audio take over
+          // A player can't live inside a <button>: swap the button for a plain panel
+          const live = el("div", "pan is-playing");
+          live.append(iframe);
+          pan.replaceWith(live);
+          sound.duck(true);
           trackBoiEvent({ type: "VIDEO_PLAY", entity: "Video", entityId: v.id });
         }, { once: true });
-      } else {
-        frame.append(el("span", "play", "▶"));
       }
-      const info = el("div");
-      info.append(el("p", "eyebrow", (v.type || "Visual letter").replace(/_/g, " ").toLowerCase()), el("h3", null, v.title));
-      if (v.description) info.append(el("p", null, v.description));
-      card.append(frame, info);
-      return card;
+      return pan;
     })
   );
 }
@@ -675,12 +736,11 @@ function renderVideos(videos) {
 async function loadLive() {
   const [home, videos] = await Promise.all([getJson("/api/public/home"), getJson("/api/public/videos?limit=4")]);
   if (home) {
-    renderReleases(home.releases);
+    renderReleases(home.releases, home.featuredRelease);
     renderEvents(home.upcomingEvents);
     const f = home.featuredRelease;
     if (f?.title) {
       $("#now-title").textContent = f.title;
-      $("#now-sub").textContent = f.subtitle || "Now playing";
     }
   }
   if (videos) renderVideos(videos.data);
@@ -689,7 +749,147 @@ async function loadLive() {
 ("requestIdleCallback" in window ? requestIdleCallback : setTimeout)(loadLive, { timeout: 2500 });
 
 /* ==========================================================================
-   9. Analytics
+   9. Afro Unsaid effects (approved mockups, Dec 2026)
+   ========================================================================== */
+const finePointer = matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+/* Record wall: on phones the vinyl eases out of its sleeve once it's on screen */
+const recordIO = "IntersectionObserver" in window
+  ? new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) { e.target.classList.add("is-out"); sound.play("sleeve"); recordIO.unobserve(e.target); }
+    }, { threshold: 0.6 })
+  : null;
+// Records: the sleeve slide on hover, a needle drop when you pick one
+document.addEventListener("pointerover", (e) => {
+  const sl = e.target.closest(".sl");
+  if (sl && finePointer && !sl.contains(e.relatedTarget)) sound.play("sleeve");
+});
+document.addEventListener("click", (e) => { if (e.target.closest(".sl")) sound.play("needle"); });
+function watchRecords() {
+  $$(".record").forEach((r) => (recordIO ? recordIO.observe(r) : r.classList.add("is-out")));
+}
+watchRecords();
+
+/* Gallery: black and white first. On touch screens the colour comes through
+   as a photo reaches the middle of the screen; with a mouse, on hover (CSS). */
+if (finePointer) {
+  document.addEventListener("pointerover", (e) => {
+    const ph = e.target.closest(".shot:not(.shot-solo), .pair");
+    if (ph && !ph.contains(e.relatedTarget)) sound.play("colour");
+  });
+}
+if (!finePointer && "IntersectionObserver" in window) {
+  const colourIO = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (e.isIntersecting && !e.target.classList.contains("is-colour")) sound.play("colour");
+      e.target.classList.toggle("is-colour", e.isIntersecting);
+    }
+  }, { rootMargin: "-38% 0px -38% 0px" });
+  $$(".shot:not(.shot-solo), .pair").forEach((s) => colourIO.observe(s));
+}
+
+/* Shows: departures-board letters */
+function flapify(node, text) {
+  node.classList.add("flap");
+  node.setAttribute("aria-label", node.getAttribute("aria-label") || text);
+  node.replaceChildren(...[...text].map((ch, i) => {
+    const t = el("span", ch === " " ? "flap-t gap" : "flap-t", ch === " " ? "" : ch);
+    t.setAttribute("aria-hidden", "true");
+    t.style.setProperty("--i", String(i));
+    return t;
+  }));
+  return node;
+}
+$$("[data-flap]").forEach((n) => flapify(n, n.dataset.flap));
+
+/* About: the dot portrait gathers itself when you arrive */
+const dotsFig = $("#about-dots");
+function drawDots(data) {
+  const cv = $(".dots-canvas", dotsFig);
+  const ctx = cv.getContext && cv.getContext("2d");
+  if (!ctx) return;
+  const box = dotsFig.getBoundingClientRect();
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.width = Math.round(box.width * dpr);
+  cv.height = Math.round(box.height * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const cell = box.width / data.w;
+  const dots = [];
+  for (let i = 0; i < data.p.length; i += 3) {
+    const t = data.p[i + 2] / 9;
+    dots.push({
+      x: (data.p[i] + 0.5) * cell, y: (data.p[i + 1] + 0.5) * (box.height / data.h),
+      r: cell * (0.12 + 0.34 * t),
+      c: t > 0.55 ? `rgba(245,236,214,${0.35 + 0.65 * t})` : `rgba(212,175,55,${0.35 + 0.65 * t})`,
+      sx: Math.random() * box.width, sy: box.height + Math.random() * box.height * 0.6,
+      delay: Math.random() * 700,
+    });
+  }
+  const DUR = 1400;
+  const ease = (k) => 1 - Math.pow(1 - k, 3);
+  const start = performance.now();
+  dotsFig.classList.add("is-live");
+  sound.play("gather", (DUR + 700) / 1000);
+  function frame(now) {
+    const el2 = now - start;
+    ctx.clearRect(0, 0, box.width, box.height);
+    let moving = false;
+    for (const d of dots) {
+      let k = reduceMotion || device.category === "low" ? 1 : Math.min(1, Math.max(0, (el2 - d.delay) / DUR));
+      if (k < 1) moving = true;
+      k = ease(k);
+      ctx.fillStyle = d.c;
+      ctx.beginPath();
+      ctx.arc(d.sx + (d.x - d.sx) * k, d.sy + (d.y - d.sy) * k, d.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (moving) requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+if (dotsFig && "IntersectionObserver" in window) {
+  const dotsIO = new IntersectionObserver(async (entries) => {
+    if (!entries.some((e) => e.isIntersecting)) return;
+    dotsIO.disconnect();
+    try {
+      const res = await fetch("Images/about-dots.json");
+      if (res.ok) drawDots(await res.json());
+    } catch { /* the still dot portrait stays */ }
+  }, { threshold: 0.25 });
+  dotsIO.observe(dotsFig);
+}
+
+/* Magnetic Listen buttons (mouse only): they lean towards the cursor */
+if (finePointer && !reduceMotion) {
+  $$(".mag").forEach((b) => {
+    b.addEventListener("pointermove", (e) => {
+      const r = b.getBoundingClientRect();
+      const x = (e.clientX - r.left - r.width / 2) * 0.25;
+      const y = (e.clientY - r.top - r.height / 2) * 0.35;
+      b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    });
+    b.addEventListener("pointerleave", () => (b.style.transform = ""));
+  });
+}
+
+/* About: three layers drift at different speeds as you scroll */
+const layers = $("#layers");
+if (layers && !reduceMotion && device.category !== "low") {
+  const items = $$("[data-speed]", layers);
+  let ticking = false;
+  const move = () => {
+    ticking = false;
+    const r = layers.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > innerHeight) return;
+    const off = r.top + r.height / 2 - innerHeight / 2;
+    items.forEach((it) => (it.style.transform = `translate3d(0, ${(off * Number(it.dataset.speed)).toFixed(1)}px, 0)`));
+  };
+  addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(move); } }, { passive: true });
+  move();
+}
+
+/* ==========================================================================
+   10. Analytics
    ========================================================================== */
 trackBoiEvent({ type: "PAGE_VIEW", meta: { page: "home", device: device.category } });
 document.addEventListener("click", (e) => {

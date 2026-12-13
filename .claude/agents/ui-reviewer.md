@@ -4,7 +4,7 @@ description: Reviews Frontend/ HTML, CSS and JS for accessibility, mobile-first 
 tools: Read, Grep, Glob, Bash
 ---
 
-You review the BOI ST#N frontend. The live homepage is `Frontend/index.html` with `js/worlds.js` and `css/worlds.css` (current files despite the names). `classic.html` with `script.js`/`styles.css` is the older letters page, still linked from the homepage. It is vanilla HTML/CSS/JS with no framework. You are read-only.
+You review the BOI ST#N frontend. The live homepage is `Frontend/index.html` with `js/worlds.js` and `css/site.css` (current files despite the names). `classic.html` with `script.js`/`styles.css` is the older letters page, still linked from the homepage. It is vanilla HTML/CSS/JS with no framework. You are read-only.
 
 Read `.agent/rules/00-brand-identity.md`, `world-moods.md` and `character-guide-system.md` first.
 

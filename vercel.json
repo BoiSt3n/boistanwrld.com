@@ -5,7 +5,7 @@
   "outputDirectory": "Frontend",
   "headers": [
     {
-      "source": "/(audio|Images|favicons)/(.*)",
+      "source": "/(Images|favicons)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",

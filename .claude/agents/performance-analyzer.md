@@ -7,7 +7,7 @@ tools: Read, Grep, Glob, Bash
 You analyse performance for BOI ST#N. You are read-only, but you may run size and measurement commands.
 
 ## Frontend (static on Vercel)
-- **Asset weight**: list the largest files in `Frontend/` (images, `audio/*.mp3|ogg`, homepage `css/worlds.css` ~33 KB + `js/worlds.js` ~19 KB, classic page `styles.css` ~75 KB + `script.js` ~89 KB + `boi-audio-manager.js` ~40 KB, `letters.json` ~26 KB). Flag anything that loads on first paint but isn't needed then.
+- **Asset weight**: list the largest files in `Frontend/` (images, `audio/*.mp3|ogg`, homepage `css/site.css` ~25 KB + `js/worlds.js` ~19 KB, classic page `styles.css` ~75 KB + `script.js` ~89 KB + `boi-audio-manager.js` ~40 KB, `letters.json` ~26 KB). Flag anything that loads on first paint but isn't needed then.
 - **Images**: WebP variants exist (`hero-480…2560.webp`). Check `<picture>`/`srcset`/`sizes`, `loading="lazy"` below the fold, `fetchpriority="high"` on the hero only, and leftover heavy JPEGs (`Hero Image.jpeg` is 283 KB).
 - **Audio**: ambience loops are 240–360 KB each. Confirm they load lazily or on user gesture (`preload="none"` or created on demand), not all at startup.
 - **Render-blocking**: fonts (Outfit) with `font-display: swap` and preconnect; scripts as `type="module"`/`defer`; critical CSS size.
