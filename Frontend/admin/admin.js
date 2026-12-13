@@ -7,6 +7,7 @@ const STORE = "boi-admin-session";
 const PAGE = 50;
 
 let config, session = null, letters = [], categories = [], subscribers = [], editing = null, shownCount = PAGE;
+let mailings = [], mailing = null;
 
 const say = (message = "") => {
   const el = $("#notice");
@@ -79,7 +80,7 @@ function view(name) {
 
 function signedOut(message) {
   save(null);
-  letters = []; subscribers = []; categories = [];
+  letters = []; subscribers = []; categories = []; mailings = []; mailing = null;
   view("sign-in");
   say(message);
 }
@@ -87,7 +88,8 @@ function signedOut(message) {
 function tab(name) {
   $$("[data-panel]").forEach((p) => (p.hidden = p.dataset.panel !== name));
   $$(".tabs button").forEach((b) => {
-    if (b.dataset.tab === (name === "editor" ? "letters" : name)) b.setAttribute("aria-current", "page");
+    const parent = { editor: "letters", "mailing-editor": "mailings" }[name] ?? name;
+    if (b.dataset.tab === parent) b.setAttribute("aria-current", "page");
     else b.removeAttribute("aria-current");
   });
 }
@@ -286,6 +288,168 @@ function exportSubscribers() {
   download(`subscribers-${today()}.csv`, "text/csv", [keys.join(","), ...rows].join("\r\n"));
 }
 
+/* ---------- Mailings ---------- */
+const AUDIENCE = { all: "everyone", letters: "letters", music: "music news", shows: "show dates", general: "general news" };
+const people = (n) => `${n} ${n === 1 ? "person" : "people"}`;
+const audienceSize = (audience) =>
+  subscribers.filter((s) => s.status === "confirmed" && (audience === "all" || s[`wants_${audience}`])).length;
+
+function mailingStatus(m) {
+  if (m.status === "draft") return "Draft";
+  if (m.status === "sent") return `Sent to ${people(m.sent_count)}${m.finished_at ? ` · ${when(m.finished_at)}` : ""}`;
+  const progress = m.total == null ? `${m.sent_count} sent so far` : `${m.sent_count} of ${m.total} sent`;
+  if (m.status === "sending") return `Sending · ${progress}`;
+  return m.last_error === "quota" ? `Paused at today's email limit · ${progress}` : `Paused · ${progress}`;
+}
+
+async function loadMailings() {
+  [mailings] = await Promise.all([
+    rest("mailings?select=*&order=created_at.desc"),
+    subscribers.length ? null : loadSubscribers(),
+  ]);
+  const n = audienceSize("all");
+  $("#mailing-count").textContent = n === 1 ? "1 person has confirmed" : `${n} people have confirmed`;
+  $("#mailing-list").replaceChildren(...mailings.map((m) => {
+    const row = el("button", { type: "button", className: "row" },
+      el("span", { textContent: m.subject }),
+      el("small", { textContent: mailingStatus(m) }));
+    row.addEventListener("click", () => openMailing(m));
+    return el("li", {}, row);
+  }));
+}
+
+function openMailing(m) {
+  mailing = m;
+  const form = $("#mailing-form");
+  form.reset();
+  if (m) for (const k of ["subject", "body", "audience", "button_label", "button_url"]) form.elements[k].value = m[k] ?? "";
+  const locked = m && m.status !== "draft";
+  $$("input, textarea", form).forEach((f) => { f.readOnly = locked; f.removeAttribute("aria-invalid"); });
+  form.elements.audience.disabled = locked;
+  $$("[data-draft]", form).forEach((b) => (b.hidden = locked));
+  $("#mailing-delete").hidden = !m || locked;
+  $("#mailing-continue").hidden = !(m && m.status === "paused") && !(m && m.status === "sending");
+  $("#mailing-title").textContent = m ? (locked ? "Mailing" : "Draft mailing") : "New mailing";
+  $("#mailing-state").textContent = m ? mailingStatus(m) : "Not saved yet.";
+  mailingPreview();
+  say();
+  tab("mailing-editor");
+  scrollTo(0, 0);
+}
+
+function mailingPreview() {
+  const form = $("#mailing-form");
+  const f = form.elements;
+  $("#mail-preview-subject").textContent = f.subject.value.trim() || "Subject";
+  $("#mail-preview-body").replaceChildren(...(f.body.value.trim() || "Your message").split(/\n\s*\n/).map((p) => el("p", { textContent: p })));
+  const label = f.button_label.value.trim();
+  $("#mail-preview-button").hidden = !label;
+  $("#mail-preview-button").replaceChildren(el("span", { textContent: label }));
+  if (!mailing || mailing.status === "draft") {
+    $("#mailing-send").textContent = `Send to ${people(audienceSize(f.audience.value))}`;
+  }
+}
+
+function mailingRow() {
+  const f = $("#mailing-form").elements;
+  const row = {
+    subject: f.subject.value.trim(),
+    body: f.body.value.trim(),
+    audience: f.audience.value,
+    button_label: f.button_label.value.trim() || null,
+    button_url: f.button_url.value.trim() || null,
+  };
+  const problem = (field, message) => {
+    f[field].setAttribute("aria-invalid", "true");
+    f[field].focus();
+    throw new Error(message);
+  };
+  $$("[aria-invalid]", $("#mailing-form")).forEach((x) => x.removeAttribute("aria-invalid"));
+  if (!row.subject) problem("subject", "Add a subject first.");
+  if (!row.body) problem("body", "Write the message first.");
+  if (!row.button_label !== !row.button_url) problem(row.button_label ? "button_url" : "button_label", "A button needs both its text and its link.");
+  if (row.button_url && !/^https:\/\/[^\s<>"]+$/.test(row.button_url)) problem("button_url", "The button link must start with https://");
+  return row;
+}
+
+async function saveMailing() {
+  const row = mailingRow();
+  const [saved] = await rest(mailing ? `mailings?id=eq.${mailing.id}` : "mailings", {
+    method: mailing ? "PATCH" : "POST", body: row, prefer: "return=representation",
+  });
+  if (!saved) throw new Error("Nothing was saved. It may have been sent already. Go back and check.");
+  mailing = saved;
+  $("#mailing-delete").hidden = false;
+  $("#mailing-title").textContent = "Draft mailing";
+  $("#mailing-state").textContent = "Draft saved.";
+  return saved;
+}
+
+async function sendCall(action) {
+  const res = await fetch("/api/admin/mailing", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Admin-Token": await token() },
+    body: JSON.stringify({ id: mailing.id, action }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.ok) return data;
+  throw new Error({
+    unauthorized: "Your session ended. Please sign in again.",
+    slow_down: "You've sent a lot of tests this hour. Try again in a bit.",
+    quota: "You've hit today's email limit. Try again tomorrow.",
+    incomplete: "The mailing is missing a subject, a message or a valid button link.",
+    already_sent: "This mailing has already been sent.",
+    busy: "This mailing is already sending. Give it a minute, then check again.",
+  }[data.error] || `That didn't go through. Nothing was sent. (Code ${res.status}${data.error ? `: ${data.error}` : ""})`);
+}
+
+async function testMailing() {
+  await saveMailing();
+  const out = await sendCall("test");
+  say(`Test sent to ${out.to}. Check your inbox.`);
+}
+
+async function sendMailing() {
+  await saveMailing();
+  const count = audienceSize(mailing.audience);
+  if (!count) throw new Error(mailing.audience === "all" ? "Nobody has confirmed their email yet."
+    : `Nobody on the list has chosen ${AUDIENCE[mailing.audience]} yet.`);
+  if (!confirm(`Send "${mailing.subject}" to ${people(count)} now? This can't be undone.`)) return;
+  await runSend();
+}
+
+async function runSend() {
+  $("#mailing-state").textContent = "Sending…";
+  const form = $("#mailing-form");
+  form.setAttribute("aria-busy", "true");
+  $("#mailing-fields").disabled = true;
+  $("#mailing-back").disabled = true;
+  let out;
+  try {
+    out = await sendCall("send");
+    // A very long list stops each run before the server's time limit; carry straight on.
+    while (out.status === "paused" && !out.reason) out = await sendCall("send");
+  } finally {
+    form.removeAttribute("aria-busy");
+    $("#mailing-fields").disabled = false;
+    $("#mailing-back").disabled = false;
+  }
+  await loadMailings();
+  openMailing(mailings.find((m) => m.id === mailing.id) ?? mailing);
+  say(out.status === "sent" ? `Sent to ${people(out.sent)}.`
+    : out.reason === "quota" ? `Sent to ${out.sent} of ${out.total}. You've hit today's email limit: tap Continue sending tomorrow and it picks up where it stopped.`
+    : `Sent to ${out.sent} of ${out.total}, then it stopped. Tap Continue sending today for the rest. Nobody gets it twice.`);
+}
+
+async function deleteMailing() {
+  if (!confirm("Delete this draft?")) return;
+  const gone = await rest(`mailings?id=eq.${mailing.id}`, { method: "DELETE", prefer: "return=representation" });
+  if (!gone.length) throw new Error("Nothing was deleted. It may have been sent already.");
+  await loadMailings();
+  tab("mailings");
+  say("Draft deleted.");
+}
+
 /* ---------- Wiring ---------- */
 $("#sign-in").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -325,6 +489,7 @@ $$(".tabs button").forEach((b) => b.addEventListener("click", () => {
   tab(b.dataset.tab);
   say();
   if (b.dataset.tab === "subscribers") busy(null, loadSubscribers);
+  if (b.dataset.tab === "mailings") busy(null, loadMailings);
 }));
 
 $("#new-letter").addEventListener("click", () => openEditor(null));
@@ -342,6 +507,15 @@ $("#delete").addEventListener("click", (e) => busy(e.target, removeLetter));
 $("#export-json").addEventListener("click", () => exportLetters("json"));
 $("#export-md").addEventListener("click", () => exportLetters("md"));
 $("#export-csv").addEventListener("click", exportSubscribers);
+$("#new-mailing").addEventListener("click", () => openMailing(null));
+$("#mailing-back").addEventListener("click", () => { say(); tab("mailings"); busy(null, loadMailings); });
+$("#mailing-form").addEventListener("input", mailingPreview);
+$("#mailing-form").addEventListener("submit", (e) => e.preventDefault());
+$("#mailing-save").addEventListener("click", (e) => busy(e.target, async () => { await saveMailing(); say("Draft saved."); }));
+$("#mailing-test").addEventListener("click", (e) => busy(e.target, testMailing));
+$("#mailing-send").addEventListener("click", (e) => busy(e.target, sendMailing));
+$("#mailing-continue").addEventListener("click", (e) => busy(e.target, runSend));
+$("#mailing-delete").addEventListener("click", (e) => busy(e.target, deleteMailing));
 $("#add-category").addEventListener("submit", (e) => {
   e.preventDefault();
   busy($("button", e.target), () => addCategory(e.target));
