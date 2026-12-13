@@ -12,3 +12,6 @@
 /tests/
 /supabase/
 /docs/
+# Notes that shouldn't be served publicly
+/Frontend/favicons/README.md
+/Frontend/favicons/favicon-meta-tags.html
