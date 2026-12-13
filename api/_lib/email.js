@@ -39,7 +39,7 @@ export function mailingEmail(mailing, token) {
   const text = [
     paragraphs.join("\n\n"),
     button ? `${button.label}: ${button.url}` : "",
-    "— BOI ST#N",
+    "With love,\nBOI ST#N",
     `You're getting this because you signed up at boistanwrld.com.\nUnsubscribe: ${stop}`,
   ].filter(Boolean).join("\n\n") + "\n";
 
@@ -47,7 +47,7 @@ export function mailingEmail(mailing, token) {
 <p style="color:#D4AF37;margin:0 0 24px;letter-spacing:.2em;font-size:12px">BOI ST#N</p>
 ${paragraphs.map((p) => `<p style="margin:0 0 16px">${escapeHtml(p).replace(/\n/g, "<br>")}</p>`).join("\n")}
 ${button ? `<p style="margin:24px 0"><a href="${escapeHtml(button.url)}" style="display:inline-block;background:#D4AF37;color:#0B0B0B;padding:12px 20px;text-decoration:none;font-weight:600">${escapeHtml(button.label)}</a></p>` : ""}
-<p style="color:#D4AF37;margin:24px 0 0">— BOI ST#N</p>
+<p style="color:#D4AF37;margin:24px 0 0">With love,<br>BOI ST#N</p>
 <p style="color:#A8A8A8;font-size:13px;margin:32px 0 0">You're getting this because you signed up at boistanwrld.com.<br><a href="${stop}" style="color:#A8A8A8">Unsubscribe</a></p>
 </div>`;
 

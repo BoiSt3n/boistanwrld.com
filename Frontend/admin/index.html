@@ -23,8 +23,10 @@
       <form id="sign-in">
         <label>Email<input name="email" type="email" autocomplete="username" required /></label>
         <label>Password<input name="password" type="password" autocomplete="current-password" required /></label>
-        <button type="submit" class="primary">Sign in</button>
-        <button type="button" class="link" id="forgot">Forgot password</button>
+        <div class="actions">
+          <button type="submit" class="primary">Sign in</button>
+          <button type="button" id="forgot">Forgot password</button>
+        </div>
       </form>
     </section>
 
@@ -143,7 +145,7 @@
               <p class="mail-brand">BOI ST#N</p>
               <div id="mail-preview-body"></div>
               <p class="mail-button" id="mail-preview-button" hidden></p>
-              <p class="mail-sign">— BOI ST#N</p>
+              <p class="mail-sign">With love,<br>BOI ST#N</p>
               <p class="mail-foot">You're getting this because you signed up at boistanwrld.com. Unsubscribe</p>
             </div>
           </div>
