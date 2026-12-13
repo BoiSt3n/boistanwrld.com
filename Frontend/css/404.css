@@ -33,7 +33,7 @@ p { margin: 0 0 32px; color: var(--dim); font-size: 15px; line-height: 1.55; max
 .record, .letter { width: 100%; max-width: 440px; margin: 0 auto; }
 .record { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 32px; padding-top: 24px; }
 .letter, .art { display: none; }
-.deck { position: relative; width: min(100%, 344px, 44svh); aspect-ratio: 1; margin: 0 auto; }
+.deck { position: relative; width: min(100%, 344px, 44svh); aspect-ratio: 1; margin: 0 auto; container-type: inline-size; }
 .disc, .shine { position: absolute; inset: 0; border-radius: 50%; }
 .disc {
   background: repeating-radial-gradient(circle, #0d0d0d 0 2px, #1c1c1c 3px, #0d0d0d 4px);
@@ -43,9 +43,9 @@ p { margin: 0 0 32px; color: var(--dim); font-size: 15px; line-height: 1.55; max
   position: absolute; inset: 30%; border-radius: 50%; background: var(--gold); color: var(--charcoal);
   display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 6% 0;
 }
-.label strong { font-weight: 800; font-size: clamp(26px, 11vw, 42px); line-height: 1.1; }
-.label small { font-weight: 600; font-size: 12px; }
-.label::after { content: ""; position: absolute; top: calc(50% - 6px); left: calc(50% - 6px); width: 12px; height: 12px; border-radius: 50%; background: var(--charcoal); }
+.label strong { font-weight: 800; font-size: 12cqw; line-height: 1.1; }
+.label small { font-weight: 600; font-size: 3.5cqw; white-space: nowrap; }
+.label::after { content: ""; position: absolute; top: calc(50% - 1.6cqw); left: calc(50% - 1.6cqw); width: 3.2cqw; height: 3.2cqw; border-radius: 50%; background: var(--charcoal); }
 .shine {
   background: conic-gradient(from 20deg, transparent 0 8%, rgba(255,255,255,.1) 12%, transparent 17% 58%, rgba(255,255,255,.08) 62%, transparent 67%);
   -webkit-mask: radial-gradient(circle closest-side, transparent 40%, #000 41%);
