@@ -1,7 +1,6 @@
 /**
  * BOI ST#N — The Worlds
- * Intro on every visit, shared rain modulated per world, guide character
- * states, world navigation, letters, signups and live content from the API.
+ * Intro on every visit, shared rain modulated per world, world navigation, letters, signups and live content from the API.
  * No libraries. Everything degrades: no JS = static page, reduced motion = no glides.
  */
 import { trackBoiEvent } from "./analytics.js";
@@ -20,24 +19,17 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
 /* ==========================================================================
-   1. Intro — plays on every visit (brand rule). Tap, click or any key enters.
+   1. Intro — plays on every visit (brand rule). Tap the character or press Enter.
    ========================================================================== */
-const INTRO_MS = 3000;
-let introTimer;
 function finishIntro() {
   if (body.classList.contains("intro-done")) return;
-  clearTimeout(introTimer);
   body.classList.add("intro-done");
   body.classList.remove("is-intro");
   requestAnimationFrame(fitWordmark);
 }
-if (reduceMotion) {
-  finishIntro();
-} else {
-  introTimer = setTimeout(finishIntro, INTRO_MS);
-  $("#intro").addEventListener("click", finishIntro);
-  addEventListener("keydown", finishIntro, { once: true });
-}
+// The character (hero.js) opens the site when the visitor taps him or presses Enter
+if (reduceMotion) finishIntro();
+else addEventListener("boi:enter", finishIntro, { once: true });
 
 /* ==========================================================================
    2. Wordmark sits behind the head, like a name written on the wall
@@ -176,11 +168,10 @@ addEventListener("resize", () => {
 });
 
 /* ==========================================================================
-   4. Active world — modulates mood, nav, progress and the guide's idle pose
+   4. Active world — modulates mood, nav and progress
    ========================================================================== */
 const WORLD_ORDER = ["home", "music", "gallery", "videos", "shows", "letters", "about"];
 const worlds = $$("main > .world");
-const guide = $("#guide");
 let current = "home";
 
 function setWorld(name) {
@@ -194,7 +185,6 @@ function setWorld(name) {
     a.classList.toggle("is-current", on);
     if (a.closest(".nav, .menu")) on ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current");
   });
-  guide.dataset.characterState = `idle-${name}`;
   sound.setMood(name);
   if (name !== "videos") sound.duck(false);
   body.classList.toggle("past-hero", name !== "home");
@@ -228,7 +218,7 @@ worlds.forEach((w) => io.observe(w));
 $("#home").classList.add("is-active");
 
 /* ==========================================================================
-   5. Navigation — the guide walks you into the next world
+   5. Navigation — moving between sections
    ========================================================================== */
 const menu = $("#menu");
 const menuBtn = $("#menu-btn");
@@ -238,7 +228,6 @@ function toggleMenu(open = menu.hidden) {
   body.classList.toggle("menu-open", open);
   // Keep keyboard focus inside the open menu
   $("main").inert = open;
-  guide.inert = open;
   if (open) menu.querySelector("a")?.focus();
 }
 menuBtn.addEventListener("click", () => toggleMenu());
@@ -246,22 +235,11 @@ addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !menu.hidden) { toggleMenu(false); menuBtn.focus(); }
 });
 
-let walkTimer;
-function walk() {
-  if (reduceMotion) return;
-  body.classList.remove("is-walking");
-  void body.offsetWidth; // restart the animation
-  body.classList.add("is-walking");
-  clearTimeout(walkTimer);
-  walkTimer = setTimeout(() => body.classList.remove("is-walking"), 1150);
-}
-
 function go(name) {
   const target = name === "home" ? $("#home") : document.getElementById(name);
   if (!target) return;
   if (!menu.hidden) toggleMenu(false);
   if (name !== current && name !== "join") {
-    walk();
     sound.note(name);
     sound.walk(4);
   } else {
@@ -272,7 +250,7 @@ function go(name) {
 }
 document.addEventListener("click", (e) => {
   const el = e.target.closest("a, button");
-  if (!el || el.closest("[data-go], #sound-btn, #guide, #letter-next, #letter-share, #letter-prev, #letter-fwd, #archive-toggle, #archive-more, .archive-item, .theme, form, .sl, .pan")) return;
+  if (!el || el.closest("[data-go], #sound-btn, .pet, #letter-next, #letter-share, #letter-prev, #letter-fwd, #archive-toggle, #archive-more, .archive-item, .theme, form, .sl, .pan")) return;
   sound.play("tap");
 });
 document.addEventListener("click", (e) => {
@@ -281,8 +259,6 @@ document.addEventListener("click", (e) => {
   e.preventDefault();
   go(link.dataset.go);
 });
-// The idle guide always brings you home — his "come back to me" gesture
-guide.addEventListener("click", () => go("home"));
 
 /* ==========================================================================
    6. Letters & Journal
@@ -763,7 +739,8 @@ if (finePointer) {
     if (ph && !ph.contains(e.relatedTarget)) sound.play("colour");
   });
 }
-if (!finePointer && "IntersectionObserver" in window) {
+// With motion on, visitors paint the colour in with the character instead (hero.js)
+if (!finePointer && reduceMotion && "IntersectionObserver" in window) {
   const colourIO = new IntersectionObserver((entries) => {
     for (const e of entries) {
       if (e.isIntersecting && !e.target.classList.contains("is-colour")) sound.play("colour");

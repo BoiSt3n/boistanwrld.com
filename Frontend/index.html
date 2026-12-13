@@ -59,7 +59,7 @@
   <noscript>
     <style>
       .intro, .sound-btn { display: none; }
-      .topbar, .guide-anchor { opacity: 1 !important; transform: none !important; }
+      .topbar { opacity: 1 !important; transform: none !important; }
       body.is-intro { overflow: auto; }
     </style>
   </noscript>
@@ -70,19 +70,7 @@
   <div class="grain" aria-hidden="true"></div>
 
   <!-- ============ INTRO (plays on every visit) ============ -->
-  <div class="intro" id="intro" role="presentation">
-    <div class="intro-glow"></div>
-    <div class="intro-guide guide-figure" data-character-state="intro" aria-hidden="true">
-      <!-- PLACEHOLDER guide: swap for the real character art (intro pose) -->
-      <svg viewBox="0 0 60 90" class="guide-svg"><!-- placeholder guide: round helmet-head, soft body, carrying a sealed letter -->
-<circle class="g-glow" cx="30" cy="24" r="22" />
-<circle class="g-head" cx="30" cy="22" r="14" />
-<path class="g-visor" d="M21 22a9 7 0 0 1 18 0" />
-<rect class="g-body" x="19" y="38" width="22" height="26" rx="10" />
-<rect class="g-leg g-leg-l" x="22" y="62" width="6" height="18" rx="3" />
-<rect class="g-leg g-leg-r" x="32" y="62" width="6" height="18" rx="3" />
-<g class="g-letter"><rect x="36" y="46" width="16" height="11" rx="1.5" /><path d="M36 47l8 6 8-6" /></g></svg>
-    </div>
+  <div class="intro" id="intro">
     <p class="intro-line">Dear somebody, this one is yours.</p>
     <button class="intro-skip" type="button" id="intro-skip">Enter</button>
   </div>
@@ -396,34 +384,7 @@
     </section>
   </main>
 
-  <!-- ============ GUIDE CHARACTER ============
-       Idle/home anchor (always visible) + transition walker.
-       PLACEHOLDER art: replace the <symbol> with the real character poses.
-       data-character-state is set to idle-<world> or walk so poses can be swapped by CSS. -->
-  <button class="guide-anchor guide-figure" id="guide" type="button"
-          data-character-state="idle-home" aria-label="Back to the beginning">
-    <svg viewBox="0 0 60 90" class="guide-svg" aria-hidden="true"><!-- placeholder guide: round helmet-head, soft body, carrying a sealed letter -->
-<circle class="g-glow" cx="30" cy="24" r="22" />
-<circle class="g-head" cx="30" cy="22" r="14" />
-<path class="g-visor" d="M21 22a9 7 0 0 1 18 0" />
-<rect class="g-body" x="19" y="38" width="22" height="26" rx="10" />
-<rect class="g-leg g-leg-l" x="22" y="62" width="6" height="18" rx="3" />
-<rect class="g-leg g-leg-r" x="32" y="62" width="6" height="18" rx="3" />
-<g class="g-letter"><rect x="36" y="46" width="16" height="11" rx="1.5" /><path d="M36 47l8 6 8-6" /></g></svg>
-  </button>
-  <div class="guide-walker guide-figure" id="walker" data-character-state="walk" aria-hidden="true">
-    <svg viewBox="0 0 60 90" class="guide-svg"><!-- placeholder guide: round helmet-head, soft body, carrying a sealed letter -->
-<circle class="g-glow" cx="30" cy="24" r="22" />
-<circle class="g-head" cx="30" cy="22" r="14" />
-<path class="g-visor" d="M21 22a9 7 0 0 1 18 0" />
-<rect class="g-body" x="19" y="38" width="22" height="26" rx="10" />
-<rect class="g-leg g-leg-l" x="22" y="62" width="6" height="18" rx="3" />
-<rect class="g-leg g-leg-r" x="32" y="62" width="6" height="18" rx="3" />
-<g class="g-letter"><rect x="36" y="46" width="16" height="11" rx="1.5" /><path d="M36 47l8 6 8-6" /></g></svg>
-  </div>
-
-
-
   <script type="module" src="js/worlds.js"></script>
+  <script type="module" src="js/hero.js"></script>
 </body>
 </html>
