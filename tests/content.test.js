@@ -75,14 +75,14 @@ const join = (body) => subscribe.POST(new Request("https://site.test/api/subscri
   body: JSON.stringify({ honeypot: "", ...body }),
 }));
 
-test("city request: saved on signup, updated while pending, never changes a confirmed fan", async () => {
-  await join({ email: "a@b.co", city: "  Lagos  " });
-  assert.equal(people.get("a@b.co").city, "Lagos");
+test("city request: saved on a new signup only; typing someone's email can't change their city", async () => {
+  await join({ email: "a@b.co", city: "  Port   Harcourt  " });
+  assert.equal(people.get("a@b.co").city, "Port Harcourt");
   await join({ email: "a@b.co", city: "Abuja" });
-  assert.equal(people.get("a@b.co").city, "Abuja");
+  assert.equal(people.get("a@b.co").city, "Port Harcourt");
   people.get("a@b.co").status = "confirmed";
   await join({ email: "a@b.co", city: "Accra" });
-  assert.equal(people.get("a@b.co").city, "Abuja");
+  assert.equal(people.get("a@b.co").city, "Port Harcourt");
 });
 
 test("confirm page keeps the city they gave, shown safely as text", async () => {

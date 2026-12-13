@@ -27,7 +27,7 @@ export async function GET() {
       },
       200,
       // A minute at the edge keeps the site fast; a release appears within a minute of midnight.
-      { "Cache-Control": "public, max-age=0, s-maxage=60, stale-while-revalidate=300" },
+      { "Cache-Control": "public, max-age=0, s-maxage=60, stale-while-revalidate=60" },
     );
   } catch (err) {
     console.error("content:", err.message);

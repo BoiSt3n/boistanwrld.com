@@ -56,7 +56,7 @@ h2.sub { font-weight: 400; font-size: 1.1rem; color: var(--gold); margin: 28px 0
 .picture legend { color: var(--grey); font-size: .9rem; padding: 0; margin-bottom: 8px; }
 .picture-preview { display: block; width: 100%; max-width: 320px; max-height: 320px; object-fit: cover; margin-bottom: 10px; background: var(--panel); }
 .picture-hint { margin: 0 0 10px; }
-.file-btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; background: var(--panel); color: var(--off-white); border-radius: 4px; cursor: pointer; margin: 0 16px 0 0; }
+.file-btn { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; background: var(--panel); color: var(--off-white); border-radius: 4px; cursor: pointer; margin: 0 16px 0 0; }
 .file-btn:focus-within { outline: 2px solid var(--gold); outline-offset: 2px; }
 .file-btn input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .row img { float: left; width: 48px; height: 48px; object-fit: cover; margin: 0 14px 0 0; background: var(--panel); }

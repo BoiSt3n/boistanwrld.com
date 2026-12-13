@@ -42,7 +42,7 @@ export async function POST(request) {
   try {
     const form = await request.formData();
     if (!(await find(token))) return badLink();
-    const text = (name) => String(form.get(name) || "").trim().slice(0, 80) || null;
+    const text = (name) => String(form.get(name) || "").replace(/\s+/g, " ").trim().slice(0, 80) || null;
     await db(`subscribers?token=eq.${token}&status=in.(pending,confirmed)`, {
       method: "PATCH",
       body: {

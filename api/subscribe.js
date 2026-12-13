@@ -47,12 +47,11 @@ export async function POST(request) {
     if (person.status === "unsubscribed") {
       await db(where, {
         method: "PATCH",
-        body: { status: "pending", consent_at: new Date().toISOString(), unsubscribed_at: null, ...(city ? { city } : {}) },
+        body: { status: "pending", consent_at: new Date().toISOString(), unsubscribed_at: null },
       });
-    } else if (person.status === "pending" && city) {
-      // Not confirmed yet: the newest city wins. A confirmed fan's city changes only on their own confirm page.
-      await db(where, { method: "PATCH", body: { city } });
     }
+    // A city is only taken from a brand-new sign-up. After that it changes only on the person's own
+    // confirm page, so nobody can change someone else's city by typing their email.
     // Same reply whether or not the address was already on the list.
     if (person.status !== "confirmed") await sendConfirmation(email, person.token);
     return json({ ok: true });

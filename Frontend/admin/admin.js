@@ -11,9 +11,13 @@ let mailings = [], mailing = null;
 
 const say = (message = "") => {
   const el = $("#notice");
-  el.textContent = message;
   el.hidden = !message;
-  if (message) el.scrollIntoView({ block: "nearest" });
+  el.textContent = "";
+  if (!message) return;
+  // Set the words a moment after showing the box, so screen readers announce them.
+  requestAnimationFrame(() => { el.textContent = message; });
+  // Don't pull a field the person is fixing off screen.
+  if (!document.activeElement?.matches("input, textarea, select")) el.scrollIntoView({ block: "nearest" });
 };
 
 function save(next) {
@@ -87,6 +91,9 @@ function signedOut(message) {
 
 function tab(name) {
   $$("[data-panel]").forEach((p) => (p.hidden = p.dataset.panel !== name));
+  // Move focus to the new view's heading so keyboards and screen readers follow along.
+  const heading = $(`[data-panel="${name}"] h1`);
+  if (heading && document.activeElement !== document.body) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
   $$(".tabs button").forEach((b) => {
     const parent = { editor: "letters", "mailing-editor": "mailings", "release-editor": "music", "video-editor": "videos", "show-editor": "shows" }[name] ?? name;
     if (b.dataset.tab === parent) b.setAttribute("aria-current", "page");
@@ -350,6 +357,8 @@ const KINDS = {
         spotify_url: https(f.spotify_url.value.trim()), apple_url: https(f.apple_url.value.trim()), ytmusic_url: https(f.ytmusic_url.value.trim()),
       };
       if (!row.title) return ["title", "Add the song's title."];
+      // A new song without a date would go public at once, so a date is required for new ones.
+      if (!row.release_date && !editingItem.release) return ["release_date", "Add the release date. Use today's date if it's already out."];
       for (const k of ["spotify_url", "apple_url", "ytmusic_url"]) if (row[k] === undefined) return [k, "Links must start with https://"];
       return row;
     },
@@ -779,6 +788,7 @@ for (const kind of Object.keys(KINDS)) {
   $(".picture-remove", form).addEventListener("click", () => {
     pending[kind] = null;
     $("input[type=file]", form).value = "";
+    $("input[type=file]", form).focus();
     setPicture(kind, KINDS[kind].fallback?.(editingItem[kind]) ?? null);
     $(".picture-remove", form).hidden = true;
     $("[data-state]", form).textContent = "Picture will be removed when you tap Save.";

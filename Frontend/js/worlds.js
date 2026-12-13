@@ -683,7 +683,11 @@ function renderReleases(releases) {
     rec.append(sl, el("p", "rec-title", r.title));
     if (r.line) rec.append(el("p", "rec-meta", r.line));
     const more = el("p", "rec-links");
-    more.append(...links.map(([platform, name, url]) => outLink(null, name, url, platform, r.title)));
+    more.append(...links.map(([platform, name, url]) => {
+      const a = outLink(null, name, url, platform, r.title);
+      a.setAttribute("aria-label", `${r.title} on ${name}`);
+      return a;
+    }));
     rec.append(more);
     return rec;
   }));
@@ -717,7 +721,7 @@ function renderShows(upcoming, past) {
       tix.setAttribute("role", "cell");
       const url = safeUrl(sh.ticket_url);
       if (url) {
-        const a = el("a", "board-tix", "GET TICKETS");
+        const a = el("a", "board-tix", "Get tickets");
         a.href = url; a.target = "_blank"; a.rel = "noopener";
         a.setAttribute("aria-label", `Get tickets for ${sh.city}, ${longDate(sh.show_date)}`);
         a.addEventListener("click", () => trackBoiEvent({ type: "EVENT_INTEREST", entity: "Show", entityId: sh.id }));
@@ -771,7 +775,8 @@ function renderVideos(videos) {
       // Stanley's own thumbnail when he uploads one, YouTube's otherwise
       pan.append(coverImg(safeUrl(v.thumbnail) || `https://img.youtube.com/vi/${id}/hqdefault.jpg`, ""));
       const copy = el("span", "pan-copy");
-      copy.append(el("span", "label", i ? "Video" : "Newest"), el("span", "pan-title", v.title));
+      if (!i) copy.append(el("span", "label", "Newest"));
+      copy.append(el("span", "pan-title", v.title));
       pan.append(el("span", "pan-shade"), playIcon(), copy);
       // Load the heavy player only when asked
       pan.addEventListener("click", () => {
@@ -849,13 +854,22 @@ if (!finePointer && "IntersectionObserver" in window) {
 /* Shows: departures-board letters */
 function flapify(node, text) {
   node.classList.add("flap");
-  node.setAttribute("aria-label", node.getAttribute("aria-label") || text);
-  node.replaceChildren(...[...text].map((ch, i) => {
-    const t = el("span", ch === " " ? "flap-t gap" : "flap-t", ch === " " ? "" : ch);
-    t.setAttribute("aria-hidden", "true");
-    t.style.setProperty("--i", String(i));
-    return t;
-  }));
+  // Screen readers get the words once; the tiles are decoration. Tiles are grouped by word
+  // so a narrow phone breaks the board between words, never inside one.
+  let i = 0;
+  const words = text.split(" ").map((word, w) => {
+    const group = el("span", "flap-word");
+    group.setAttribute("aria-hidden", "true");
+    if (w) group.append(el("span", "flap-t gap"));
+    group.append(...[...word].map((ch) => {
+      const t = el("span", "flap-t", ch);
+      t.style.setProperty("--i", String(i++));
+      return t;
+    }));
+    return group;
+  });
+  node.replaceChildren(el("span", "sr-only", node.getAttribute("aria-label") || text), ...words);
+  node.removeAttribute("aria-label");
   return node;
 }
 $$("[data-flap]").forEach((n) => flapify(n, n.dataset.flap));
