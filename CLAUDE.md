@@ -13,7 +13,7 @@ Artist website and fan platform for BOI ST#N, an Afrobeats/Afro Soul artist. Bui
 | `Frontend/` | Vanilla HTML5, CSS3, ES-module JavaScript. **No frameworks, no build step.** Do not introduce React/Next/Tailwind/bundlers. | Vercel (static, `vercel.json` → `outputDirectory: Frontend`) |
 | `api/` | Vercel functions, plain JavaScript, no dependencies: public letters, signup, confirm, unsubscribe, admin config | Vercel |
 | `Frontend/admin/` | `/admin`: letters, categories, subscribers. Signs in with Supabase Auth; row-level security is the access control | Vercel |
-| `backend/` (**old, being retired**) | TypeScript, Fastify 5, Prisma 7 (pg adapter, URLs in `prisma.config.ts`), Redis, Zod, Cloudinary, Supabase Storage | Railway (Dockerfile), service `boi-stn-backend`, `api.boistanwrld.com` |
+| `backend/` (**retired Dec 2026**: Railway service deleted, old tables dropped; kept for reference) | TypeScript, Fastify 5, Prisma 7 (pg adapter, URLs in `prisma.config.ts`), Redis, Zod, Cloudinary, Supabase Storage | Railway (Dockerfile), service `boi-stn-backend`, `api.boistanwrld.com` |
 | Database | Supabase Postgres. New tables are in `supabase/migrations/`; the old ones came from `prisma db push` | Supabase |
 
 ## Pages (Frontend/)
