@@ -107,6 +107,7 @@ async function enter() {
   view("app");
   tab("letters");
   await Promise.all([loadCategories(), loadLetters()]);
+  tidyPictures();
 }
 
 /* ---------- Letters ---------- */
@@ -348,6 +349,31 @@ async function deletePicture(path) {
       method: "DELETE", headers: { apikey: config.key, Authorization: `Bearer ${await token()}` },
     });
   } catch { /* an orphaned picture is harmless */ }
+}
+
+/** Deletes pictures nothing uses any more (left behind by an interrupted save, for example).
+ *  Only files over an hour old, so an upload in progress is never touched. Runs once per sign-in. */
+async function tidyPictures() {
+  try {
+    const [rel, vid, sh] = await Promise.all([
+      rest("releases?select=cover_path"), rest("videos?select=thumbnail_path"), rest("shows?select=photo_path"),
+    ]);
+    const used = new Set([...rel.map((r) => r.cover_path), ...vid.map((v) => v.thumbnail_path), ...sh.map((x) => x.photo_path)].filter(Boolean));
+    const hourAgo = Date.now() - 3600_000;
+    for (const folder of ["releases", "videos", "shows"]) {
+      const res = await fetch(`${config.url}/storage/v1/object/list/media`, {
+        method: "POST",
+        headers: { apikey: config.key, Authorization: `Bearer ${await token()}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ prefix: `${folder}/`, limit: 1000 }),
+      });
+      if (!res.ok) continue;
+      for (const f of await res.json()) {
+        const path = `${folder}/${f.name}`;
+        if (!f.id || used.has(path) || Date.parse(f.created_at) > hourAgo) continue;
+        await deletePicture(path);
+      }
+    }
+  } catch { /* tidying is best-effort */ }
 }
 
 /* ---------- Songs, videos and shows: one editor pattern ---------- */
