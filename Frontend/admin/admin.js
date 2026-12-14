@@ -300,18 +300,33 @@ const lagosToday = () => new Date(Date.now() + 3600_000).toISOString().slice(0, 
 const dayText = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 const pictureUrl = (path) => (path ? `${config.url}/storage/v1/object/public/media/${path}` : null);
 
-/** Shrinks a photo on the phone before upload: fast to send, fast for fans to load. */
+/**
+ * Shrinks a photo on the phone before upload: fast to send, fast for fans to load.
+ * Keeps lowering quality, then size, until it's under the budget, so every phone gives
+ * the same small result whatever it can encode.
+ */
+const PICTURE_BUDGET = 300 * 1024;
 async function shrink(file, max) {
   if (!file.type.startsWith("image/")) throw new Error("That file isn't a picture.");
   const bitmap = await createImageBitmap(file).catch(() => { throw new Error("That picture couldn't be opened. Try a JPG or PNG."); });
-  const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
-  const canvas = el("canvas", { width: Math.round(bitmap.width * scale), height: Math.round(bitmap.height * scale) });
-  canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  const blob = (type) => new Promise((done) => canvas.toBlob(done, type, 0.85));
-  const webp = await blob("image/webp");
-  // Older iPhones can't make WebP and hand back a PNG: use JPEG there instead.
-  if (webp?.type === "image/webp") return webp;
-  return await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.78));
+  const encode = (size, type, quality) => {
+    const scale = Math.min(1, size / Math.max(bitmap.width, bitmap.height));
+    const canvas = el("canvas", { width: Math.round(bitmap.width * scale), height: Math.round(bitmap.height * scale) });
+    canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return new Promise((done) => canvas.toBlob(done, type, quality));
+  };
+  // Older iPhones can't make WebP and hand back a PNG instead: use JPEG there.
+  const type = (await encode(16, "image/webp", 0.8))?.type === "image/webp" ? "image/webp" : "image/jpeg";
+  let best = null;
+  for (let size = max; size >= 600; size = Math.round(size * 0.8)) {
+    for (const quality of [0.8, 0.7, 0.6]) {
+      const out = await encode(size, type, quality);
+      if (!out) continue;
+      if (!best || out.size < best.size) best = out;
+      if (out.size <= PICTURE_BUDGET) return out;
+    }
+  }
+  return best;
 }
 
 async function uploadPicture(folder, file, max) {
