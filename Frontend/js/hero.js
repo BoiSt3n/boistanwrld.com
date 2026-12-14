@@ -58,7 +58,8 @@ async function sendLetter(){
 async function spinRecord(){
  const art=$('.feature-art'),v=$('.feature-art .vinyl');art.scrollIntoView({behavior:'smooth',block:'center'});await wait(700);
  const r=art.getBoundingClientRect();fly(W*.82,r.top-s*.05);await wait(650);
- v.dataset.mark=$('#feature-title').textContent.trim().slice(0,2).toUpperCase();v.classList.add('pulled');zap={x:r.left+r.width*.6,y:r.top+r.height*.35,l:.4};burst(zap.x,zap.y,24);
+ v.dataset.mark=$('#feature-title').textContent.trim().slice(0,2).toUpperCase();const cover=$('.feature-sleeve img');v.classList.toggle('has-cover',!!cover);
+ if(cover)v.style.setProperty('--cover',`url("${cover.currentSrc||cover.src}")`);v.classList.add('pulled');zap={x:r.left+r.width*.6,y:r.top+r.height*.35,l:.4};burst(zap.x,zap.y,24);
  await wait(1300);burst(r.left+r.width/2,r.top+r.height/2,30);await wait(2100);v.classList.remove('pulled')}
 // SHOWS: the city someone asks for flips onto the departures board
 async function flipCity(city,form){
@@ -86,9 +87,13 @@ async function moment(fn){if(busy||calm)return;busy=true;try{await fn()}finally{
 addEventListener('boi:signup',e=>moment(()=>e.detail.city?flipCity(e.detail.city,e.detail.form):takeLetter(e.detail.form)));
 addEventListener('focusin',()=>{if(!busy)work()});
 const tricks={home:stealHash,music:spinRecord,letters:sendLetter};
+// at the bottom of the page a tap takes you back to the top
+const atEnd=()=>scrollY+innerHeight>=document.documentElement.scrollHeight-80;
 // what he does when tapped
 async function act(){
- if(busy)return;const trick=calm?null:tricks[sec];if(calm&&sec==='letters')$('#letter-next').click();
+ if(busy)return;
+ if(atEnd()){spin+=6.283;burst(...heart(),40);scrollTo({top:0,behavior:calm?'auto':'smooth'});return}
+ const trick=calm?null:tricks[sec];if(calm&&sec==='letters')$('#letter-next').click();
  if(!trick){spin+=6.283;burst(...heart(),26);dance=performance.now()+1200;return}
  busy=true;try{await trick()}finally{busy=false;rest=performance.now()+900}}
 function open(){if(inSite)return;inSite=true;opened=performance.now();burst(...heart(),90);[ox,oy]=heart();spin+=6.283;ts=small();tx=W*.78;ty=H*.24;next=opened+1600;dispatchEvent(new Event('boi:enter'))}
@@ -142,7 +147,7 @@ function frame(now){
   g.save();g.translate(x,y+bob);g.rotate(ang);g.scale(1-stretch,1+stretch);
   g.globalAlpha=sleep?.25:inSite?.45+Math.sin(t*2)*.05:.75+Math.sin(t*4)*.15;g.drawImage(aura,-w/2,-h/2,w,h);g.globalAlpha=sleep?.75:1;g.drawImage(body,-w/2,-h/2,w,h);g.restore();g.globalAlpha=1;
   const [hx,hy]=heart(),r=s*(.08+.02*Math.pow(Math.max(0,Math.sin(t*(inSite?2.5:5))),6)),q=g.createRadialGradient(hx,hy+bob,0,hx,hy+bob,r);q.addColorStop(0,'rgba(255,240,195,.9)');q.addColorStop(1,'rgba(255,160,30,0)');g.fillStyle=q;g.fillRect(hx-r,hy+bob-r,r*2,r*2);
-  if(inSite&&!busy&&!held&&tricks[sec]){const p=(t%2.2)/2.2;g.strokeStyle=`rgba(255,215,120,${(1-p)*.8})`;g.lineWidth=2;g.beginPath();g.arc(hx,hy+bob,s*(.08+p*.3),0,7);g.stroke()}
+  if(inSite&&!busy&&!held&&(tricks[sec]||atEnd())){const p=(t%2.2)/2.2;g.strokeStyle=`rgba(255,215,120,${(1-p)*.8})`;g.lineWidth=2;g.beginPath();g.arc(hx,hy+bob,s*(.08+p*.3),0,7);g.stroke()}
   if(!inSite&&down)bolt(hx,hy,down.px,down.py,.9);
   if(zap){bolt(hx,hy,zap.x,zap.y,zap.l*2.2);zap.l-=dt;if(zap.l<=0)zap=null}}
  for(let i=sparks.length-1;i>=0;i--){const p=sparks[i];p.x+=p.vx*k;p.y+=p.vy*k;p.vy+=.05*k;p.l-=dt*1.5;if(p.l<=0){sparks.splice(i,1);continue}g.fillStyle=`rgba(255,${170+p.l*70|0},70,${p.l})`;g.fillRect(p.x,p.y,2.6,2.6)}

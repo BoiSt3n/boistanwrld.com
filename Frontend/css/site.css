@@ -545,7 +545,7 @@ button.pan { width: 100%; border: 0; padding: 0; text-align: left; font: inherit
 }
 
 /* the character's record trick */
-.vinyl::after { content: attr(data-mark); position: absolute; inset: 39%; display: grid; place-items: center; font: 800 1rem Outfit, sans-serif; color: #0b0b0b; }
+.vinyl::after { border-radius: 50%; content: attr(data-mark); position: absolute; inset: 39%; display: grid; place-items: center; font: 800 1rem Outfit, sans-serif; color: #0b0b0b; }
 .vinyl.pulled { animation: pulled 3.4s cubic-bezier(.45,0,.2,1) both; }
 @keyframes pulled {
   0% { transform: none; z-index: 0; }
@@ -557,3 +557,6 @@ button.pan { width: 100%; border: 0; padding: 0; text-align: left; font: inherit
   86% { z-index: 0; }
   100% { transform: rotate(1800deg); z-index: 0; }
 }
+/* the popped record wears the song's cover art, with grooves showing round it */
+.vinyl.has-cover::after { content: ""; inset: 20%; border-radius: 50%; background: var(--cover) center / cover no-repeat; box-shadow: 0 0 0 2px rgba(0,0,0,.55); }
+.vinyl.has-cover::before { content: ""; position: absolute; inset: 48%; z-index: 1; border-radius: 50%; background: var(--charcoal, #0b0b0b); }
