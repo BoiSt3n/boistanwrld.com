@@ -4,6 +4,7 @@
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const STORE = "boi-admin-session";
+const SETUP = "boi-admin-code-setup";
 const PAGE = 50;
 
 let config, session = null, letters = [], categories = [], subscribers = [], editing = null, shownCount = PAGE;
@@ -78,12 +79,13 @@ async function busy(button, action) {
 }
 
 function view(name) {
-  for (const id of ["sign-in", "password", "app"]) $(`#view-${id}`).hidden = id !== name;
-  $("#sign-out").hidden = name !== "app";
+  for (const id of ["sign-in", "password", "code", "app"]) $(`#view-${id}`).hidden = id !== name;
+  $("#sign-out").hidden = !["code", "app"].includes(name);
 }
 
 function signedOut(message) {
   save(null);
+  clearSetup();
   letters = []; subscribers = []; categories = []; mailings = []; mailing = null;
   view("sign-in");
   say(message);
@@ -101,9 +103,79 @@ function tab(name) {
   });
 }
 
+/* ---------- Second step: authenticator app code ---------- */
+let factorId = null, afterCode = null;
+
+/** True once this session has passed the code. The database and server check this too. */
+function codePassed(access) {
+  try { return JSON.parse(atob(access.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).aal === "aal2"; }
+  catch { return false; }
+}
+
+const codeApps = async () =>
+  ((await call("/auth/v1/user", { token: await token() })).factors ?? []).filter((f) => f.factor_type === "totp");
+
+// A half-finished setup is kept for this tab only, so switching to the authenticator
+// app and back (which can reload the page) doesn't change the key.
+function savedSetup() {
+  try { return JSON.parse(sessionStorage.getItem(SETUP)); } catch { return null; }
+}
+function clearSetup() {
+  try { sessionStorage.removeItem(SETUP); } catch { /* storage blocked: nothing was kept */ }
+  factorId = null;
+  $("#code-qr").removeAttribute("src");
+  $("#code-link").removeAttribute("href");
+  $("#code-secret").textContent = "";
+}
+
+/** Asks for the code (setting the app up first if there isn't one yet), then runs `next`. */
+async function codeStep(factors, next) {
+  const ready = factors.find((f) => f.status === "verified");
+  let setup = null;
+  if (!ready) {
+    setup = savedSetup();
+    if (!setup || !factors.some((f) => f.id === setup.id)) {
+      for (const f of factors) await call(`/auth/v1/factors/${f.id}`, { method: "DELETE", token: await token() });
+      const made = await call("/auth/v1/factors", {
+        method: "POST", token: await token(),
+        body: { factor_type: "totp", friendly_name: "BOI STN admin", issuer: "BOI STN admin" },
+      });
+      setup = { id: made.id, ...made.totp };
+      try { sessionStorage.setItem(SETUP, JSON.stringify(setup)); } catch { /* kept on screen only */ }
+    }
+    $("#code-qr").src = setup.qr_code.startsWith("data:") ? setup.qr_code : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(setup.qr_code)}`;
+    $("#code-link").href = setup.uri;
+    $("#code-secret").textContent = setup.secret;
+  }
+  factorId = (ready ?? setup).id;
+  afterCode = next;
+  $("#code-title").textContent = ready ? "Enter your code" : "Set up your sign-in code";
+  $("#code-setup").hidden = !!ready;
+  $("#code-form").reset();
+  view("code");
+}
+
+async function sendCode(code) {
+  const path = `/auth/v1/factors/${factorId}`;
+  const challenge = await call(`${path}/challenge`, { method: "POST", token: await token(), body: {} });
+  save(fromAuth(await call(`${path}/verify`, { method: "POST", token: await token(), body: { challenge_id: challenge.id, code } })));
+  clearSetup();
+  await afterCode();
+}
+
+/** From a reset or invite email. With a code already set up, Supabase wants it before a password change. */
+async function choosePassword() {
+  const factors = await codeApps();
+  if (factors.some((f) => f.status === "verified") && !codePassed(await token())) {
+    return codeStep(factors, () => view("password"));
+  }
+  view("password");
+}
+
 async function enter() {
   const mine = await rest("admins?select=user_id");
   if (!mine.length) return signedOut("This account isn't an admin.");
+  if (!codePassed(await token())) return codeStep(await codeApps(), enter);
   view("app");
   tab("letters");
   await Promise.all([loadCategories(), loadLetters()]);
@@ -792,6 +864,11 @@ $("#new-password").addEventListener("submit", (e) => {
   });
 });
 
+$("#code-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  busy($("button", e.target), () => sendCode(e.target.elements.code.value.trim()));
+});
+
 $("#sign-out").addEventListener("click", (e) => busy(e.target, async () => {
   try { await call("/auth/v1/logout?scope=local", { method: "POST", token: await token() }); }
   finally { signedOut("Signed out."); }
@@ -874,12 +951,12 @@ async function start() {
   if (hash.get("error_description")) { view("sign-in"); return say(hash.get("error_description")); }
   if (hash.get("access_token")) {
     save(fromAuth(Object.fromEntries(hash)));
-    if (["recovery", "invite"].includes(hash.get("type"))) return view("password");
+    if (["recovery", "invite"].includes(hash.get("type"))) return choosePassword();
     return enter();
   }
 
   try { session = JSON.parse(localStorage.getItem(STORE)); } catch { session = null; }
-  if (!session) return view("sign-in");
+  if (!session) { clearSetup(); return view("sign-in"); }
   await enter();
 }
 

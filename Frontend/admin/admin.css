@@ -61,3 +61,6 @@ h2.sub { font-weight: 400; font-size: 1.1rem; color: var(--gold); margin: 28px 0
 .file-btn input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .row img { float: left; width: 48px; height: 48px; object-fit: cover; margin: 0 14px 0 0; background: var(--panel); }
 .row::after { content: ""; display: block; clear: both; }
+#view-code a { color: var(--gold); }
+.qr { display: block; width: 220px; max-width: 100%; aspect-ratio: 1; padding: 12px; background: #fff; }
+.secret { font-size: 1rem; overflow-wrap: anywhere; user-select: all; }

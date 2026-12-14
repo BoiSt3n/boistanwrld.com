@@ -5,6 +5,8 @@ import * as mailing from "../api/admin/mailing.js";
 
 const ADMIN = randomUUID();
 const MAILING = randomUUID();
+// Shaped like a Supabase session token; "aal2" means the authenticator code was passed.
+const jwt = (name, aal = "aal2") => `x.${Buffer.from(JSON.stringify({ name, aal })).toString("base64url")}.y`;
 let state, batches, quotaAfter, failNextBatch;
 
 beforeEach(() => {
@@ -21,7 +23,11 @@ beforeEach(() => {
       person("pending@x.co", { status: "pending" }), person("gone@x.co", { status: "unsubscribed" }),
     ],
     sends: new Map(),
-    tokens: { good: { id: ADMIN, email: "stan@x.co" }, other: { id: randomUUID(), email: "fan@x.co" } },
+    tokens: {
+      [jwt("good")]: { id: ADMIN, email: "stan@x.co" },
+      [jwt("good", "aal1")]: { id: ADMIN, email: "stan@x.co" },
+      [jwt("other")]: { id: randomUUID(), email: "fan@x.co" },
+    },
   };
   batches = []; quotaAfter = Infinity; failNextBatch = false;
   console.error = () => {};
@@ -62,7 +68,7 @@ globalThis.fetch = async (url, init = {}) => {
   throw new Error(`unexpected ${path}`);
 };
 
-const post = (body, token = "good") =>
+const post = (body, token = jwt("good")) =>
   mailing.POST(new Request("https://site.test/api/admin/mailing", {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(token ? { "X-Admin-Token": token } : {}) },
@@ -72,9 +78,17 @@ const sentTo = () => batches.flat().map((e) => e.to[0]);
 
 test("mailing: no token or a non-admin can't send anything", async () => {
   assert.equal((await post({ id: MAILING, action: "send" }, null)).status, 401);
-  assert.equal((await post({ id: MAILING, action: "send" }, "other")).status, 401);
+  assert.equal((await post({ id: MAILING, action: "send" }, jwt("other"))).status, 401);
   assert.equal((await post({ id: MAILING, action: "send" }, "forged")).status, 401);
   assert.equal((await post({ id: "not-a-uuid", action: "send" })).status, 400);
+  assert.equal(batches.length, 0);
+  assert.equal(state.mailing.status, "draft");
+});
+
+test("mailing: an admin who hasn't passed the authenticator code can't send", async () => {
+  for (const action of ["send", "test"]) {
+    assert.equal((await post({ id: MAILING, action }, jwt("good", "aal1"))).status, 401);
+  }
   assert.equal(batches.length, 0);
   assert.equal(state.mailing.status, "draft");
 });

@@ -38,6 +38,21 @@
       </form>
     </section>
 
+    <section id="view-code" hidden>
+      <h1 id="code-title">Enter your code</h1>
+      <div id="code-setup" hidden>
+        <p>Add this account to the authenticator app on your phone. Scan the square, or if you're on the phone itself, open the app or type in the key.</p>
+        <img class="qr" id="code-qr" alt="QR code for your authenticator app" />
+        <p><a id="code-link">Open in authenticator app</a></p>
+        <p class="state">Setup key</p>
+        <p><code class="secret" id="code-secret"></code></p>
+      </div>
+      <form id="code-form">
+        <label>6-digit code from your authenticator app<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required /></label>
+        <button type="submit" class="primary">Confirm</button>
+      </form>
+    </section>
+
     <section id="view-app" hidden>
       <nav class="tabs" aria-label="Admin">
         <button type="button" data-tab="letters" aria-current="page">Letters</button>
