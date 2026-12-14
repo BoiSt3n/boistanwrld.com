@@ -310,7 +310,8 @@ async function shrink(file, max) {
   const blob = (type) => new Promise((done) => canvas.toBlob(done, type, 0.85));
   const webp = await blob("image/webp");
   // Older iPhones can't make WebP and hand back a PNG: use JPEG there instead.
-  return webp?.type === "image/webp" ? webp : await blob("image/jpeg");
+  if (webp?.type === "image/webp") return webp;
+  return await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.78));
 }
 
 async function uploadPicture(folder, file, max) {
@@ -341,7 +342,7 @@ const https = (v) => (!v || /^https:\/\/[^\s<>"]+$/.test(v) ? v || null : undefi
 
 const KINDS = {
   release: {
-    table: "releases", folder: "releases", picture: "cover_path", max: 1400, panel: "release-editor", list: "music",
+    table: "releases", folder: "releases", picture: "cover_path", max: 1200, panel: "release-editor", list: "music",
     order: "release_date.desc.nullslast,created_at.desc", noun: "song",
     title: (r) => r ? r.title : "New song",
     status: (r) => [
@@ -364,7 +365,7 @@ const KINDS = {
     },
   },
   video: {
-    table: "videos", folder: "videos", picture: "thumbnail_path", max: 1600, panel: "video-editor", list: "videos",
+    table: "videos", folder: "videos", picture: "thumbnail_path", max: 1280, panel: "video-editor", list: "videos",
     order: "published_on.desc,created_at.desc", noun: "video",
     title: (v) => v ? v.title : "New video",
     status: (v) => [v.published_on > lagosToday() ? `Shows from ${dayText(v.published_on)}` : dayText(v.published_on), v.thumbnail_path ? "your thumbnail" : "YouTube's thumbnail"].join(" · "),
@@ -380,7 +381,7 @@ const KINDS = {
     fallback: (v) => (v ? `https://img.youtube.com/vi/${v.youtube_id}/hqdefault.jpg` : null),
   },
   show: {
-    table: "shows", folder: "shows", picture: "photo_path", max: 1600, panel: "show-editor", list: "shows",
+    table: "shows", folder: "shows", picture: "photo_path", max: 1400, panel: "show-editor", list: "shows",
     order: "show_date.asc", noun: "show",
     title: (sh) => sh ? `${sh.city}, ${dayText(sh.show_date)}` : "New show",
     status: (sh) => [sh.kind, sh.venue, sh.ticket_url ? "tickets linked" : sh.details].filter(Boolean).join(" · "),
