@@ -58,7 +58,8 @@ async function sendLetter(){
 async function spinRecord(){
  const art=$('.feature-art'),v=$('.feature-art .vinyl');art.scrollIntoView({behavior:'smooth',block:'center'});await wait(700);
  const r=art.getBoundingClientRect();fly(W*.82,r.top-s*.05);await wait(650);
- v.dataset.mark=$('#feature-title').textContent.trim().slice(0,2).toUpperCase();v.classList.add('pulled');zap={x:r.left+r.width*.6,y:r.top+r.height*.35,l:.4};burst(zap.x,zap.y,24);
+ v.dataset.mark=$('#feature-title').textContent.trim().slice(0,2).toUpperCase();const cover=$('.feature-sleeve img');v.classList.toggle('has-cover',!!cover);
+ if(cover)v.style.setProperty('--cover',`url("${cover.currentSrc||cover.src}")`);v.classList.add('pulled');zap={x:r.left+r.width*.6,y:r.top+r.height*.35,l:.4};burst(zap.x,zap.y,24);
  await wait(1300);burst(r.left+r.width/2,r.top+r.height/2,30);await wait(2100);v.classList.remove('pulled')}
 // SHOWS: the city someone asks for flips onto the departures board
 async function flipCity(city,form){
