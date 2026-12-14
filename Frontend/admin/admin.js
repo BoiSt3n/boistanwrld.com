@@ -318,17 +318,23 @@ async function shrink(file, max) {
   };
   // Older iPhones can't make WebP and hand back a PNG instead: use JPEG there.
   const type = (await encode(16, "image/webp", 0.8))?.type === "image/webp" ? "image/webp" : "image/jpeg";
-  let best = null;
+  let best = null, bestSize = 0;
   for (let size = max; size >= 600; size = Math.round(size * 0.8)) {
     for (const quality of [0.8, 0.7, 0.6]) {
       const out = await encode(size, type, quality);
       if (!out) continue;
-      if (!best || out.size < best.size) best = out;
-      if (out.size <= PICTURE_BUDGET) return out;
+      if (!best || out.size < best.size) { best = out; bestSize = Math.min(1, size / Math.max(bitmap.width, bitmap.height)); }
+      if (out.size <= PICTURE_BUDGET) { best = out; bestSize = Math.min(1, size / Math.max(bitmap.width, bitmap.height)); break; }
     }
+    if (best && best.size <= PICTURE_BUDGET) break;
   }
+  // What happened, in plain numbers, so a phone that misbehaves shows itself.
+  lastShrink = `${kb(file.size)} ${file.type || "?"} ${bitmap.width}×${bitmap.height} → ${kb(best?.size ?? 0)} ${best?.type || "nothing"} ` +
+    `${Math.round(bitmap.width * bestSize)}×${Math.round(bitmap.height * bestSize)}`;
   return best;
 }
+const kb = (n) => `${Math.round(n / 1024)} KB`;
+let lastShrink = "";
 
 async function uploadPicture(folder, file, max) {
   const picture = await shrink(file, max);
@@ -513,6 +519,7 @@ async function saveItem(kind) {
   }
   const before = editingItem[kind];
   const oldPath = before?.[k.picture] ?? null;
+  const uploading = Boolean(pending[kind]);
   if (pending[kind]) {
     $("[data-state]", form).textContent = "Uploading the picture…";
     row[k.picture] = await uploadPicture(k.folder, pending[kind], k.max);
@@ -526,9 +533,9 @@ async function saveItem(kind) {
   if (oldPath && oldPath !== saved[k.picture]) deletePicture(oldPath);
   await loadItems(kind);
   openItem(kind, saved);
-  say(kind === "release" && saved.release_date > lagosToday()
+  say((kind === "release" && saved.release_date > lagosToday()
     ? `Saved. It stays hidden until ${dayText(saved.release_date)}.`
-    : "Saved. It can take a minute to show on the site.");
+    : "Saved. It can take a minute to show on the site.") + (uploading && lastShrink ? ` Picture: ${lastShrink}.` : ""));
 }
 
 async function deleteItem(kind) {
