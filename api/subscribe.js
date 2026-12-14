@@ -30,7 +30,7 @@ export async function POST(request) {
 
   try {
     const within =
-      (await allow(`sub:ip:${hash(clientIp(request))}`, 5, 600)) &&
+      (await allow(`sub:ip:${hash(clientIp(request))}`, 20, 600)) &&
       (await allow(`sub:to:${hash(email)}`, 3, 3600)) &&
       (await allow("sub:all", 100, 3600));
     if (!within) return json({ error: "slow_down" }, 429);
