@@ -161,11 +161,11 @@
             <h2 class="big" id="music-title"><span id="feature-title">Duty &amp; Desire</span></h2>
             <p class="meta" id="feature-sub">Letter four · double-edged devotion</p>
             <p class="feature-desc" id="feature-desc">An Afro Soul letter to the conflict of the heart: the pull of responsibility against the raw hunger of what we want, wrapped in a late-night groove.</p>
-            <div class="platforms">
-              <a class="btn mag" href="https://open.spotify.com/artist/65RvO7oWFGwEVzHTJmcHeg" target="_blank" rel="noopener" data-track="STREAM_CLICK" data-platform="spotify">
+            <div class="platforms" id="feature-platforms">
+              <a class="btn mag plat-main" href="https://open.spotify.com/artist/65RvO7oWFGwEVzHTJmcHeg" target="_blank" rel="noopener" data-track="STREAM_CLICK" data-platform="spotify">
                 <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14"><path d="M2 1l11 6-11 6z" /></svg><span>Listen on Spotify</span></a>
-              <a class="plat" href="https://music.apple.com/ng/artist/boi-st-n/1854379719" target="_blank" rel="noopener" data-track="STREAM_CLICK" data-platform="apple-music">Apple Music</a>
-              <a class="plat" href="https://www.youtube.com/@lettersfromboistn" target="_blank" rel="noopener" data-track="STREAM_CLICK" data-platform="youtube">YouTube</a>
+              <a class="ghost plat-btn" href="https://music.apple.com/ng/artist/boi-st-n/1854379719" target="_blank" rel="noopener" data-track="STREAM_CLICK" data-platform="apple-music">Apple Music</a>
+              <a class="ghost plat-btn" href="https://www.youtube.com/@lettersfromboistn" target="_blank" rel="noopener" data-track="STREAM_CLICK" data-platform="youtube">YouTube</a>
             </div>
           </div>
         </div>
@@ -269,20 +269,34 @@
         <div class="section-head">
           <div><p class="label">Shows</p>
           <h2 class="big" id="shows-title">Departures</h2></div>
-          <a class="btn" href="#join" data-go="join">Get show alerts</a>
+          <a class="btn" href="#city-ask" id="show-alerts" hidden>Get show alerts</a>
         </div>
-        <div class="board" role="table" aria-label="Upcoming shows">
-          <div class="board-head" role="rowgroup"><div class="board-head-row" role="row">
-            <span role="columnheader">Date</span><span role="columnheader">City</span><span role="columnheader">Venue</span><span role="columnheader" class="sr-only">Tickets</span>
-          </div></div>
-          <div id="show-list" role="rowgroup" aria-live="polite">
-            <div class="board-row" role="row">
-              <span role="cell" class="flap" data-flap="DATES SOON">DATES SOON</span>
-              <span role="cell" class="sr-only">No city yet</span>
-              <span role="cell" class="board-note">The next night is being planned. Get show alerts and you'll hear before anyone else.</span>
-              <span role="cell" class="sr-only">No tickets yet</span>
-            </div>
+        <div class="board" id="show-board">
+          <div class="board-empty" id="show-empty">
+            <span class="flap" data-flap="NEXT DEPARTURE SOON">Next departure soon</span>
+            <p class="board-note">The next night is being planned. Tell me your city and you'll hear first.</p>
+            <a class="btn" href="#city-ask">Tell me your city</a>
           </div>
+        </div>
+
+        <div class="logbook" id="logbook" hidden>
+          <p class="label">Logbook</p>
+          <h3 class="section-title">Where I've been</h3>
+          <ul class="log-list" id="log-list"></ul>
+        </div>
+
+        <div class="city-ask" id="city-ask">
+          <p class="label">Your city</p>
+          <h3 class="section-title" id="city-title">Bring me to your city</h3>
+          <p class="aside">Tell me where you are. When a show lands near you, you'll be the first to know.</p>
+          <form class="signup city-form" data-tag="city-request" aria-labelledby="city-title" novalidate>
+            <label class="field">Email<input name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@email.com" required /></label>
+            <label class="field">City<input name="city" maxlength="80" autocomplete="address-level2" placeholder="Lagos" required /></label>
+            <input class="hp" name="honeypot" tabindex="-1" autocomplete="off" aria-hidden="true" />
+            <button type="submit">Bring me here</button>
+            <p class="signup-status" role="status"></p>
+            <p class="consent">One email to confirm and choose what you hear about. Unsubscribe any time. <a href="/privacy">Privacy policy</a>.</p>
+          </form>
         </div>
       </div>
     </section>

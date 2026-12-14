@@ -573,6 +573,12 @@ $$("form.signup").forEach((form) => {
       form.email.focus();
       return;
     }
+    if (form.city && !form.city.value.trim()) {
+      status.textContent = "Add your city too.";
+      sound.play("decline");
+      form.city.focus();
+      return;
+    }
     const btn = $("button", form);
     btn.disabled = true;
     status.textContent = "Sealing your letter…";
@@ -580,7 +586,7 @@ $$("form.signup").forEach((form) => {
       const res = await fetch("/api/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, honeypot: form.honeypot.value }),
+        body: JSON.stringify({ email, honeypot: form.honeypot.value, ...(form.city ? { city: form.city.value.trim() } : {}) }),
       });
       if (!res.ok) throw new Error(String(res.status));
       status.textContent = "Check your inbox to confirm. Already on the list? You're set.";
@@ -600,9 +606,8 @@ $$("form.signup").forEach((form) => {
 });
 
 /* ==========================================================================
-   8. Releases, shows and videos
-   The page ships with this content in the HTML. The render functions below are
-   kept for when shows, videos and releases can be edited in /admin.
+   8. Songs, videos and shows from /admin (via /api/content)
+   The page ships with today's content in the HTML; if the request fails, that stays.
    ========================================================================== */
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -611,84 +616,147 @@ const el = (tag, cls, text) => {
   return n;
 };
 const safeUrl = (u) => {
-  try { const p = new URL(u, location.href); return ["https:", "http:"].includes(p.protocol) ? p.href : null; }
+  try { const p = new URL(u, location.href); return p.protocol === "https:" ? p.href : null; }
   catch { return null; }
 };
+const ARTIST = {
+  spotify: "https://open.spotify.com/artist/65RvO7oWFGwEVzHTJmcHeg",
+  apple: "https://music.apple.com/ng/artist/boi-st-n/1854379719",
+  youtube: "https://www.youtube.com/@lettersfromboistn",
+};
+/** A song's own links; a song with none yet falls back to the artist pages, as before. */
+function songLinks(r) {
+  const own = [
+    ["spotify", "Spotify", safeUrl(r.spotify_url)],
+    ["apple-music", "Apple Music", safeUrl(r.apple_url)],
+    ["youtube-music", "YouTube Music", safeUrl(r.ytmusic_url)],
+  ].filter(([, , url]) => url);
+  return own.length ? own : [["spotify", "Spotify", ARTIST.spotify], ["apple-music", "Apple Music", ARTIST.apple], ["youtube", "YouTube", ARTIST.youtube]];
+}
+function outLink(cls, text, url, platform, title) {
+  const a = el("a", cls, text);
+  a.href = url; a.target = "_blank"; a.rel = "noopener";
+  a.dataset.track = "STREAM_CLICK"; a.dataset.platform = platform;
+  a.dataset.song = title; // the page-wide data-track listener records the click
+  return a;
+}
+function coverImg(url, alt) {
+  const img = el("img");
+  img.src = url; img.alt = alt; img.loading = "lazy"; img.decoding = "async";
+  return img;
+}
 
-function renderReleases(releases, featured) {
+function renderReleases(releases) {
   if (!Array.isArray(releases) || !releases.length) return;
+  const [f, ...rest] = releases; // newest released song leads
+  $("#feature-title").textContent = f.title;
+  $("#now-title").textContent = f.title;
+  $("#feature-sub").textContent = f.line || "";
+  $("#feature-sub").hidden = !f.line;
+  $("#feature-desc").textContent = f.description || "";
+  $("#feature-desc").hidden = !f.description;
+  const sleeve = $(".feature-sleeve");
+  const cover = safeUrl(f.cover);
+  if (cover) sleeve.replaceChildren(coverImg(cover, `${f.title} cover art`));
+  else sleeve.replaceChildren(el("span", null, f.title.slice(0, 2).toUpperCase()));
+  const links = songLinks(f);
+  $("#feature-platforms").replaceChildren(...links.map(([platform, name, url], i) => {
+    if (i) return outLink("ghost plat-btn", name, url, platform, f.title);
+    const a = outLink("btn mag plat-main", null, url, platform, f.title);
+    a.innerHTML = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14"><path d="M2 1l11 6-11 6z"/></svg>';
+    a.append(el("span", null, `Listen on ${name}`));
+    return a;
+  }));
+
   const wall = $("#release-grid");
-  wall.replaceChildren(
-    ...releases.slice(0, 8).map((r, i) => {
-      const rec = el("div", "record");
-      const link = safeUrl(r.streamUrl || r.spotifyUrl || r.links?.spotify) || "https://open.spotify.com/artist/65RvO7oWFGwEVzHTJmcHeg";
-      const sl = el("a", "sl");
-      sl.href = link; sl.target = "_blank"; sl.rel = "noopener";
-      sl.dataset.track = "STREAM_CLICK"; sl.dataset.platform = "spotify";
-      sl.setAttribute("aria-label", `Listen to ${r.title}`);
-      const cover = el("span", `cover ${i % 2 ? "art-night" : "art-gold"}`);
-      const art = safeUrl(r.coverAsset?.secureUrl || r.coverAsset?.url);
-      if (art) {
-        const img = el("img");
-        img.src = art; img.alt = ""; img.loading = "lazy"; img.decoding = "async";
-        cover.append(img);
-      } else {
-        cover.append(el("span", "cover-mark", (r.title || "").slice(0, 2).toUpperCase()));
-      }
-      sl.append(el("span", "disc"), cover);
-      rec.append(sl, el("p", "rec-title", r.title));
-      if (r.subtitle) rec.append(el("p", "rec-meta", r.subtitle));
-      return rec;
-    })
-  );
+  $(".wall-head").hidden = !rest.length;
+  wall.hidden = !rest.length;
+  wall.replaceChildren(...rest.slice(0, 12).map((r, i) => {
+    const rec = el("div", "record");
+    const links = songLinks(r);
+    const sl = outLink("sl", null, links[0][2], links[0][0], r.title);
+    sl.setAttribute("aria-label", `Listen to ${r.title} on ${links[0][1]}`);
+    const c = el("span", `cover ${i % 2 ? "art-gold" : "art-night"}`);
+    const art = safeUrl(r.cover);
+    c.append(art ? coverImg(art, `${r.title} cover art`) : el("span", "cover-mark", r.title.slice(0, 2).toUpperCase()));
+    sl.append(el("span", "disc"), c);
+    rec.append(sl, el("p", "rec-title", r.title));
+    if (r.line) rec.append(el("p", "rec-meta", r.line));
+    const more = el("p", "rec-links");
+    more.append(...links.map(([platform, name, url]) => {
+      const a = outLink(null, name, url, platform, r.title);
+      a.setAttribute("aria-label", `${r.title} on ${name}`);
+      return a;
+    }));
+    rec.append(more);
+    return rec;
+  }));
   watchRecords();
-  const f = featured?.title ? featured : releases[0];
-  if (f?.title) {
-    $("#feature-title").textContent = f.title;
-    $("#feature-mark").textContent = f.title.slice(0, 2).toUpperCase();
-    if (f.subtitle) $("#feature-sub").textContent = f.subtitle;
-    if (f.description) $("#feature-desc").textContent = f.description;
+}
+
+const longDate = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+const flapDate = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }).toUpperCase();
+
+function renderShows(upcoming, past) {
+  const board = $("#show-board");
+  if (Array.isArray(upcoming) && upcoming.length) {
+    $("#show-alerts").hidden = false;
+    const table = el("div");
+    table.setAttribute("role", "table");
+    table.setAttribute("aria-label", "Upcoming shows");
+    const body = el("div");
+    body.setAttribute("role", "rowgroup");
+    body.append(...upcoming.map((sh) => {
+      const row = el("div", "board-row");
+      row.setAttribute("role", "row");
+      const date = el("span");
+      date.setAttribute("role", "cell");
+      date.setAttribute("aria-label", longDate(sh.show_date));
+      flapify(date, flapDate(sh.show_date));
+      const where = el("span");
+      where.setAttribute("role", "cell");
+      where.append(el("span", "board-kind", sh.kind || "Show"), el("span", "board-city", [sh.city, sh.country].filter(Boolean).join(", ")));
+      if (sh.venue) where.append(el("span", "board-venue", sh.venue));
+      const tix = el("span");
+      tix.setAttribute("role", "cell");
+      const url = safeUrl(sh.ticket_url);
+      if (url) {
+        const a = el("a", "board-tix", "Get tickets");
+        a.href = url; a.target = "_blank"; a.rel = "noopener";
+        a.setAttribute("aria-label", `Get tickets for ${sh.city}, ${longDate(sh.show_date)}`);
+        a.addEventListener("click", () => trackBoiEvent({ type: "EVENT_INTEREST", entity: "Show", entityId: sh.id }));
+        tix.append(a);
+      } else if (sh.details) {
+        tix.append(el("span", "board-details", sh.details));
+      }
+      row.append(date, where, tix);
+      return row;
+    }));
+    table.append(body);
+    board.replaceChildren(table);
+  }
+
+  if (Array.isArray(past) && past.length) {
+    $("#log-list").replaceChildren(...past.map((sh) => {
+      const li = el("li", "log-item");
+      const photo = safeUrl(sh.photo);
+      if (photo) li.append(coverImg(photo, `${sh.kind || "Show"} in ${sh.city}`));
+      li.append(el("p", "log-when", `${longDate(sh.show_date)} · ${sh.city}`));
+      if (sh.venue) li.append(el("p", "log-venue", sh.venue));
+      const clip = safeUrl(sh.clip_url);
+      if (clip) {
+        const a = el("a", "ghost");
+        a.href = clip; a.target = "_blank"; a.rel = "noopener";
+        a.innerHTML = '<svg aria-hidden="true" width="12" height="12" viewBox="0 0 14 14"><path d="M2 1l11 6-11 6z"/></svg>';
+        a.append(el("span", null, "Watch the clip"));
+        li.append(a);
+      }
+      return li;
+    }));
+    $("#logbook").hidden = false;
   }
 }
 
-function renderEvents(events) {
-  if (!Array.isArray(events) || !events.length) return;
-  const list = $("#show-list");
-  list.replaceChildren(
-    ...events.map((ev) => {
-      const row = el("div", "board-row");
-      row.setAttribute("role", "row");
-      const d = new Date(ev.startsAt);
-      const when = `${d.toLocaleDateString("en-GB", { day: "2-digit" })} ${d.toLocaleDateString("en-GB", { month: "short" })}`.toUpperCase();
-      const date = el("span");
-      date.setAttribute("role", "cell");
-      date.setAttribute("aria-label", d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }));
-      flapify(date, when);
-      const city = el("span");
-      city.setAttribute("role", "cell");
-      city.setAttribute("aria-label", ev.city || "");
-      flapify(city, (ev.city || "").toUpperCase().slice(0, 10));
-      const venue = el("span", "board-note", [ev.title, ev.venue, ev.country].filter(Boolean).join(" · "));
-      venue.setAttribute("role", "cell");
-      const tix = el("span");
-      tix.setAttribute("role", "cell");
-      row.append(date, city, venue, tix);
-      const url = safeUrl(ev.ticketUrl);
-      if (url) {
-        const a = el("a", "board-tix", ev.status === "SOLD_OUT" ? "Sold out" : "Get tickets");
-        a.href = url; a.target = "_blank"; a.rel = "noopener";
-        a.addEventListener("click", () => trackBoiEvent({ type: "EVENT_INTEREST", entity: "Event", entityId: ev.id }));
-        tix.append(a);
-      }
-      return row;
-    })
-  );
-}
-
-function youtubeId(url) {
-  const m = String(url || "").match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:embed\/|watch\?v=|shorts\/))([\w-]{11})/);
-  return m ? m[1] : null;
-}
 function renderVideos(videos) {
   if (!Array.isArray(videos) || !videos.length) return;
   const list = $("#video-list");
@@ -698,40 +766,50 @@ function renderVideos(videos) {
     return span;
   };
   list.replaceChildren(
-    ...videos.slice(0, 5).map((v) => {
-      const id = youtubeId(v.embedUrl);
-      const pan = el(id ? "button" : "div", "pan");
-      if (id) {
-        pan.type = "button";
-        pan.setAttribute("aria-label", `Play ${v.title}`);
-        const img = el("img");
-        img.src = `https://img.youtube.com/vi/${id}/hqdefault.jpg`; img.alt = ""; img.loading = "lazy";
-        pan.append(img);
-      }
+    ...videos.slice(0, 6).map((v, i) => {
+      const id = /^[\w-]{11}$/.test(v.youtube_id || "") ? v.youtube_id : null;
+      if (!id) return el("span");
+      const pan = el("button", "pan");
+      pan.type = "button";
+      pan.setAttribute("aria-label", `Play ${v.title}`);
+      // Stanley's own thumbnail when he uploads one, YouTube's otherwise
+      pan.append(coverImg(safeUrl(v.thumbnail) || `https://img.youtube.com/vi/${id}/hqdefault.jpg`, ""));
       const copy = el("span", "pan-copy");
+      if (!i) copy.append(el("span", "label", "Newest"));
       copy.append(el("span", "pan-title", v.title));
       pan.append(el("span", "pan-shade"), playIcon(), copy);
-      if (id) {
-        // Load the heavy player only when asked
-        pan.addEventListener("click", () => {
-          sound.play("whoosh");
-          const iframe = el("iframe");
-          iframe.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1`;
-          iframe.title = v.title;
-          iframe.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
-          iframe.allowFullscreen = true;
-          // A player can't live inside a <button>: swap the button for a plain panel
-          const live = el("div", "pan is-playing");
-          live.append(iframe);
-          pan.replaceWith(live);
-          sound.duck(true);
-          trackBoiEvent({ type: "VIDEO_PLAY", entity: "Video", entityId: v.id });
-        }, { once: true });
-      }
+      // Load the heavy player only when asked
+      pan.addEventListener("click", () => {
+        sound.play("whoosh");
+        const iframe = el("iframe");
+        iframe.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1`;
+        iframe.title = v.title;
+        iframe.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+        iframe.allowFullscreen = true;
+        // A player can't live inside a <button>: swap the button for a plain panel
+        const live = el("div", "pan is-playing");
+        live.append(iframe);
+        pan.replaceWith(live);
+        sound.duck(true);
+        trackBoiEvent({ type: "VIDEO_PLAY", entity: "Video", entityId: v.id });
+      }, { once: true });
       return pan;
     })
   );
 }
+
+async function loadContent() {
+  try {
+    const res = await fetch("/api/content", { credentials: "omit" });
+    if (!res.ok) return;
+    const data = await res.json();
+    renderReleases(data.releases);
+    renderVideos(data.videos);
+    renderShows(data.upcoming, data.past);
+  } catch { /* keep what the page already shows */ }
+}
+// Don't compete with the hero for bandwidth
+("requestIdleCallback" in window ? requestIdleCallback : setTimeout)(loadContent, { timeout: 2500 });
 
 /* ==========================================================================
    9. Afro Unsaid effects (approved mockups, Dec 2026)
@@ -776,13 +854,22 @@ if (!finePointer && "IntersectionObserver" in window) {
 /* Shows: departures-board letters */
 function flapify(node, text) {
   node.classList.add("flap");
-  node.setAttribute("aria-label", node.getAttribute("aria-label") || text);
-  node.replaceChildren(...[...text].map((ch, i) => {
-    const t = el("span", ch === " " ? "flap-t gap" : "flap-t", ch === " " ? "" : ch);
-    t.setAttribute("aria-hidden", "true");
-    t.style.setProperty("--i", String(i));
-    return t;
-  }));
+  // Screen readers get the words once; the tiles are decoration. Tiles are grouped by word
+  // so a narrow phone breaks the board between words, never inside one.
+  let i = 0;
+  const words = text.split(" ").map((word, w) => {
+    const group = el("span", "flap-word");
+    group.setAttribute("aria-hidden", "true");
+    if (w) group.append(el("span", "flap-t gap"));
+    group.append(...[...word].map((ch) => {
+      const t = el("span", "flap-t", ch);
+      t.style.setProperty("--i", String(i++));
+      return t;
+    }));
+    return group;
+  });
+  node.replaceChildren(el("span", "sr-only", node.getAttribute("aria-label") || text), ...words);
+  node.removeAttribute("aria-label");
   return node;
 }
 $$("[data-flap]").forEach((n) => flapify(n, n.dataset.flap));
@@ -879,5 +966,5 @@ if (layers && !reduceMotion && device.category !== "low") {
 trackBoiEvent({ type: "PAGE_VIEW", meta: { page: "home" } });
 document.addEventListener("click", (e) => {
   const a = e.target.closest("[data-track]");
-  if (a) trackBoiEvent({ type: a.dataset.track, meta: { platform: a.dataset.platform } });
+  if (a) trackBoiEvent({ type: a.dataset.track, meta: { platform: a.dataset.platform, ...(a.dataset.song ? { song: a.dataset.song } : {}) } });
 });

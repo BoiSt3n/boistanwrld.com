@@ -20,6 +20,9 @@ export async function POST(request) {
   if (email.length > 254 || !/^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/.test(email)) {
     return json({ error: "email" }, 400);
   }
+  // "Bring me to your city" sends a city too. Kept short and plain; it is shown back only as text.
+  const city = typeof input?.city === "string" ? input.city.replace(/\s+/g, " ").trim().slice(0, 80) || null : null;
+
   if (!env("RESEND_API_KEY") || !env("EMAIL_FROM") || !env("SITE_URL")) {
     console.error("subscribe: email is not configured");
     return json({ error: "unavailable" }, 503);
@@ -36,7 +39,7 @@ export async function POST(request) {
     // Creates the row if it is new; an existing row is left exactly as it is.
     await db("subscribers?on_conflict=email", {
       method: "POST",
-      body: { email },
+      body: city ? { email, city } : { email },
       prefer: "resolution=ignore-duplicates",
     });
     const [person] = await db(`${where}&select=status,token`);
@@ -47,6 +50,8 @@ export async function POST(request) {
         body: { status: "pending", consent_at: new Date().toISOString(), unsubscribed_at: null },
       });
     }
+    // A city is only taken from a brand-new sign-up. After that it changes only on the person's own
+    // confirm page, so nobody can change someone else's city by typing their email.
     // Same reply whether or not the address was already on the list.
     if (person.status !== "confirmed") await sendConfirmation(email, person.token);
     return json({ ok: true });

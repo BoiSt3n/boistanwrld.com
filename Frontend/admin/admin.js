@@ -11,9 +11,13 @@ let mailings = [], mailing = null;
 
 const say = (message = "") => {
   const el = $("#notice");
-  el.textContent = message;
   el.hidden = !message;
-  if (message) el.scrollIntoView({ block: "nearest" });
+  el.textContent = "";
+  if (!message) return;
+  // Set the words a moment after showing the box, so screen readers announce them.
+  requestAnimationFrame(() => { el.textContent = message; });
+  // Don't pull a field the person is fixing off screen.
+  if (!document.activeElement?.matches("input, textarea, select")) el.scrollIntoView({ block: "nearest" });
 };
 
 function save(next) {
@@ -87,8 +91,11 @@ function signedOut(message) {
 
 function tab(name) {
   $$("[data-panel]").forEach((p) => (p.hidden = p.dataset.panel !== name));
+  // Move focus to the new view's heading so keyboards and screen readers follow along.
+  const heading = $(`[data-panel="${name}"] h1`);
+  if (heading && document.activeElement !== document.body) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
   $$(".tabs button").forEach((b) => {
-    const parent = { editor: "letters", "mailing-editor": "mailings" }[name] ?? name;
+    const parent = { editor: "letters", "mailing-editor": "mailings", "release-editor": "music", "video-editor": "videos", "show-editor": "shows" }[name] ?? name;
     if (b.dataset.tab === parent) b.setAttribute("aria-current", "page");
     else b.removeAttribute("aria-current");
   });
@@ -288,14 +295,268 @@ function exportSubscribers() {
   download(`subscribers-${today()}.csv`, "text/csv", [keys.join(","), ...rows].join("\r\n"));
 }
 
+/* ---------- Pictures (covers, thumbnails, show photos) ---------- */
+const lagosToday = () => new Date(Date.now() + 3600_000).toISOString().slice(0, 10);
+const dayText = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+const pictureUrl = (path) => (path ? `${config.url}/storage/v1/object/public/media/${path}` : null);
+
+/** Shrinks a photo on the phone before upload: fast to send, fast for fans to load. */
+async function shrink(file, max) {
+  if (!file.type.startsWith("image/")) throw new Error("That file isn't a picture.");
+  const bitmap = await createImageBitmap(file).catch(() => { throw new Error("That picture couldn't be opened. Try a JPG or PNG."); });
+  const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+  const canvas = el("canvas", { width: Math.round(bitmap.width * scale), height: Math.round(bitmap.height * scale) });
+  canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const blob = (type) => new Promise((done) => canvas.toBlob(done, type, 0.85));
+  const webp = await blob("image/webp");
+  // Older iPhones can't make WebP and hand back a PNG: use JPEG there instead.
+  return webp?.type === "image/webp" ? webp : await blob("image/jpeg");
+}
+
+async function uploadPicture(folder, file, max) {
+  const picture = await shrink(file, max);
+  const path = `${folder}/${crypto.randomUUID()}.${picture.type === "image/webp" ? "webp" : "jpg"}`;
+  const res = await fetch(`${config.url}/storage/v1/object/media/${path}`, {
+    method: "POST",
+    headers: { apikey: config.key, Authorization: `Bearer ${await token()}`, "Content-Type": picture.type, "cache-control": "31536000" },
+    body: picture,
+  });
+  if (!res.ok) throw new Error("The picture didn't upload. Nothing was saved. Try again.");
+  return path;
+}
+
+async function deletePicture(path) {
+  if (!path) return;
+  try {
+    await fetch(`${config.url}/storage/v1/object/media/${path}`, {
+      method: "DELETE", headers: { apikey: config.key, Authorization: `Bearer ${await token()}` },
+    });
+  } catch { /* an orphaned picture is harmless */ }
+}
+
+/* ---------- Songs, videos and shows: one editor pattern ---------- */
+const youtubeId = (url) =>
+  (String(url || "").match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:embed\/|watch\?(?:.*&)?v=|shorts\/|live\/))([\w-]{11})/) || [])[1] || null;
+const https = (v) => (!v || /^https:\/\/[^\s<>"]+$/.test(v) ? v || null : undefined);
+
+const KINDS = {
+  release: {
+    table: "releases", folder: "releases", picture: "cover_path", max: 1400, panel: "release-editor", list: "music",
+    order: "release_date.desc.nullslast,created_at.desc", noun: "song",
+    title: (r) => r ? r.title : "New song",
+    status: (r) => [
+      !r.release_date ? "Out now · release date not set" : r.release_date > lagosToday() ? `Comes out ${dayText(r.release_date)} · hidden until then` : `Out ${dayText(r.release_date)}`,
+      r.cover_path ? "" : "no cover yet",
+      [r.spotify_url, r.apple_url, r.ytmusic_url].filter(Boolean).length ? "" : "no links yet",
+    ].filter(Boolean).join(" · "),
+    fields: ["title", "line", "description", "release_date", "spotify_url", "apple_url", "ytmusic_url"],
+    read(f) {
+      const row = {
+        title: f.title.value.trim(), line: f.line.value.trim() || null, description: f.description.value.trim() || null,
+        release_date: f.release_date.value || null,
+        spotify_url: https(f.spotify_url.value.trim()), apple_url: https(f.apple_url.value.trim()), ytmusic_url: https(f.ytmusic_url.value.trim()),
+      };
+      if (!row.title) return ["title", "Add the song's title."];
+      // A new song without a date would go public at once, so a date is required for new ones.
+      if (!row.release_date && !editingItem.release) return ["release_date", "Add the release date. Use today's date if it's already out."];
+      for (const k of ["spotify_url", "apple_url", "ytmusic_url"]) if (row[k] === undefined) return [k, "Links must start with https://"];
+      return row;
+    },
+  },
+  video: {
+    table: "videos", folder: "videos", picture: "thumbnail_path", max: 1600, panel: "video-editor", list: "videos",
+    order: "published_on.desc,created_at.desc", noun: "video",
+    title: (v) => v ? v.title : "New video",
+    status: (v) => [v.published_on > lagosToday() ? `Shows from ${dayText(v.published_on)}` : dayText(v.published_on), v.thumbnail_path ? "your thumbnail" : "YouTube's thumbnail"].join(" · "),
+    fields: ["title", "published_on"],
+    fill(f, v) { f.youtube.value = v ? `https://youtu.be/${v.youtube_id}` : ""; if (!v) f.published_on.value = lagosToday(); },
+    read(f) {
+      const id = youtubeId(f.youtube.value.trim());
+      if (!id) return ["youtube", "Paste the video's YouTube link."];
+      const row = { youtube_id: id, title: f.title.value.trim(), published_on: f.published_on.value || lagosToday() };
+      if (!row.title) return ["title", "Give the video a title."];
+      return row;
+    },
+    fallback: (v) => (v ? `https://img.youtube.com/vi/${v.youtube_id}/hqdefault.jpg` : null),
+  },
+  show: {
+    table: "shows", folder: "shows", picture: "photo_path", max: 1600, panel: "show-editor", list: "shows",
+    order: "show_date.asc", noun: "show",
+    title: (sh) => sh ? `${sh.city}, ${dayText(sh.show_date)}` : "New show",
+    status: (sh) => [sh.kind, sh.venue, sh.ticket_url ? "tickets linked" : sh.details].filter(Boolean).join(" · "),
+    fields: ["show_date", "city", "country", "venue", "kind", "ticket_url", "details", "clip_url"],
+    read(f) {
+      const row = {
+        show_date: f.show_date.value, city: f.city.value.replace(/\s+/g, " ").trim(), country: f.country.value.trim() || null,
+        venue: f.venue.value.trim() || null, kind: f.kind.value.trim() || "Show",
+        ticket_url: https(f.ticket_url.value.trim()), details: f.details.value.trim() || null, clip_url: https(f.clip_url.value.trim()),
+      };
+      if (!row.show_date) return ["show_date", "Pick the date."];
+      if (!row.city) return ["city", "Add the city."];
+      for (const k of ["ticket_url", "clip_url"]) if (row[k] === undefined) return [k, "Links must start with https://"];
+      return row;
+    },
+  },
+};
+const items = { release: [], video: [], show: [] };
+const editingItem = { release: null, video: null, show: null };
+const pending = { release: undefined, video: undefined, show: undefined }; // a new File, null to remove, undefined to keep
+const formOf = (kind) => $(`#${kind}-form`);
+
+async function loadItems(kind) {
+  items[kind] = await rest(`${KINDS[kind].table}?select=*&order=${KINDS[kind].order}`);
+  renderItems(kind);
+}
+
+function itemRow(kind, it) {
+  const k = KINDS[kind];
+  const pic = pictureUrl(it[k.picture]) || k.fallback?.(it);
+  const row = el("button", { type: "button", className: "row" },
+    ...(pic ? [el("img", { src: pic, alt: "", loading: "lazy" })] : []),
+    el("span", { textContent: k.title(it) }),
+    el("small", { textContent: k.status(it) }));
+  row.addEventListener("click", () => openItem(kind, it));
+  return el("li", {}, row);
+}
+
+function renderItems(kind) {
+  if (kind === "release") $("#release-list").replaceChildren(...items.release.map((r) => itemRow("release", r)));
+  if (kind === "video") $("#video-list").replaceChildren(...items.video.map((v) => itemRow("video", v)));
+  if (kind === "show") {
+    const today = lagosToday();
+    const up = items.show.filter((sh) => sh.show_date >= today);
+    const past = items.show.filter((sh) => sh.show_date < today).reverse();
+    $("#upcoming-list").replaceChildren(...(up.length ? up.map((sh) => itemRow("show", sh)) : [el("li", { className: "line" }, el("small", { textContent: "Nothing booked. The site says the next departure is coming soon." }))]));
+    $("#past-list").replaceChildren(...(past.length ? past.map((sh) => itemRow("show", sh)) : [el("li", { className: "line" }, el("small", { textContent: "Past shows land here by themselves." }))]));
+    renderCities();
+  }
+}
+
+function setPicture(kind, url) {
+  const box = $(".picture", formOf(kind));
+  $(".picture-preview", box).hidden = !url;
+  if (url) $(".picture-preview", box).src = url;
+  $(".picture-remove", box).hidden = !url || (pending[kind] === undefined && !editingItem[kind]?.[KINDS[kind].picture]) || pending[kind] === null;
+}
+
+function openItem(kind, it) {
+  const k = KINDS[kind];
+  const form = formOf(kind);
+  editingItem[kind] = it;
+  pending[kind] = undefined;
+  form.reset();
+  $$("[aria-invalid]", form).forEach((x) => x.removeAttribute("aria-invalid"));
+  for (const f of k.fields) if (it && f in form.elements) form.elements[f].value = it[f] ?? "";
+  k.fill?.(form.elements, it);
+  setPicture(kind, it ? pictureUrl(it[k.picture]) || k.fallback?.(it) : null);
+  $("[data-delete]", form).hidden = !it;
+  $(`#${kind}-title`).textContent = k.title(it);
+  $("[data-state]", form).textContent = it ? k.status(it) : "Not saved yet.";
+  if (kind === "show") showAlertButton();
+  say();
+  tab(k.panel);
+  scrollTo(0, 0);
+}
+
+async function saveItem(kind) {
+  const k = KINDS[kind];
+  const form = formOf(kind);
+  $$("[aria-invalid]", form).forEach((x) => x.removeAttribute("aria-invalid"));
+  const row = k.read(form.elements);
+  if (Array.isArray(row)) {
+    const [field, message] = row;
+    form.elements[field].setAttribute("aria-invalid", "true");
+    form.elements[field].focus();
+    throw new Error(message);
+  }
+  const before = editingItem[kind];
+  const oldPath = before?.[k.picture] ?? null;
+  if (pending[kind]) {
+    $("[data-state]", form).textContent = "Uploading the picture…";
+    row[k.picture] = await uploadPicture(k.folder, pending[kind], k.max);
+  } else if (pending[kind] === null) {
+    row[k.picture] = null;
+  }
+  const [saved] = await rest(before ? `${k.table}?id=eq.${before.id}` : k.table, {
+    method: before ? "PATCH" : "POST", body: row, prefer: "return=representation",
+  });
+  if (!saved) throw new Error("Nothing was saved. Sign in again and retry.");
+  if (oldPath && oldPath !== saved[k.picture]) deletePicture(oldPath);
+  await loadItems(kind);
+  openItem(kind, saved);
+  say(kind === "release" && saved.release_date > lagosToday()
+    ? `Saved. It stays hidden until ${dayText(saved.release_date)}.`
+    : "Saved. It can take a minute to show on the site.");
+}
+
+async function deleteItem(kind) {
+  const k = KINDS[kind];
+  const it = editingItem[kind];
+  if (!confirm(`Delete this ${k.noun}? This can't be undone.`)) return;
+  const gone = await rest(`${k.table}?id=eq.${it.id}`, { method: "DELETE", prefer: "return=representation" });
+  if (!gone.length) throw new Error("Nothing was deleted. Sign in again and retry.");
+  deletePicture(it[k.picture]);
+  await loadItems(kind);
+  tab(k.list);
+  say(`Deleted.`);
+}
+
+/* ---------- Shows: where fans want you, and show alerts ---------- */
+const cityKey = (c) => String(c || "").replace(/\s+/g, " ").trim().toLowerCase();
+const fansIn = (city) => subscribers.filter((s) => s.status === "confirmed" && s.wants_shows && cityKey(s.city) === cityKey(city)).length;
+
+function renderCities() {
+  const counts = new Map();
+  for (const s of subscribers) {
+    if (s.status !== "confirmed" || !cityKey(s.city)) continue;
+    const key = cityKey(s.city);
+    const entry = counts.get(key) || { name: s.city.trim(), n: 0 };
+    entry.n += 1;
+    counts.set(key, entry);
+  }
+  const top = [...counts.values()].sort((a, b) => b.n - a.n).slice(0, 10);
+  $("#city-note").textContent = top.length
+    ? "Confirmed fans by the city they gave. Use these to plan where to go next."
+    : "No cities yet. Fans add theirs with Bring me to your city on the site.";
+  $("#city-list").replaceChildren(...top.map((c) => el("li", { className: "line" }, el("span", { textContent: c.name }), el("small", { textContent: people(c.n) }))));
+}
+
+function showAlertButton() {
+  const sh = editingItem.show;
+  const btn = $("#show-alert");
+  btn.hidden = !sh || sh.show_date < lagosToday();
+  if (btn.hidden) return;
+  const n = fansIn(sh.city);
+  btn.disabled = !n;
+  btn.textContent = n ? `Email the ${people(n)} in ${sh.city}` : `No fans in ${sh.city} have signed up yet`;
+}
+
+async function showAlert() {
+  const sh = editingItem.show;
+  const when = new Date(`${sh.show_date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  // Plain facts only: Stanley writes the rest in the draft before he sends it.
+  const body = [`${sh.kind || "Show"} in ${sh.city}${sh.venue ? `, at ${sh.venue}` : ""}.`, when + ".", sh.details || ""].filter(Boolean).join("\n");
+  const [draft] = await rest("mailings", {
+    method: "POST", prefer: "return=representation",
+    body: {
+      subject: `${sh.city}, ${when}`, body, audience: "shows", city: sh.city,
+      button_label: sh.ticket_url ? "Get tickets" : null, button_url: sh.ticket_url || null,
+    },
+  });
+  await loadMailings();
+  openMailing(draft);
+  say(`A draft is ready for the fans in ${sh.city}. Add your own words, send yourself a test, then send it.`);
+}
+
 /* ---------- Mailings ---------- */
 const AUDIENCE = { all: "everyone", letters: "letters", music: "music news", shows: "show dates", general: "general news" };
 const people = (n) => `${n} ${n === 1 ? "person" : "people"}`;
-const audienceSize = (audience) =>
-  subscribers.filter((s) => s.status === "confirmed" && (audience === "all" || s[`wants_${audience}`])).length;
+const audienceSize = (audience, city = "") =>
+  subscribers.filter((s) => s.status === "confirmed" && (audience === "all" || s[`wants_${audience}`]) &&
+    (!cityKey(city) || cityKey(s.city) === cityKey(city))).length;
 
 function mailingStatus(m) {
-  if (m.status === "draft") return "Draft";
+  if (m.status === "draft") return m.city ? `Draft · fans in ${m.city}` : "Draft";
   if (m.status === "sent") return `Sent to ${people(m.sent_count)}${m.finished_at ? ` · ${when(m.finished_at)}` : ""}`;
   const progress = m.total == null ? `${m.sent_count} sent so far` : `${m.sent_count} of ${m.total} sent`;
   if (m.status === "sending") return `Sending · ${progress}`;
@@ -322,7 +583,7 @@ function openMailing(m) {
   mailing = m;
   const form = $("#mailing-form");
   form.reset();
-  if (m) for (const k of ["subject", "body", "audience", "button_label", "button_url"]) form.elements[k].value = m[k] ?? "";
+  if (m) for (const k of ["subject", "body", "audience", "city", "button_label", "button_url"]) form.elements[k].value = m[k] ?? "";
   const locked = m && m.status !== "draft";
   $$("input, textarea", form).forEach((f) => { f.readOnly = locked; f.removeAttribute("aria-invalid"); });
   form.elements.audience.disabled = locked;
@@ -346,7 +607,7 @@ function mailingPreview() {
   $("#mail-preview-button").hidden = !label;
   $("#mail-preview-button").replaceChildren(el("span", { textContent: label }));
   if (!mailing || mailing.status === "draft") {
-    $("#mailing-send").textContent = `Send to ${people(audienceSize(f.audience.value))}`;
+    $("#mailing-send").textContent = `Send to ${people(audienceSize(f.audience.value, f.city.value))}`;
   }
 }
 
@@ -356,6 +617,7 @@ function mailingRow() {
     subject: f.subject.value.trim(),
     body: f.body.value.trim(),
     audience: f.audience.value,
+    city: f.city.value.replace(/\s+/g, " ").trim() || null,
     button_label: f.button_label.value.trim() || null,
     button_url: f.button_url.value.trim() || null,
   };
@@ -411,8 +673,9 @@ async function testMailing() {
 
 async function sendMailing() {
   await saveMailing();
-  const count = audienceSize(mailing.audience);
-  if (!count) throw new Error(mailing.audience === "all" ? "Nobody has confirmed their email yet."
+  const count = audienceSize(mailing.audience, mailing.city);
+  if (!count) throw new Error(mailing.city ? `Nobody in ${mailing.city} who chose ${AUDIENCE[mailing.audience]} is on the list yet.`
+    : mailing.audience === "all" ? "Nobody has confirmed their email yet."
     : `Nobody on the list has chosen ${AUDIENCE[mailing.audience]} yet.`);
   if (!confirm(`Send "${mailing.subject}" to ${people(count)} now? This can't be undone.`)) return;
   await runSend();
@@ -490,6 +753,9 @@ $$(".tabs button").forEach((b) => b.addEventListener("click", () => {
   say();
   if (b.dataset.tab === "subscribers") busy(null, loadSubscribers);
   if (b.dataset.tab === "mailings") busy(null, loadMailings);
+  if (b.dataset.tab === "music") busy(null, () => loadItems("release"));
+  if (b.dataset.tab === "videos") busy(null, () => loadItems("video"));
+  if (b.dataset.tab === "shows") busy(null, async () => { await loadSubscribers(); await loadItems("show"); });
 }));
 
 $("#new-letter").addEventListener("click", () => openEditor(null));
@@ -507,6 +773,32 @@ $("#delete").addEventListener("click", (e) => busy(e.target, removeLetter));
 $("#export-json").addEventListener("click", () => exportLetters("json"));
 $("#export-md").addEventListener("click", () => exportLetters("md"));
 $("#export-csv").addEventListener("click", exportSubscribers);
+for (const kind of Object.keys(KINDS)) {
+  const form = formOf(kind);
+  form.addEventListener("submit", (e) => { e.preventDefault(); busy($("[type=submit]", form), () => saveItem(kind)); });
+  $("[data-delete]", form).addEventListener("click", (e) => busy(e.target, () => deleteItem(kind)));
+  $("input[type=file]", form).addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    pending[kind] = file;
+    setPicture(kind, URL.createObjectURL(file));
+    $(".picture-remove", form).hidden = false;
+    $("[data-state]", form).textContent = "New picture chosen. Tap Save to keep it.";
+  });
+  $(".picture-remove", form).addEventListener("click", () => {
+    pending[kind] = null;
+    $("input[type=file]", form).value = "";
+    $("input[type=file]", form).focus();
+    setPicture(kind, KINDS[kind].fallback?.(editingItem[kind]) ?? null);
+    $(".picture-remove", form).hidden = true;
+    $("[data-state]", form).textContent = "Picture will be removed when you tap Save.";
+  });
+}
+$("#new-release").addEventListener("click", () => openItem("release", null));
+$("#new-video").addEventListener("click", () => openItem("video", null));
+$("#new-show").addEventListener("click", () => openItem("show", null));
+$$("[data-back]").forEach((b) => b.addEventListener("click", () => { say(); tab(b.dataset.back); }));
+$("#show-alert").addEventListener("click", (e) => busy(e.target, showAlert));
 $("#new-mailing").addEventListener("click", () => openMailing(null));
 $("#mailing-back").addEventListener("click", () => { say(); tab("mailings"); busy(null, loadMailings); });
 $("#mailing-form").addEventListener("input", mailingPreview);

@@ -15,7 +15,7 @@
     <a href="/" class="logo">BOI ST#N</a>
     <button type="button" class="link" id="sign-out" hidden>Sign out</button>
   </header>
-  <p class="notice" id="notice" role="status" hidden></p>
+  <p class="notice" id="notice" role="alert" hidden></p>
 
   <main>
     <section id="view-sign-in" hidden>
@@ -41,9 +41,12 @@
     <section id="view-app" hidden>
       <nav class="tabs" aria-label="Admin">
         <button type="button" data-tab="letters" aria-current="page">Letters</button>
-        <button type="button" data-tab="categories">Categories</button>
-        <button type="button" data-tab="subscribers">Subscribers</button>
+        <button type="button" data-tab="music">Music</button>
+        <button type="button" data-tab="videos">Videos</button>
+        <button type="button" data-tab="shows">Shows</button>
         <button type="button" data-tab="mailings">Mailings</button>
+        <button type="button" data-tab="subscribers">Subscribers</button>
+        <button type="button" data-tab="categories">Categories</button>
       </nav>
 
       <section data-panel="letters">
@@ -115,6 +118,111 @@
         <ul class="list" id="subscriber-list"></ul>
       </section>
 
+      <section data-panel="music" hidden>
+        <h1>Music</h1>
+        <button type="button" class="primary" id="new-release">Add a song</button>
+        <p class="count">The newest released song leads the Music section. Songs with a future date stay hidden until that day.</p>
+        <ul class="list" id="release-list"></ul>
+      </section>
+
+      <section data-panel="release-editor" hidden>
+        <button type="button" class="link" data-back="music">← All songs</button>
+        <h1 id="release-title">New song</h1>
+        <form id="release-form" class="item-form" novalidate>
+          <label>Title<input name="title" maxlength="120" required /></label>
+          <label>Short line (optional)<input name="line" maxlength="120" placeholder="Letter four · double-edged devotion" /></label>
+          <label>About the song (optional, shows when it's the latest)<textarea name="description" rows="3" maxlength="600"></textarea></label>
+          <label>Release date<input name="release_date" type="date" /></label>
+          <p class="state">A future date keeps the song hidden until that day.</p>
+          <fieldset class="picture">
+            <legend>Cover art</legend>
+            <img class="picture-preview" alt="" hidden />
+            <p class="state picture-hint">A square picture works best.</p>
+            <label class="file-btn">Choose a picture<input name="picture" type="file" accept="image/*" /></label>
+            <button type="button" class="link picture-remove" hidden>Remove picture</button>
+          </fieldset>
+          <label>Spotify link (optional)<input name="spotify_url" type="url" inputmode="url" maxlength="500" placeholder="https://open.spotify.com/…" /></label>
+          <label>Apple Music link (optional)<input name="apple_url" type="url" inputmode="url" maxlength="500" placeholder="https://music.apple.com/…" /></label>
+          <label>YouTube Music link (optional)<input name="ytmusic_url" type="url" inputmode="url" maxlength="500" placeholder="https://music.youtube.com/…" /></label>
+          <p class="state" role="status" data-state></p>
+          <div class="actions">
+            <button type="submit" class="primary">Save</button>
+            <button type="button" class="danger" data-delete hidden>Delete song</button>
+          </div>
+        </form>
+      </section>
+
+      <section data-panel="videos" hidden>
+        <h1>Videos</h1>
+        <button type="button" class="primary" id="new-video">Add a video</button>
+        <ul class="list" id="video-list"></ul>
+      </section>
+
+      <section data-panel="video-editor" hidden>
+        <button type="button" class="link" data-back="videos">← All videos</button>
+        <h1 id="video-title">New video</h1>
+        <form id="video-form" class="item-form" novalidate>
+          <label>YouTube link<input name="youtube" type="url" inputmode="url" maxlength="500" placeholder="https://youtu.be/…" required /></label>
+          <label>Title<input name="title" maxlength="120" required /></label>
+          <label>Date<input name="published_on" type="date" /></label>
+          <p class="state">Newest date shows first. A future date keeps it hidden until that day.</p>
+          <fieldset class="picture">
+            <legend>Thumbnail</legend>
+            <img class="picture-preview" alt="" hidden />
+            <p class="state picture-hint">Use a strong frame from the video. Without one, YouTube's own thumbnail is used.</p>
+            <label class="file-btn">Choose a picture<input name="picture" type="file" accept="image/*" /></label>
+            <button type="button" class="link picture-remove" hidden>Remove picture</button>
+          </fieldset>
+          <p class="state" role="status" data-state></p>
+          <div class="actions">
+            <button type="submit" class="primary">Save</button>
+            <button type="button" class="danger" data-delete hidden>Delete video</button>
+          </div>
+        </form>
+      </section>
+
+      <section data-panel="shows" hidden>
+        <h1>Shows</h1>
+        <button type="button" class="primary" id="new-show">Add a show</button>
+        <h2 class="sub">Coming up</h2>
+        <ul class="list" id="upcoming-list"></ul>
+        <h2 class="sub">Logbook</h2>
+        <ul class="list" id="past-list"></ul>
+        <h2 class="sub">Where fans want you</h2>
+        <p class="count" id="city-note"></p>
+        <ul class="list" id="city-list"></ul>
+      </section>
+
+      <section data-panel="show-editor" hidden>
+        <button type="button" class="link" data-back="shows">← All shows</button>
+        <h1 id="show-title">New show</h1>
+        <form id="show-form" class="item-form" novalidate>
+          <label>Date<input name="show_date" type="date" required /></label>
+          <label>City<input name="city" maxlength="80" required /></label>
+          <label>Country (optional)<input name="country" maxlength="80" /></label>
+          <label>Venue (optional)<input name="venue" maxlength="120" /></label>
+          <label>Kind of show<input name="kind" maxlength="40" list="show-kinds" placeholder="Show" /></label>
+          <datalist id="show-kinds"><option value="Show"></option><option value="Open mic"></option><option value="Listening session"></option><option value="Campus show"></option><option value="Festival"></option><option value="Feature"></option></datalist>
+          <label>Ticket link (optional)<input name="ticket_url" type="url" inputmode="url" maxlength="500" placeholder="https://" /></label>
+          <label>Entry details, if there's no ticket link (optional)<input name="details" maxlength="200" placeholder="Free entry" /></label>
+          <p class="state">After the date passes, the show moves to the logbook. Add a photo and a clip for it there.</p>
+          <fieldset class="picture">
+            <legend>Photo from the night (logbook)</legend>
+            <img class="picture-preview" alt="" hidden />
+            <p class="state picture-hint">Optional.</p>
+            <label class="file-btn">Choose a picture<input name="picture" type="file" accept="image/*" /></label>
+            <button type="button" class="link picture-remove" hidden>Remove picture</button>
+          </fieldset>
+          <label>Clip link (optional, logbook)<input name="clip_url" type="url" inputmode="url" maxlength="500" placeholder="https://" /></label>
+          <p class="state" role="status" data-state></p>
+          <div class="actions">
+            <button type="submit" class="primary">Save</button>
+            <button type="button" id="show-alert" hidden>Email fans</button>
+            <button type="button" class="danger" data-delete hidden>Delete show</button>
+          </div>
+        </form>
+      </section>
+
       <section data-panel="mailings" hidden>
         <h1>Mailings</h1>
         <button type="button" class="primary" id="new-mailing">Write a mailing</button>
@@ -136,6 +244,7 @@
             <option value="shows">People who want show dates</option>
             <option value="general">People who want general news</option>
           </select></label>
+          <label>Only fans in this city (optional)<input name="city" maxlength="80" placeholder="Everyone, wherever they are" /></label>
           <label>Button text (optional)<input name="button_label" maxlength="40" placeholder="Listen now" /></label>
           <label>Button link (optional)<input name="button_url" type="url" inputmode="url" maxlength="500" placeholder="https://" /></label>
 

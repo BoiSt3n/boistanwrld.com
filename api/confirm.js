@@ -2,7 +2,10 @@
 import { badLink, db, isUuid, page, tokenFrom, trouble } from "./_lib/core.js";
 
 const find = async (token) =>
-  (await db(`subscribers?token=eq.${token}&status=in.(pending,confirmed)&select=status`))[0];
+  (await db(`subscribers?token=eq.${token}&status=in.(pending,confirmed)&select=status,city,country`))[0];
+
+const escapeHtml = (s) =>
+  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 const box = (name, label) =>
   `<label class="pref"><input type="checkbox" name="${name}" checked> ${label}</label>`;
@@ -10,8 +13,10 @@ const box = (name, label) =>
 export async function GET(request) {
   const token = tokenFrom(request);
   if (!isUuid(token)) return badLink();
+  let person;
   try {
-    if (!(await find(token))) return badLink();
+    person = await find(token);
+    if (!person) return badLink();
   } catch (err) {
     console.error("confirm:", err.message);
     return trouble();
@@ -24,8 +29,8 @@ ${box("wants_letters", "New letters")}
 ${box("wants_music", "New music")}
 ${box("wants_shows", "Show dates")}
 ${box("wants_general", "Other news")}
-<label class="field">City (optional)<input name="city" maxlength="80" autocomplete="address-level2"></label>
-<label class="field">Country (optional)<input name="country" maxlength="80" autocomplete="country-name"></label>
+<label class="field">City (optional)<input name="city" maxlength="80" autocomplete="address-level2" value="${escapeHtml(person.city)}"></label>
+<label class="field">Country (optional)<input name="country" maxlength="80" autocomplete="country-name" value="${escapeHtml(person.country)}"></label>
 <button type="submit">Confirm</button>
 </form>`,
   );
@@ -37,7 +42,7 @@ export async function POST(request) {
   try {
     const form = await request.formData();
     if (!(await find(token))) return badLink();
-    const text = (name) => String(form.get(name) || "").trim().slice(0, 80) || null;
+    const text = (name) => String(form.get(name) || "").replace(/\s+/g, " ").trim().slice(0, 80) || null;
     await db(`subscribers?token=eq.${token}&status=in.(pending,confirmed)`, {
       method: "PATCH",
       body: {
