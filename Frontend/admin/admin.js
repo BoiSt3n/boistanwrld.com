@@ -1,6 +1,8 @@
 // The admin page. It talks to Supabase with the signed-in person's own token;
 // the database's row-level security decides what that person may read or change.
 // Everything from the database is written with textContent, never as HTML.
+import { initStats } from "./stats.js";
+
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const STORE = "boi-admin-session";
@@ -763,6 +765,7 @@ async function deleteMailing() {
 }
 
 /* ---------- Wiring ---------- */
+const showStats = initStats({ rest, all, el, say, busy, today: () => lagosToday() });
 $("#sign-in").addEventListener("submit", (e) => {
   e.preventDefault();
   const form = e.target;
@@ -800,6 +803,7 @@ $("#sign-out").addEventListener("click", (e) => busy(e.target, async () => {
 $$(".tabs button").forEach((b) => b.addEventListener("click", () => {
   tab(b.dataset.tab);
   say();
+  if (b.dataset.tab === "stats") showStats();
   if (b.dataset.tab === "subscribers") busy(null, loadSubscribers);
   if (b.dataset.tab === "mailings") busy(null, loadMailings);
   if (b.dataset.tab === "music") busy(null, () => loadItems("release"));

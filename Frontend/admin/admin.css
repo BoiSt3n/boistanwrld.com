@@ -61,3 +61,33 @@ h2.sub { font-weight: 400; font-size: 1.1rem; color: var(--gold); margin: 28px 0
 .file-btn input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .row img { float: left; width: 48px; height: 48px; object-fit: cover; margin: 0 14px 0 0; background: var(--panel); }
 .row::after { content: ""; display: block; clear: both; }
+
+/* ---------- Stats ---------- */
+.choices { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 8px 0; }
+.choices button { background: none; padding: 0; border-radius: 0; color: var(--grey); }
+.choices button[aria-pressed="true"] { color: var(--gold); box-shadow: inset 0 -2px 0 var(--gold); }
+.kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 14px; margin: 18px 0; }
+.kpi small { display: block; color: var(--grey); min-height: 1.2em; }
+.kpi strong { display: block; font-weight: 300; font-size: 2rem; line-height: 1.2; overflow-wrap: anywhere; }
+.kpi .up { color: var(--gold); }
+.stat-block { margin-bottom: 8px; }
+.line-chart { display: block; width: 100%; height: auto; margin-top: 8px; touch-action: pan-y; }
+.line-chart text { fill: var(--grey); font: 11px "Outfit", system-ui, sans-serif; }
+.line-chart .axis { stroke: var(--rule); }
+.line-chart .grid { stroke: var(--rule); stroke-dasharray: 2 4; }
+.line-chart .trace { fill: none; stroke: var(--gold); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.line-chart .dot { fill: var(--gold); stroke: var(--charcoal); stroke-width: 2; }
+.readout { margin: 4px 0; font-size: .9rem; }
+.bars, .legend, .advice { list-style: none; margin: 12px 0; padding: 0; }
+.bars li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin-bottom: 12px; overflow-wrap: anywhere; }
+.bars b { font-weight: 500; }
+.bars .track { grid-column: 1 / -1; height: 6px; background: var(--panel); }
+.bars i { display: block; height: 100%; min-width: 2px; background: var(--gold); border-radius: 0 4px 4px 0; }
+.donut-row { display: flex; align-items: center; gap: 22px; margin: 14px 0; }
+.donut { width: 120px; flex: none; }
+.legend li { display: flex; align-items: center; gap: 8px; }
+.legend i { width: 10px; height: 10px; flex: none; }
+.advice li { padding: 12px 0; border-bottom: 1px solid var(--rule); }
+.typed { margin-top: 18px; }
+.typed summary { min-height: 44px; cursor: pointer; color: var(--gold); }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }

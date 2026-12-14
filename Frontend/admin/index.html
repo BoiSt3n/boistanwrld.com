@@ -41,6 +41,7 @@
     <section id="view-app" hidden>
       <nav class="tabs" aria-label="Admin">
         <button type="button" data-tab="letters" aria-current="page">Letters</button>
+        <button type="button" data-tab="stats">Stats</button>
         <button type="button" data-tab="music">Music</button>
         <button type="button" data-tab="videos">Videos</button>
         <button type="button" data-tab="shows">Shows</button>
@@ -48,6 +49,36 @@
         <button type="button" data-tab="subscribers">Subscribers</button>
         <button type="button" data-tab="categories">Categories</button>
       </nav>
+
+      <section data-panel="stats" hidden>
+        <h1>Your numbers</h1>
+        <div id="stats-body"></div>
+
+        <details class="typed">
+          <summary>Sound tags for your songs</summary>
+          <form id="tags-form" novalidate>
+            <p class="count">How you describe each song, separated by commas. Only you see these.</p>
+            <div id="tag-inputs"></div>
+            <button type="submit" class="primary">Save tags</button>
+          </form>
+        </details>
+
+        <h2 class="sub">Monthly update</h2>
+        <p class="count">Choose your Spotify timeline files and your Apple Music songs file, all at once if you like. Uploading the same file again does no harm. Keep the names they download with.</p>
+        <label class="file-btn">Upload files<input id="stats-files" type="file" accept=".csv,text/csv" multiple /></label>
+
+        <details class="typed">
+          <summary>Type in gender, age, countries and cities</summary>
+          <form id="audience-form" novalidate>
+            <p class="count">Copy these from Spotify for Artists (last 28 days).</p>
+            <div class="grid" id="gender-inputs"></div>
+            <div class="grid" id="age-inputs"></div>
+            <label>Countries, one per line with listeners<textarea name="countries" rows="3" maxlength="1000" placeholder="Nigeria 32"></textarea></label>
+            <label>Cities, one per line with listeners<textarea name="cities" rows="4" maxlength="1000" placeholder="Port Harcourt 13"></textarea></label>
+            <button type="submit" class="primary">Save figures</button>
+          </form>
+        </details>
+      </section>
 
       <section data-panel="letters">
         <div class="bar">
@@ -272,6 +303,6 @@
       </section>
     </section>
   </main>
-  <script type="module" src="/admin/admin.js?v=20261214d"></script>
+  <script type="module" src="/admin/admin.js?v=20261215a"></script>
 </body>
 </html>

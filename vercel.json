@@ -68,5 +68,6 @@
       "permanent": true
     }
   ],
-  "cleanUrls": true
+  "cleanUrls": true,
+  "crons": [{ "path": "/api/stats-reminder", "schedule": "0 9 1 * *" }]
 }

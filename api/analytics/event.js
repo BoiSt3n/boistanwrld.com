@@ -20,6 +20,15 @@ function referrerHost(value, ownHost) {
   }
 }
 
+/** Vercel sends the city URL-encoded ("Port%20Harcourt"). */
+function cityName(value) {
+  try {
+    return text(decodeURIComponent(value || ""), 80);
+  } catch {
+    return null;
+  }
+}
+
 /** Keeps a few short flat values (platform, list, page...) and drops anything else. */
 function smallMeta(meta) {
   if (!meta || typeof meta !== "object" || Array.isArray(meta)) return null;
@@ -31,6 +40,19 @@ function smallMeta(meta) {
     else if (typeof v === "boolean") out[k] = v;
   }
   return Object.keys(out).length ? out : null;
+}
+
+const insert = (body) => db("site_events", { method: "POST", body, prefer: "return=minimal" });
+
+// If the database doesn't have the city column yet, the visit still counts.
+async function record(row) {
+  try {
+    await insert(row);
+  } catch (err) {
+    if (!row.city || !/city/.test(err.message)) throw err;
+    const { city, ...rest } = row;
+    await insert(rest);
+  }
 }
 
 export async function POST(request) {
@@ -57,12 +79,13 @@ export async function POST(request) {
     entity_id: input.entityId == null ? null : text(String(input.entityId), 64),
     meta: smallMeta(input.meta),
   };
+  const city = cityName(request.headers.get("x-vercel-ip-city"));
 
   try {
     const within =
       (await allow(`ev:ip:${hash(clientIp(request))}`, 60, 600)) &&
       (await allow("ev:all", 20000, 3600));
-    if (within) await db("site_events", { method: "POST", body: row, prefer: "return=minimal" });
+    if (within) await record(city ? { ...row, city } : row);
   } catch (err) {
     console.error("analytics:", err.message);
   }
