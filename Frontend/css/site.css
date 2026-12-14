@@ -558,5 +558,5 @@ button.pan { width: 100%; border: 0; padding: 0; text-align: left; font: inherit
   100% { transform: rotate(1800deg); z-index: 0; }
 }
 /* the popped record wears the song's cover art, with grooves showing round it */
-.vinyl.has-cover::after { content: ""; inset: 20%; background: var(--cover) center / cover no-repeat; box-shadow: 0 0 0 2px rgba(0,0,0,.55); }
+.vinyl.has-cover::after { content: ""; inset: 20%; border-radius: 50%; background: var(--cover) center / cover no-repeat; box-shadow: 0 0 0 2px rgba(0,0,0,.55); }
 .vinyl.has-cover::before { content: ""; position: absolute; inset: 48%; z-index: 1; border-radius: 50%; background: var(--charcoal, #0b0b0b); }
