@@ -31,6 +31,7 @@ export function initStats({ rest, all, el, say, busy, today }) {
     return el("ul", { className: "bars" }, ...items.map((i) => {
       const fill = el("i");
       fill.style.width = `${(i.n / max) * 100}%`;
+      fill.hidden = !i.n;
       return el("li", {},
         el("span", { textContent: i.name }),
         el("b", { textContent: `${num(i.n)}${unit}` }),
@@ -148,6 +149,15 @@ export function initStats({ rest, all, el, say, busy, today }) {
   }
 
   async function load() {
+    try {
+      await read();
+    } catch (err) {
+      if (/stats_|\.city|column .*city/.test(err.message)) throw new Error("The database isn't ready for Stats yet. The file 0009_stats.sql needs to be applied first.");
+      throw err;
+    }
+  }
+
+  async function read() {
     const [daily, snapshots, events, subscribers, releases, tags] = await Promise.all([
       all("stats_daily?select=*&order=day.asc,song.asc,source.asc"),
       rest("stats_snapshots?select=*&order=taken_on.desc&limit=200"),
