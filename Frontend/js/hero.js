@@ -7,7 +7,7 @@ const pet=document.createElement('button');pet.className='pet';pet.type='button'
 document.body.append(c,pet);
 const g=c.getContext('2d');let W,H,D;
 function size(){D=Math.min(devicePixelRatio||1,1.75);W=innerWidth;H=innerHeight;c.width=W*D;c.height=H*D}size();addEventListener('resize',size);
-let inSite=calm;
+let inSite=calm,away=false;
 const big=()=>Math.min(W*.92,H*.6),small=()=>Math.max(88,Math.min(128,W*.24));
 let x=W*.5,y=H+big(),vx=0,vy=0,s=calm?small():big()*.6,rot=0,spin=0,tx=W/2,ty=H*.52,ts=big();
 const t0=performance.now();let last=t0,touched=t0,held=null,free=0,sec='',step=0,next=0,dance=0,lastScroll=scrollY,zap=null,opened=0,ox=0,oy=0;
@@ -17,11 +17,18 @@ const heart=()=>[x,y-s*.11];
 function strike(el,fx=.5,fy=.5){const r=el.getBoundingClientRect();zap={x:r.left+r.width*fx,y:r.top+r.height*fy,l:.45};burst(zap.x,zap.y,18)}
 const seen=el=>{const r=el.getBoundingClientRect();return r.bottom>90&&r.top<H-60&&r.width>0};
 function beside(el,side=1,fy=.2){const r=el.getBoundingClientRect();tx=Math.max(s*.45,Math.min(W-s*.45,side>0?r.right-s*.3:r.left+s*.3));ty=Math.max(90+s*.4,Math.min(H-s*.45,r.top+r.height*fy))}
-// between tricks he only drifts to a resting spot
-function work(){tx=W-s*.4;ty=H*.64}
+// Between moments he tucks into the right edge, at a height with no button or field under him.
+let tucked=false,checkAt=0;
+function work(){
+ if(!inSite)return;tucked=true;
+ // fully on screen: right side first, then left, at the first height with nothing to press under him
+ const boxes=$$('a,button:not(.pet),input,label').map(e=>e.getBoundingClientRect()).filter(r=>r.width&&r.bottom>0&&r.top<H);
+ const clear=(px,py)=>!boxes.some(r=>r.right>px-s*.3&&r.left<px+s*.3&&r.bottom>py-s*.45&&r.top<py+s*.45);
+ let spot;for(const px of [W-s*.42,s*.42]){const f=[.64,.76,.86,.52,.4,.28,.18].find(f=>clear(px,H*f));if(f){spot=[px,H*f];break}}
+ [tx,ty]=spot||[W-s*.42,H*.86]}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 let busy=false,prop=null;
-const fly=(px,py)=>{tx=Math.max(s*.35,Math.min(W-s*.35,px));ty=Math.max(s*.45,Math.min(H-s*.4,py));rest=0;free=0};
+const fly=(px,py)=>{tucked=false;tx=Math.max(s*.35,Math.min(W-s*.35,px));ty=Math.max(s*.45,Math.min(H-s*.4,py));rest=0;free=0};
 const mid=el=>{const r=el.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2,r]};
 // HOME: he steals the # from the name, juggles it, slots it back
 async function stealHash(){
@@ -47,7 +54,38 @@ async function sendLetter(){
  prop=now=>{const e=Math.min(1,(now-t1)/900),f=1-(1-e)**3;const px=ax+(bx-ax)*f,py=ay+(by-ay)*f-Math.sin(f*Math.PI)*90;el.style.transform=`translate(${px}px,${py}px) translate(-50%,-50%) rotate(${(1-f)*-6}rad) scale(${.15+.85*f})`;if(e<1&&Math.random()<.5)burst(px,py,1)};
  await wait(1100);el.classList.add('open');zap={x:bx,y:by,l:.35};await wait(450);
  burst(bx,by,40);$('#letter-next').click();prop=null;el.classList.add('gone');await wait(500);el.remove()}
-const tricks={home:stealHash,letters:sendLetter};
+// MUSIC: he pulls the record out of the sleeve and spins it
+async function spinRecord(){
+ const art=$('.feature-art'),v=$('.feature-art .vinyl');art.scrollIntoView({behavior:'smooth',block:'center'});await wait(700);
+ const r=art.getBoundingClientRect();fly(W*.82,r.top-s*.05);await wait(650);
+ v.dataset.mark=$('#feature-title').textContent.trim().slice(0,2).toUpperCase();v.classList.add('pulled');zap={x:r.left+r.width*.6,y:r.top+r.height*.35,l:.4};burst(zap.x,zap.y,24);
+ await wait(1300);burst(r.left+r.width/2,r.top+r.height/2,30);await wait(2100);v.classList.remove('pulled')}
+// SHOWS: the city someone asks for flips onto the departures board
+async function flipCity(city,form){
+ const board=$('#show-board'),flap=$('#show-empty .flap');if(!flap||!flap.offsetParent)return takeLetter(form);document.activeElement.blur();
+ board.scrollIntoView({behavior:'smooth',block:'center'});await wait(800);
+ const r=board.getBoundingClientRect();fly(W*.8,r.top-s*.3);await wait(700);zap={x:r.left+r.width*.4,y:r.top+40,l:.5};
+ const text=(city.slice(0,18)+' requested').toUpperCase(),abc='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+ flap.setAttribute('aria-label',text);
+ flap.replaceChildren(...text.split(' ').map(word=>{const g=document.createElement('span');g.className='flap-word';
+  g.append(...[...word].map(ch=>{const t=document.createElement('span');t.className='flap-t';t.dataset.ch=ch;t.textContent=ch;return t}));return g}));
+ const cells=[...flap.querySelectorAll('.flap-t')];
+ await Promise.all(cells.map(async(t,i)=>{for(let n=0;n<4+i;n++){t.textContent=abc[Math.random()*26|0];if(!calm)t.animate([{transform:'rotateX(-80deg)'},{transform:'none'}],70);await wait(75)}t.textContent=t.dataset.ch}));
+ spin+=6.283;burst(...heart(),40);await wait(900)}
+// SIGNUP: he takes the envelope and flies off with it
+async function takeLetter(form){
+ document.activeElement.blur();const r=form.getBoundingClientRect(),bx=W/2,by=Math.max(150,r.top-40);
+ const el=document.createElement('div');el.className='prop-mail';el.setAttribute('aria-hidden','true');el.innerHTML='<i></i>';document.body.append(el);
+ let px=bx,py=r.top+20,k=.2;const put=()=>el.style.transform=`translate(${px}px,${py}px) translate(-50%,-50%) scale(${k})`;put();
+ const t1=performance.now();prop=now=>{const e=Math.min(1,(now-t1)/700);py=r.top+20+(by-r.top-20)*e;k=.2+.7*e;put()};
+ fly(W*.75,by);await wait(1000);
+ prop=()=>{px+=(x-px)*.2;py+=(y+s*.1-py)*.2;k+=(.3-k)*.12;put()};await wait(600);
+ spin+=6.283;burst(x,y,40);away=true;tx=W*.5;ty=-s*2;await wait(1300);prop=null;el.remove();await wait(500);
+ x=W+s;y=H*.4;vx=vy=0;away=false}
+async function moment(fn){if(busy||calm)return;busy=true;try{await fn()}finally{busy=false;rest=performance.now()+900}}
+addEventListener('boi:signup',e=>moment(()=>e.detail.city?flipCity(e.detail.city,e.detail.form):takeLetter(e.detail.form)));
+addEventListener('focusin',()=>{if(!busy)work()});
+const tricks={home:stealHash,music:spinRecord,letters:sendLetter};
 // what he does when tapped
 async function act(){
  if(busy)return;const trick=calm?null:tricks[sec];if(calm&&sec==='letters')$('#letter-next').click();
@@ -58,7 +96,7 @@ $('#intro-skip').addEventListener('click',open);
 // touch
 let down=null;
 const inBig=e=>Math.hypot(e.clientX-x,e.clientY-y)<s*.34;
-function start(e,onHim){down={x:e.clientX,y:e.clientY,t:performance.now(),him:onHim,moved:false,px:e.clientX,py:e.clientY};touched=down.t;if(onHim){held={dx:x-e.clientX,dy:y-e.clientY};e.preventDefault()}else if(!inSite){tx=e.clientX;ty=e.clientY}}
+function start(e,onHim){down={x:e.clientX,y:e.clientY,t:performance.now(),him:onHim,moved:false,px:e.clientX,py:e.clientY};touched=down.t;if(onHim){tucked=false;held={dx:x-e.clientX,dy:y-e.clientY};e.preventDefault()}else if(!inSite){tx=e.clientX;ty=e.clientY}}
 intro.addEventListener('pointerdown',e=>{if(e.target.id!=='intro-skip')start(e,inBig(e))});
 pet.addEventListener('pointerdown',e=>{pet.setPointerCapture(e.pointerId);start(e,true)});
 addEventListener('pointermove',e=>{if(!down)return;touched=performance.now();if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>9)down.moved=true;
@@ -83,14 +121,14 @@ function frame(now){
   if(n!==sec&&!busy){sec=n;step=0;next=Math.max(now+700,opened+1600);rest=0}
   if(calm){tx=W-s*.55;ty=H-s*.55}else if(!busy&&now>next&&now>free){next=Infinity;work()}
   else if(!busy&&rest&&now>rest&&now>free){rest=0;work()}
-  if(sleep){tx=W-s*.6;ty=H-s*.55}
-  ts=small();
+  if(!calm&&!busy&&now>free&&now>checkAt&&now>rest){checkAt=now+300;work()}
+  ts=small()*(tucked?.95:1);
  }
  const dy=scrollY-lastScroll;lastScroll=scrollY;if(dy){lastMove=now;if(inSite&&!held&&!calm){vy-=dy*.03}}
  if(!held){if(now<free){vx*=Math.pow(.97,k);vy*=Math.pow(.97,k);tx=x;ty=y}else{vx=(vx+(tx-x)*.028*k)*Math.pow(.87,k);vy=(vy+(ty-y)*.028*k)*Math.pow(.87,k)}
   x+=vx*k;y+=vy*k;
-  if(x<s*.3){x=s*.3;vx=Math.abs(vx)*.8;burst(0,y,10)}if(x>W-s*.3){x=W-s*.3;vx=-Math.abs(vx)*.8;burst(W,y,10)}
-  if(inSite&&y<s*.4){y=s*.4;vy=Math.abs(vy)*.8}if(inSite&&y>H-s*.35){y=H-s*.35;vy=-Math.abs(vy)*.8}}
+  if(!away){if(x<s*.3){x=s*.3;vx=Math.abs(vx)*.8;burst(0,y,10)}if(x>W-s*.3&&(!tucked||now<free)){x+=(W-s*.3-x)*(busy?.12:1);vx=-Math.abs(vx)*.4}}
+  if(inSite&&!away&&y<s*.4){y=s*.4;vy=Math.abs(vy)*.8}if(inSite&&y>H-s*.35){y=H-s*.35;vy=-Math.abs(vy)*.8}}
  if(prop)prop(now);
  s+=(ts-s)*.07*k;spin*=Math.pow(.9,k);
  const lean=Math.max(-.5,Math.min(.5,vx*.028));rot+=(lean-rot)*.12*k;

@@ -560,6 +560,7 @@ $$("form.signup").forEach((form) => {
       });
       if (!res.ok) throw new Error(String(res.status));
       status.textContent = "Check your inbox to confirm. Already on the list? You're set.";
+      dispatchEvent(new CustomEvent('boi:signup',{detail:{form,city:form.city?form.city.value.trim():''}}));
       form.reset();
       sound.play("seal");
       trackBoiEvent({ type: "FAN_SIGNUP", meta: { list: form.dataset.tag } });
