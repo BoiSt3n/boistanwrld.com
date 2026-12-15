@@ -13,7 +13,6 @@ Artist website and fan platform for BOI ST#N, an Afrobeats/Afro Soul artist. Bui
 | `Frontend/` | Vanilla HTML5, CSS3, ES-module JavaScript. **No frameworks, no build step.** Do not introduce React/Next/Tailwind/bundlers. | Vercel (static, `vercel.json` → `outputDirectory: Frontend`) |
 | `api/` | Vercel functions, plain JavaScript, no dependencies: public letters, signup, confirm, unsubscribe, admin config | Vercel |
 | `Frontend/admin/` | `/admin`: letters, categories, subscribers. Signs in with Supabase Auth; row-level security is the access control | Vercel |
-| `backend/` (**retired Dec 2026**: Railway service deleted, old tables dropped; kept for reference) | TypeScript, Fastify 5, Prisma 7 (pg adapter, URLs in `prisma.config.ts`), Redis, Zod, Cloudinary, Supabase Storage | Railway (Dockerfile), service `boi-stn-backend`, `api.boistanwrld.com` |
 | Database | Supabase Postgres. New tables are in `supabase/migrations/`; the old ones came from `prisma db push` | Supabase |
 
 ## Pages (Frontend/)
@@ -26,10 +25,7 @@ Artist website and fan platform for BOI ST#N, an Afrobeats/Afro Soul artist. Bui
 - Local site with working letters and signup: `vercel dev` (a plain static server has no `/api`)
 - Vercel env: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`, `SITE_URL`
 - Letters are edited in `/admin`, not in `Frontend/letters.json` (that file is only the original import)
-- Type-check backend: `npm run check -w backend` (runs automatically after backend edits via hook)
-- Backend dev server: `npm run dev -w backend` (port 4000)
-- Frontend locally: `npx live-server Frontend`, then set `PUBLIC_SITE_URL` in `backend/.env` to that address (CORS)
-- Prisma: `npm run prisma:generate -w backend`; schema changes → use the `/db-change` skill
+- Schema changes: add a numbered file in `supabase/migrations/`, apply to live Supabase only after an explicit yes
 - Launch readiness: `/launch-check`
 
 ## Brand (full rules in `.agent/rules/`, read them when touching UI, sections, navigation or the character)
@@ -48,11 +44,11 @@ Always: check contrast on the dark palette, mobile-first layouts, real alt text,
 Never: fake reviews, fake stats/metrics, fake accounts, AI-generated stock photos/copy, AI generator meta tags.
 
 ## Security rules
-- Never read, print or edit `.env` files; use `backend/.env.example` for variable names. Validate new env vars in `backend/src/config/env.ts`.
-- Admin routes (`/api/admin`) must require auth; check permissions on every handler.
-- Validate all input with Zod; keep rate limiting on; review CORS when adding origins.
-- Hash passwords with bcrypt; never log secrets (logger redacts auth headers/cookies/password).
-- Keep Swagger `/docs` dev-only. Keep secrets off the frontend.
+- Never read, print or edit `.env` files. Env var names are listed under Commands above.
+- The old Fastify/Prisma/Railway backend was deleted in Dec 2026; it is recoverable from git history (the commit before the one that removed `backend/`).
+- Admin routes (`/api/admin`) must require a signed-in admin who passed the authenticator code; check on every handler.
+- Validate all input; keep rate limiting on.
+- Never log secrets. Keep secrets off the frontend.
 
 ## Review agents (`.claude/agents/`)
 `security-reviewer`, `ui-reviewer`, `code-reviewer`, `performance-analyzer`, `api-documenter`, `test-writer`, `brand-copy-reviewer`. Run the relevant reviewers before calling a feature done.

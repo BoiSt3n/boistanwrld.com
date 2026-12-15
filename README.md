@@ -1,94 +1,31 @@
 # BOI ST#N Official Website (boistanwrld.com)
 
-Welcome to the official repository for the BOI ST#N website. This project consists of a high-performance, responsive frontend client and a production-grade Fastify + PostgreSQL + Redis backend.
+The website for BOI ST#N, an Afrobeats/Afro Soul artist: a single-page site with six sections (Music, Gallery, Videos, Shows, Letters & Journal, About), a `/book` page, and an `/admin` area where everything on the site is edited.
 
-## Project Structure
+## Structure
 
 ```
-├── Frontend/             # The website (deployed to Vercel as static files)
-│   ├── index.html        # The whole site (single page)
-│   ├── css/site.css
-│   ├── js/               # worlds.js (interactivity + API calls), sound, analytics, UI helpers
-│   ├── letters.json      # The 200 letters
-│   ├── Images/  favicons/
-│   └── sitemap.xml  robots.txt
-├── backend/              # Old Fastify API, retired Dec 2026 (kept for reference)
-├── .agent/               # Antigravity rules and workflows
-└── screenshots/          # Design previews
+├── Frontend/     # The site and /admin: vanilla HTML, CSS and ES-module JavaScript, no build step
+├── api/          # Vercel functions (letters, signup, mailings, booking, analytics, monthly stats reminder)
+├── supabase/     # Database migrations (numbered, applied to Supabase by hand)
+├── tests/        # Function tests
+├── docs/         # Design notes and plans
+└── .agent/       # Brand rules for coding assistants
 ```
 
 ## Hosting
 
-| Part | Host | Domain |
-|---|---|---|
-| Website (`Frontend/`) | Vercel (static) | `boistanwrld.com` |
-| API (`backend/`) | Railway (Docker, always-on) | `api.boistanwrld.com` |
-| Database | Supabase Postgres | — |
-| Cache | Railway Redis or Upstash | — |
+| Part | Host |
+|---|---|
+| Site, `/admin` and `api/` | Vercel (`boistanwrld.com`) |
+| Database, sign-in, file storage | Supabase |
+| Email | Resend (`letters@boistanwrld.com`) |
 
-The site calls `https://api.boistanwrld.com` in production and `http://localhost:4000` locally (see the top of `Frontend/js/worlds.js`).
+## Working on it
 
----
+- Tests: `node --test tests/*.test.js`
+- Local site with working API: `vercel dev` (a plain static server has no `/api`)
+- Environment variables (set in Vercel, never committed): `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`, `SITE_URL`, `CRON_SECRET`
+- `/admin` needs a password and an authenticator-app code; a trusted device only needs the password for 2 weeks after its last use.
 
-## 🚀 Quick Start
-
-### 1. Frontend Setup
-The frontend is a vanilla web application.
-- Run a local static server (opening `index.html` directly won't work: the scripts are ES modules). Set `PUBLIC_SITE_URL` in `backend/.env` to the address it prints, or the API will block it (CORS):
-  ```bash
-  # Using live-server or similar static server:
-  npx live-server Frontend
-  ```
-
-### 2. Backend Setup
-The backend is a TypeScript application built with Fastify, Prisma, PostgreSQL, and Redis.
-
-```bash
-# Change directory to backend
-cd backend
-
-# 1. Install dependencies
-npm install
-
-# 2. Start PostgreSQL & Redis services locally (Docker required)
-docker compose up -d
-
-# 3. Configure environment variables
-cp .env.example .env
-# -> Edit .env to set your secrets and database strings
-
-# 4. Generate the Prisma client
-npx prisma generate
-
-# 5. Create/update database tables (this project has no migration history yet)
-npx prisma db push
-
-# 6. Apply PostgreSQL custom functions and DDL schemas
-psql $DATABASE_URL -f prisma/schema.sql
-
-# 7. Seed initial database records
-npx prisma db seed
-
-# 8. Start local backend in development mode
-npm run dev
-```
-
----
-
-## 🛠️ Stack & Technologies
-
-### Frontend
-- **Structure**: Semantic HTML5 & SEO-optimized elements
-- **Styling**: Vanilla CSS3 (custom properties, grid, flexbox). Brand palette: Deep Charcoal, Burnt Gold, Off-White, Grey; Outfit typeface
-- **Logic**: Vanilla ES6 JavaScript (Asynchronous state management, custom animation drivers)
-
-### Backend
-- **Framework**: Fastify 5
-- **Language**: TypeScript 5
-- **ORM**: Prisma 7 (pg adapter)
-- **Database**: PostgreSQL 16
-- **Caching**: Redis 7
-- **Media**: Cloudinary + Supabase Storage
-- **Auth**: JWT (HttpOnly cookies)
-
-For more information regarding backend routes, database schema, caching policies, and deployment instructions, refer to the [backend README](backend/README.md).
+The earlier Fastify, Prisma and Railway backend was retired in December 2026 and removed from the repo; it can be recovered from git history.
