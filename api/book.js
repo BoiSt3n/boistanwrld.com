@@ -1,6 +1,6 @@
 // The /book page. POST: a show, collaboration or press request, saved for /admin and emailed to Stanley.
 // GET: the press kit (bio, credit, photos). Visitors never touch the database directly.
-import { allow, clientIp, db, env, hash, json } from "./_lib/core.js";
+import { allow, db, env, hash, ipKey, json } from "./_lib/core.js";
 import { escapeHtml } from "./_lib/email.js";
 
 const INBOX = "boistnofficial@gmail.com";
@@ -97,10 +97,11 @@ export async function POST(request) {
   }
 
   try {
+    // Each request emails Stanley, so these caps keep a script from flooding his inbox or the email quota.
     const within =
-      (await allow(`book:ip:${hash(clientIp(request))}`, 5, 3600)) &&
-      (await allow(`book:to:${hash(row.email)}`, 3, 3600)) &&
-      (await allow("book:all", 60, 3600));
+      (await allow(`book:ip:${ipKey(request)}`, 4, 86400)) &&
+      (await allow(`book:to:${hash(row.email)}`, 3, 86400)) &&
+      (await allow("book:all", 30, 86400));
     if (!within) return json({ error: "slow_down" }, 429);
     await db("booking_requests", { method: "POST", body: row, prefer: "return=minimal" });
   } catch (err) {

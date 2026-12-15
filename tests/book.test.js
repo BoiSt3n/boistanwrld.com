@@ -125,6 +125,8 @@ test("too many requests get 429 before anything is saved", async () => {
   assert.equal(saved.length, 0);
   const keys = calls.filter((c) => c.u.pathname.endsWith("rate_hit")).map((c) => c.body.p_key);
   assert.ok(keys[0].startsWith("book:ip:") && !keys[0].includes("1.2.3.4"), "the IP is hashed");
+  const asks = calls.filter((c) => c.u.pathname.endsWith("rate_hit")).map((c) => [c.body.p_max, c.body.p_seconds]);
+  assert.deepEqual(asks[0], [4, 86400], "4 a day per visitor");
 });
 
 test("the request is kept even if the email fails, and the visitor still hears it was sent", async () => {

@@ -175,6 +175,7 @@ export function initBook({ rest, el, say, busy, tab, uploadPicture, deletePictur
   }
 
   async function addPhoto(file) {
+    if (photos.length >= MAX_PHOTOS) throw new Error(`The press kit holds ${MAX_PHOTOS} photos. Remove one to add another.`);
     const state = $("#press-photo-state");
     state.textContent = "Preparing the photo…";
     const full = await uploadPicture("press", file, 2400, { budget: 3_500_000, type: "image/jpeg", qualities: [0.9, 0.85, 0.8] });
