@@ -787,6 +787,23 @@ function renderAbout(about) {
 }
 
 const sitePath = (u) => (typeof u === "string" && /^\/Images\/gallery\/[a-z0-9-]+\.webp$/.test(u) ? u : null);
+
+/* A photo that fails to load (weak connection, a cancelled request) gets one fresh try, then goes quietly
+   instead of showing the browser's broken-image icon. */
+function guardImg(img) {
+  const failed = () => {
+    if (!img.dataset.retried) {
+      img.dataset.retried = "1";
+      const src = img.currentSrc || img.src;
+      setTimeout(() => { img.removeAttribute("srcset"); img.src = `${src.split("?")[0]}?retry=1`; }, 900);
+      return;
+    }
+    if (img.classList.contains("shot-c")) img.remove();
+    else (img.closest("figure") || img).hidden = true;
+  };
+  img.addEventListener("error", failed);
+  if (img.complete && img.currentSrc && !img.naturalWidth) failed(); // it failed before this ran
+}
 function galleryImg(src, alt, g) {
   const img = el("img");
   img.src = src; img.alt = alt; img.loading = "lazy"; img.decoding = "async";
@@ -796,8 +813,11 @@ function galleryImg(src, alt, g) {
     img.srcset = `${src.replace("-960.webp", "-480.webp")} 480w, ${src} 960w`;
     img.sizes = "(min-width: 960px) 30vw, 46vw";
   }
+  guardImg(img);
   return img;
 }
+/** "dsc1978-bw" from ".../dsc1978-bw-480.webp" or "/Images/gallery/dsc1978-bw-960.webp" */
+const photoName = (u) => (u || "").split("/").pop().replace(/-(480|960)\.webp.*$/, "");
 function renderGallery(gallery) {
   if (!Array.isArray(gallery)) return;
   const shots = gallery.map((g) => {
@@ -810,7 +830,11 @@ function renderGallery(gallery) {
     return fig;
   }).filter(Boolean);
   if (!shots.length) return;
-  $("#gallery-grid").replaceChildren(...shots);
+  // Same photos and captions as the page already shows? Leave them, so nothing in flight gets cancelled.
+  const sig = (figs) => figs.map((f) => [...$$("img", f)].map((i) => photoName(i.getAttribute("src")) + "|" + i.alt).join(",")).join(";");
+  const grid = $("#gallery-grid");
+  if (sig([...grid.children]) === sig(shots)) return;
+  grid.replaceChildren(...shots);
   watchColour($("#gallery-grid"));
 }
 
@@ -887,6 +911,7 @@ function watchColour(root = document) {
   if (colourIO) $$(".shot:not(.shot-solo), .pair", root).forEach((s) => colourIO.observe(s));
 }
 watchColour();
+$$("#gallery-grid img").forEach(guardImg);
 
 /* Shows: departures-board letters */
 function flapify(node, text) {
