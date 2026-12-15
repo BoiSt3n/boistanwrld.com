@@ -1,6 +1,7 @@
 // The admin page. It talks to Supabase with the signed-in person's own token;
 // the database's row-level security decides what that person may read or change.
 // Everything from the database is written with textContent, never as HTML.
+import { releaseButton, releaseDraft } from "./release-mail.js";
 import { initStats } from "./stats.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -650,6 +651,7 @@ function openItem(kind, it) {
   $(`#${kind}-title`).textContent = k.title(it);
   $("[data-state]", form).textContent = it ? k.status(it) : "Not saved yet.";
   if (kind === "show") showAlertButton();
+  if (kind === "release") releaseMailButton();
   say();
   tab(k.panel);
   scrollTo(0, 0);
@@ -744,6 +746,22 @@ async function showAlert() {
   await loadMailings();
   openMailing(draft);
   say(`A draft is ready for the fans in ${sh.city}. Add your own words, send yourself a test, then send it.`);
+}
+
+/* ---------- Music: email subscribers about a song ---------- */
+function releaseMailButton() {
+  const btn = $("#release-mail");
+  const { hidden, disabled, text } = releaseButton(editingItem.release, lagosToday());
+  Object.assign(btn, { hidden, disabled, textContent: text });
+}
+
+async function releaseMail() {
+  const [draft] = await rest("mailings", {
+    method: "POST", prefer: "return=representation", body: releaseDraft(editingItem.release),
+  });
+  await loadMailings();
+  openMailing(draft);
+  say("A draft is ready. Check it, send yourself a test, then send it.");
 }
 
 /* ---------- Mailings ---------- */
@@ -1025,6 +1043,7 @@ $("#new-video").addEventListener("click", () => openItem("video", null));
 $("#new-show").addEventListener("click", () => openItem("show", null));
 $$("[data-back]").forEach((b) => b.addEventListener("click", () => { say(); tab(b.dataset.back); }));
 $("#show-alert").addEventListener("click", (e) => busy(e.target, showAlert));
+$("#release-mail").addEventListener("click", (e) => busy(e.target, releaseMail));
 $("#new-mailing").addEventListener("click", () => openMailing(null));
 $("#mailing-back").addEventListener("click", () => { say(); tab("mailings"); busy(null, loadMailings); });
 $("#mailing-form").addEventListener("input", mailingPreview);
