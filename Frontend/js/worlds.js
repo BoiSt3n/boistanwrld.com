@@ -791,11 +791,18 @@ const sitePath = (u) => (typeof u === "string" && /^\/Images\/gallery\/[a-z0-9-]
 /* A photo that fails to load (weak connection, a cancelled request) gets one fresh try, then goes quietly
    instead of showing the browser's broken-image icon. */
 function guardImg(img) {
+  let retrying = false;
   const failed = () => {
+    if (retrying) return; // ignore a queued duplicate error while the retry is pending
     if (!img.dataset.retried) {
       img.dataset.retried = "1";
+      retrying = true;
       const src = img.currentSrc || img.src;
-      setTimeout(() => { img.removeAttribute("srcset"); img.src = `${src.split("?")[0]}?retry=1`; }, 900);
+      setTimeout(() => {
+        retrying = false;
+        img.removeAttribute("srcset");
+        img.src = src.replace(/([?&])retry=1(&|$)/, "$1").replace(/[?&]$/, "") + (src.includes("?") ? "&" : "?") + "retry=1";
+      }, 900);
       return;
     }
     if (img.classList.contains("shot-c")) img.remove();
