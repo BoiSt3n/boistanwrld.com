@@ -98,6 +98,13 @@ body.intro-done .topbar { opacity: 1; transform: none; }
 .logo span, .hero-title span { color: var(--gold); }
 .nav { display: none; }
 .topbar-right { display: flex; align-items: center; gap: 6px; }
+/* The way to /book, on every screen */
+.topbar-book {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; margin-right: 4px; border-radius: 2px;
+  background: var(--gold); color: var(--charcoal); font-weight: 600; font-size: .85rem; letter-spacing: .08em;
+  text-transform: uppercase; text-decoration: none;
+}
+.topbar-book:hover { background: #e3c255; }
 .sound-btn {
   display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px;
   border: 0; border-radius: 2px; background: transparent; color: var(--text-dim); font-size: 0.85rem;
