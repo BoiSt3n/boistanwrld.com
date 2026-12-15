@@ -1,6 +1,6 @@
 // Visit tracking. Stores what the privacy page lists and nothing more: no IP, no visitor id.
 // Always answers 204 so a tracking hiccup never shows up for a visitor.
-import { allow, db, ipKey } from "../_lib/core.js";
+import { allow, db, ipKey, plain } from "../_lib/core.js";
 
 const TYPES = new Set([
   "PAGE_VIEW", "STREAM_CLICK", "SOCIAL_CLICK", "SHARE",
@@ -9,7 +9,7 @@ const TYPES = new Set([
 const DEVICES = new Set(["phone", "tablet", "desktop"]);
 
 const done = () => new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
-const text = (v, max) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
+const text = (v, max) => plain(v).trim().slice(0, max) || null;
 
 function referrerHost(value, ownHost) {
   try {
@@ -35,7 +35,7 @@ function smallMeta(meta) {
   const out = {};
   for (const [k, v] of Object.entries(meta).slice(0, 8)) {
     if (!/^[a-zA-Z]{1,24}$/.test(k) || k === "device") continue;
-    if (typeof v === "string") out[k] = v.slice(0, 80);
+    if (typeof v === "string") out[k] = plain(v).slice(0, 80);
     else if (typeof v === "number" && Number.isFinite(v)) out[k] = v;
     else if (typeof v === "boolean") out[k] = v;
   }

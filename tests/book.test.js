@@ -2,14 +2,14 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import * as book from "../api/book.js";
 
-let calls, saved, sent, limited, failDb, failMail, kit, photos;
+let calls, saved, sent, limited, failDb, failMail, kit, photos, seen;
 beforeEach(() => {
   Object.assign(process.env, {
     SUPABASE_URL: "https://db.test", SUPABASE_SECRET_KEY: "sb_secret_x",
     RESEND_API_KEY: "re_x", EMAIL_FROM: "BOI <letters@b.test>", SITE_URL: "https://site.test/",
   });
   delete process.env.BOOKING_EMAIL;
-  calls = []; saved = []; sent = []; limited = false; failDb = false; failMail = false;
+  calls = []; saved = []; sent = []; limited = false; seen = new Set(); failDb = false; failMail = false;
   kit = [{ bio: "I write letters.", photo_credit: "SHOTS BY KELpro" }];
   photos = [{ path: "press/a.webp", full_path: "press/a-full.jpg", alt: "Seated portrait" }];
   console.error = () => {};
@@ -26,7 +26,15 @@ globalThis.fetch = async (url, init = {}) => {
   }
   if (failDb) return Response.json({ message: "down" }, { status: 500 });
   const path = u.pathname.replace("/rest/v1/", "");
-  if (path === "rpc/rate_hit") return Response.json(!limited);
+  if (path === "rpc/rate_hit") {
+    // Repeat markers: the first hit is allowed, a second within the window is not.
+    if (body.p_key.startsWith("book:same:")) { const ok = !seen.has(body.p_key); seen.add(body.p_key); return Response.json(ok); }
+    return Response.json(!limited);
+  }
+  if (path === "rate_limits" && init.method === "DELETE") {
+    seen.delete(decodeURIComponent(u.searchParams.get("key").replace(/^eq\./, "")));
+    return new Response(null, { status: 204 });
+  }
   if (path === "booking_requests" && init.method === "POST") { saved.push(body); return new Response(null, { status: 201 }); }
   if (path === "press_kit") return Response.json(kit);
   if (path === "press_photos") return Response.json(photos);
@@ -123,9 +131,9 @@ test("too many requests get 429 before anything is saved", async () => {
   const res = await post(show);
   assert.equal(res.status, 429);
   assert.equal(saved.length, 0);
-  const keys = calls.filter((c) => c.u.pathname.endsWith("rate_hit")).map((c) => c.body.p_key);
+  const keys = calls.filter((c) => c.u.pathname.endsWith("rate_hit") && !c.body.p_key.startsWith("book:same:")).map((c) => c.body.p_key);
   assert.ok(keys[0].startsWith("book:ip:") && !keys[0].includes("1.2.3.4"), "the IP is hashed");
-  const asks = calls.filter((c) => c.u.pathname.endsWith("rate_hit")).map((c) => [c.body.p_max, c.body.p_seconds]);
+  const asks = calls.filter((c) => c.u.pathname.endsWith("rate_hit") && !c.body.p_key.startsWith("book:same:")).map((c) => [c.body.p_max, c.body.p_seconds]);
   assert.deepEqual(asks[0], [4, 86400], "4 a day per visitor");
 });
 
@@ -173,4 +181,72 @@ test("GET with nothing set up yet still answers, with empty values", async () =>
 test("GET answers 502 when the database is down, so the page keeps its built-in kit", async () => {
   failDb = true;
   assert.equal((await book.GET()).status, 502);
+});
+
+/* ---------- Break tests (Dec 2026): double taps, dropped replies, odd characters ---------- */
+test("a double tap saves and emails the request once; both taps hear it arrived", async () => {
+  const [a, b] = await Promise.all([post(show), post(show)]);
+  assert.equal(a.status, 200);
+  assert.equal(b.status, 200);
+  assert.equal(saved.length, 1);
+  assert.equal(sent.length, 1);
+});
+
+test("a retry after a dropped reply is not saved twice", async () => {
+  await post(show);
+  assert.deepEqual(await (await post(show)).json(), { ok: true, repeat: true });
+  assert.equal(saved.length, 1);
+});
+
+test("a different message from the same person still goes through", async () => {
+  await post(show);
+  await post({ ...show, message: "Also, one more date in April?" });
+  assert.equal(saved.length, 2);
+});
+
+test("a retry after a failed save goes through instead of counting as a repeat", async () => {
+  let failInsert = true;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) =>
+    failInsert && new URL(url).pathname.endsWith("/booking_requests") ? Response.json({}, { status: 500 }) : realFetch(url, init);
+  try {
+    assert.equal((await post(show)).status, 502);
+    failInsert = false;
+    assert.equal((await post(show)).status, 200);
+    assert.equal(saved.length, 1);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("hitting the limit doesn't block the same request later", async () => {
+  limited = true;
+  assert.equal((await post(show)).status, 429);
+  limited = false;
+  assert.equal((await post(show)).status, 200);
+  assert.equal(saved.length, 1);
+});
+
+test("NUL characters and half emojis are dropped instead of failing the request", async () => {
+  const res = await post({ ...show, name: "Ada\u0000 Obi", message: "Hi \ud83d there\u0007" });
+  assert.equal(res.status, 200);
+  assert.equal(saved[0].name, "Ada Obi");
+  assert.doesNotMatch(saved[0].message, /[\u0000\u0007\ud800-\udfff]/);
+});
+
+test("emoji and accented names are kept exactly", async () => {
+  await post({ ...show, name: "Chidera Ọ̀ṣun 🎤👨‍👩‍👧" });
+  assert.equal(saved[0].name, "Chidera Ọ̀ṣun 🎤👨‍👩‍👧");
+});
+
+test("a name or message of only invisible characters is refused", async () => {
+  assert.deepEqual(await (await post({ ...show, name: "\u200B\u200B \uFEFF" })).json(), { error: "invalid", field: "name" });
+  assert.deepEqual(await (await post({ ...show, message: "\u200B\n\u2060" })).json(), { error: "invalid", field: "message" });
+  assert.equal(saved.length, 0);
+});
+
+test("script typed into the form is only ever text in Stanley's email", async () => {
+  const evil = `<script>alert(1)</script><img src=x onerror=alert(2)>`;
+  await post({ ...show, name: evil, message: evil, venue: evil });
+  assert.doesNotMatch(sent[0].html, /<script|<img/);
 });

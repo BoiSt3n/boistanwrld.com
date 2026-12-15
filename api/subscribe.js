@@ -1,5 +1,5 @@
 // Join the list. Nobody is added until they confirm from their own inbox.
-import { allow, db, env, hash, ipKey, json } from "./_lib/core.js";
+import { allow, db, env, hash, ipKey, json, plain, visible } from "./_lib/core.js";
 import { sendConfirmation } from "./_lib/email.js";
 
 export async function POST(request) {
@@ -16,12 +16,13 @@ export async function POST(request) {
   }
   if (input?.honeypot) return json({ ok: true }); // a bot filled the hidden field
 
-  const email = typeof input?.email === "string" ? input.email.trim().toLowerCase() : "";
+  const email = plain(input?.email).trim().toLowerCase();
   if (email.length > 254 || !/^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/.test(email)) {
     return json({ error: "email" }, 400);
   }
   // "Bring me to your city" sends a city too. Kept short and plain; it is shown back only as text.
-  const city = typeof input?.city === "string" ? input.city.replace(/\s+/g, " ").trim().slice(0, 80) || null : null;
+  const typed = plain(input?.city).replace(/\s+/g, " ").trim().slice(0, 80);
+  const city = visible(typed) ? typed : null;
 
   if (!env("RESEND_API_KEY") || !env("EMAIL_FROM") || !env("SITE_URL")) {
     console.error("subscribe: email is not configured");

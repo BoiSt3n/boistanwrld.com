@@ -1,5 +1,5 @@
 // Opening the link only shows a page, so mail scanners can't confirm anyone. The button does.
-import { badLink, db, isUuid, page, tokenFrom, trouble } from "./_lib/core.js";
+import { badLink, db, isUuid, page, plain, tokenFrom, trouble, visible } from "./_lib/core.js";
 
 const find = async (token) =>
   (await db(`subscribers?token=eq.${token}&status=in.(pending,confirmed)&select=status,city,country`))[0];
@@ -48,7 +48,10 @@ export async function POST(request) {
     const form = await request.formData();
     const person = await find(token);
     if (!person) return badLink();
-    const text = (name) => String(form.get(name) || "").replace(/\s+/g, " ").trim().slice(0, 80) || null;
+    const text = (name) => {
+      const typed = plain(String(form.get(name) || "")).replace(/\s+/g, " ").trim().slice(0, 80);
+      return visible(typed) ? typed : null;
+    };
     const place = (name) => text(name) ?? (person.status === "confirmed" ? person[name] : null);
     await db(`subscribers?token=eq.${token}&status=in.(pending,confirmed)`, {
       method: "PATCH",
