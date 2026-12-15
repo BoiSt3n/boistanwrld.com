@@ -6,6 +6,8 @@ const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const STORE = "boi-admin-session";
 const SETUP = "boi-admin-code-setup";
 const PAGE = 50;
+// A browser that has passed the code stays remembered until it goes this long without opening the admin.
+const REMEMBER_MS = 14 * 24 * 60 * 60 * 1000;
 
 let config, session = null, letters = [], categories = [], subscribers = [], editing = null, shownCount = PAGE;
 let mailings = [], mailing = null;
@@ -21,10 +23,12 @@ const say = (message = "") => {
   if (!document.activeElement?.matches("input, textarea, select")) el.scrollIntoView({ block: "nearest" });
 };
 
+const stale = (s) => !!s?.seen && Date.now() - s.seen > REMEMBER_MS;
+
 function save(next) {
-  session = next;
+  session = next && { ...next, seen: Date.now() };
   try {
-    next ? localStorage.setItem(STORE, JSON.stringify(next)) : localStorage.removeItem(STORE);
+    session ? localStorage.setItem(STORE, JSON.stringify(session)) : localStorage.removeItem(STORE);
   } catch { /* private browsing: stay signed in for this visit only */ }
 }
 
@@ -45,14 +49,54 @@ async function call(path, { method = "GET", body, token, prefer } = {}) {
   return data;
 }
 
+const refreshed = async (s) =>
+  fromAuth(await call("/auth/v1/token?grant_type=refresh_token", { method: "POST", body: { refresh_token: s.refresh } }));
+
+/** What this browser holds now (null: nothing; undefined: storage is blocked). */
+function stored() {
+  try { return JSON.parse(localStorage.getItem(STORE)); } catch { return undefined; }
+}
+
+/** Ends a session on the server, so it can't be used again. False if the server couldn't be reached. */
+async function revoke(s) {
+  try {
+    const live = s.expires - Date.now() < 60_000 ? await refreshed(s) : s;
+    await call("/auth/v1/logout?scope=local", { method: "POST", token: live.access });
+    return true;
+  } catch (err) {
+    return [400, 401, 403, 404].includes(err.status); // those mean it had already ended
+  }
+}
+
+const TWO_WEEKS = "It's been more than two weeks, so you'll need your code again.";
+
 async function token() {
+  if (session?.locked) throw new Error("Please sign in again.");
+  if (stale(session)) {
+    const old = session;
+    signedOut(TWO_WEEKS);
+    await revoke(old);
+    throw new Error(TWO_WEEKS);
+  }
+  if (session && Date.now() - (session.seen ?? 0) > 3_600_000) save(session);
   if (session && session.expires - Date.now() < 60_000) {
+    let next;
     try {
-      save(fromAuth(await call("/auth/v1/token?grant_type=refresh_token", { method: "POST", body: { refresh_token: session.refresh } })));
+      next = await refreshed(session);
     } catch (err) {
-      if (err.status) { signedOut("Your session ended. Please sign in again."); }
+      if (err.status && !stored()?.locked) signedOut("Your session ended. Please sign in again.");
       throw err;
     }
+    // Sign out or Forget may have been tapped, here or in another tab, while we waited.
+    if (!session || stored() === null) {
+      await revoke(next);
+      throw new Error("Please sign in again.");
+    }
+    if (session.locked || stored()?.locked) {
+      save({ ...next, locked: true });
+      throw new Error("Please sign in again.");
+    }
+    save(next);
   }
   if (!session) throw new Error("Please sign in again.");
   return session.access;
@@ -81,14 +125,43 @@ async function busy(button, action) {
 function view(name) {
   for (const id of ["sign-in", "password", "code", "app"]) $(`#view-${id}`).hidden = id !== name;
   $("#sign-out").hidden = !["code", "app"].includes(name);
+  $("#forget-device").hidden = name !== "app";
 }
 
-function signedOut(message) {
-  save(null);
+function showSignIn(message) {
   clearSetup();
   letters = []; subscribers = []; categories = []; mailings = []; mailing = null;
   view("sign-in");
   say(message);
+}
+
+function signedOut(message) {
+  save(null);
+  showSignIn(message);
+}
+
+/**
+ * After a correct password: if this browser already passed the code for this account,
+ * carry on with that session. Otherwise use the new one, which will ask for the code.
+ */
+async function signIn(fresh) {
+  const kept = session;
+  if (kept && codePassed(kept.access) && !stale(kept) && claims(kept.access).sub === claims(fresh.access).sub) {
+    try {
+      const next = await refreshed(kept);
+      await revoke(fresh);
+      return save(next);
+    } catch (err) {
+      // Only a refusal means the remembered session is over; anything else keeps it for next time.
+      if (![400, 401, 403].includes(err.status)) {
+        await revoke(fresh);
+        throw err;
+      }
+    }
+  } else if (kept) {
+    await revoke(kept);
+  }
+  save(fresh);
 }
 
 function tab(name) {
@@ -106,11 +179,13 @@ function tab(name) {
 /* ---------- Second step: authenticator app code ---------- */
 let factorId = null, afterCode = null;
 
-/** True once this session has passed the code. The database and server check this too. */
-function codePassed(access) {
-  try { return JSON.parse(atob(access.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).aal === "aal2"; }
-  catch { return false; }
+function claims(access) {
+  try { return JSON.parse(atob(access.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); }
+  catch { return {}; }
 }
+
+/** True once this session has passed the code. The database and server check this too. */
+const codePassed = (access) => claims(access).aal === "aal2";
 
 const codeApps = async () =>
   ((await call("/auth/v1/user", { token: await token() })).factors ?? []).filter((f) => f.factor_type === "totp");
@@ -839,7 +914,7 @@ $("#sign-in").addEventListener("submit", (e) => {
   e.preventDefault();
   const form = e.target;
   busy($("[type=submit]", form), async () => {
-    save(fromAuth(await call("/auth/v1/token?grant_type=password", {
+    await signIn(fromAuth(await call("/auth/v1/token?grant_type=password", {
       method: "POST", body: { email: form.email.value.trim(), password: form.password.value },
     })));
     form.reset();
@@ -869,10 +944,31 @@ $("#code-form").addEventListener("submit", (e) => {
   busy($("button", e.target), () => sendCode(e.target.elements.code.value.trim()));
 });
 
+// Sign out locks the admin but remembers this browser; the password opens it again.
 $("#sign-out").addEventListener("click", (e) => busy(e.target, async () => {
-  try { await call("/auth/v1/logout?scope=local", { method: "POST", token: await token() }); }
-  finally { signedOut("Signed out."); }
+  if (session && codePassed(session.access) && !stale(session)) {
+    save({ ...session, locked: true });
+    return showSignIn("Signed out. This device is remembered, so next time you only need your password.");
+  }
+  const old = session;
+  signedOut("Signed out.");
+  if (old) await revoke(old);
 }));
+
+$("#forget-device").addEventListener("click", (e) => busy(e.target, async () => {
+  const old = session;
+  signedOut("Signed out and forgotten. Next time you'll need your code.");
+  if (old && !(await revoke(old))) {
+    say("This browser forgot you, but the server couldn't be reached to end the session. Change your password if that worries you.");
+  }
+}));
+
+// Signing out in one tab signs out the others.
+window.addEventListener("storage", (e) => {
+  if (e.key !== STORE) return;
+  try { session = JSON.parse(e.newValue); } catch { session = null; }
+  if (!session || session.locked) showSignIn("Signed out.");
+});
 
 $$(".tabs button").forEach((b) => b.addEventListener("click", () => {
   tab(b.dataset.tab);
@@ -950,13 +1046,21 @@ async function start() {
   if (hash.get("access_token") || hash.get("error_description")) history.replaceState(null, "", location.pathname);
   if (hash.get("error_description")) { view("sign-in"); return say(hash.get("error_description")); }
   if (hash.get("access_token")) {
+    const kept = stored();
+    if (kept) await revoke(kept);
+    session = null;
     save(fromAuth(Object.fromEntries(hash)));
     if (["recovery", "invite"].includes(hash.get("type"))) return choosePassword();
     return enter();
   }
 
   try { session = JSON.parse(localStorage.getItem(STORE)); } catch { session = null; }
-  if (!session) { clearSetup(); return view("sign-in"); }
+  if (stale(session)) {
+    const old = session;
+    signedOut(TWO_WEEKS);
+    return revoke(old);
+  }
+  if (!session || session.locked) { clearSetup(); return view("sign-in"); }
   await enter();
 }
 
