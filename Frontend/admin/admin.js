@@ -267,6 +267,8 @@ async function enter() {
   view("app");
   tab("letters");
   await Promise.all([loadCategories(), loadLetters()]);
+  const waiting = Object.keys(letterDrafts()).length;
+  if (waiting) say(`You have unsaved writing in ${waiting === 1 ? "a letter" : `${waiting} letters`}. Open it (or New letter) to carry on.`);
   book.refreshBadge();
   tidyPictures();
 }
@@ -312,6 +314,57 @@ const localInput = (iso) => {
   return new Date(d - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 };
 
+/* ---------- Unsaved letter text ----------
+ * Kept on this phone as you type, one per letter, so a failed save, a reload, Back, a closed tab
+ * or an ended session never loses what you wrote. Cleared once that letter is saved. */
+const LETTER_DRAFTS = "boi-admin-letter-drafts";
+let savedValues = "";
+const draftKey = () => editing?.id ?? "new";
+function editorValues() {
+  const f = $("#editor").elements;
+  return { body: f.body.value, title: f.title.value, category: f.category.value, tags: f.tags.value, featured: f.featured.checked, publish_at: f.publish_at.value };
+}
+function letterDrafts() {
+  try { const d = JSON.parse(localStorage.getItem(LETTER_DRAFTS)); return d && typeof d === "object" ? d : {}; }
+  catch { return {}; }
+}
+function writeDrafts(drafts) {
+  try {
+    Object.keys(drafts).length ? localStorage.setItem(LETTER_DRAFTS, JSON.stringify(drafts)) : localStorage.removeItem(LETTER_DRAFTS);
+  } catch { /* storage blocked or full: the text stays on screen */ }
+}
+function keepLetterDraft() {
+  const drafts = letterDrafts();
+  const now = editorValues();
+  if (JSON.stringify(now) === savedValues) delete drafts[draftKey()];
+  else drafts[draftKey()] = { ...now, at: Date.now() };
+  writeDrafts(drafts);
+}
+function dropLetterDraft(key) {
+  const drafts = letterDrafts();
+  delete drafts[key];
+  writeDrafts(drafts);
+}
+const unsaved = () => !$('[data-panel="editor"]').hidden && JSON.stringify(editorValues()) !== savedValues;
+
+/** Puts back unsaved text for the letter just opened, if there is any. */
+function restoreLetterDraft() {
+  const d = letterDrafts()[draftKey()];
+  $("#discard-draft").hidden = true;
+  if (!d || typeof d.body !== "string") return;
+  const form = $("#editor");
+  form.elements.body.value = d.body;
+  form.elements.title.value = d.title ?? "";
+  if ([...form.category.options].some((o) => o.value === d.category)) form.category.value = d.category;
+  form.tags.value = d.tags ?? "";
+  form.featured.checked = Boolean(d.featured);
+  form.publish_at.value = d.publish_at ?? "";
+  if (JSON.stringify(editorValues()) === savedValues) return dropLetterDraft(draftKey());
+  preview();
+  $("#discard-draft").hidden = false;
+  say(`Brought back what you were writing (${when(new Date(d.at).toISOString())}). It isn't saved yet.`);
+}
+
 function openEditor(letter) {
   editing = letter;
   const form = $("#editor");
@@ -333,6 +386,8 @@ function openEditor(letter) {
   say();
   tab("editor");
   scrollTo(0, 0);
+  savedValues = JSON.stringify(editorValues());
+  restoreLetterDraft();
 }
 
 function preview() {
@@ -361,11 +416,13 @@ async function saveLetter(status) {
   // Re-saving a live letter keeps its original date; a draft being published goes out now.
   if (status === "published" && editing && !isLive(editing)) row.publish_at = new Date().toISOString();
 
+  const key = draftKey();
   const [saved] = await rest(editing ? `letters?id=eq.${editing.id}` : "letters", {
     method: editing ? "PATCH" : "POST", body: row, prefer: "return=representation",
   });
   if (!saved) throw new Error("Nothing was saved. Sign in again and retry.");
   letters = editing ? letters.map((l) => (l.id === saved.id ? saved : l)) : [saved, ...letters];
+  dropLetterDraft(key);
   openEditor(saved);
   renderLetters();
   say({
@@ -381,6 +438,7 @@ async function removeLetter() {
   const gone = await rest(`letters?id=eq.${editing.id}`, { method: "DELETE", prefer: "return=representation" });
   if (!gone.length) throw new Error("Nothing was deleted. Sign in again and retry.");
   letters = letters.filter((l) => l.id !== editing.id);
+  dropLetterDraft(editing.id);
   renderLetters();
   tab("letters");
   say("Letter deleted.");
@@ -1036,7 +1094,16 @@ $("#back").addEventListener("click", () => { say(); tab("letters"); });
 $("#search").addEventListener("input", () => { shownCount = PAGE; renderLetters(); });
 $("#filter-status").addEventListener("change", () => { shownCount = PAGE; renderLetters(); });
 $("#more-letters").addEventListener("click", () => { shownCount += PAGE; renderLetters(); });
-$("#editor").addEventListener("input", preview);
+$("#editor").addEventListener("input", () => { preview(); keepLetterDraft(); });
+$("#editor").addEventListener("change", keepLetterDraft);
+$("#discard-draft").addEventListener("click", () => {
+  if (!confirm("Discard the unsaved changes and go back to the saved version?")) return;
+  dropLetterDraft(draftKey());
+  openEditor(editing);
+  say("Unsaved changes discarded.");
+});
+// Most phones skip this, which is why the text is also kept as you type; computers ask before leaving.
+addEventListener("beforeunload", (e) => { if (unsaved()) e.preventDefault(); });
 $("#editor").addEventListener("submit", (e) => {
   e.preventDefault();
   const button = e.submitter;

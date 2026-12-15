@@ -1,6 +1,6 @@
 // The /book page. POST: a show, collaboration or press request, saved for /admin and emailed to Stanley.
 // GET: the press kit (bio, credit, photos). Visitors never touch the database directly.
-import { allow, db, env, hash, ipKey, json } from "./_lib/core.js";
+import { allow, db, env, hash, ipKey, json, plain, visible } from "./_lib/core.js";
 import { escapeHtml } from "./_lib/email.js";
 
 const INBOX = "boistnofficial@gmail.com";
@@ -13,7 +13,7 @@ const LABELS = {
 const mediaUrl = (path) => `${env("SUPABASE_URL").replace(/\/+$/, "")}/storage/v1/object/public/media/${path}`;
 
 /** One line of plain text: no line breaks, single spaces, at most `max` characters. */
-const line = (v, max) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "").slice(0, max + 1);
+const line = (v, max) => plain(v).replace(/\s+/g, " ").trim().slice(0, max + 1);
 const isDate = (v) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
   const d = new Date(`${v}T00:00:00Z`);
@@ -29,11 +29,11 @@ export function readRequest(input) {
     kind,
     name: line(input.name, 120),
     email: typeof input.email === "string" ? input.email.trim().toLowerCase() : "",
-    message: typeof input.message === "string" ? input.message.replace(/\r\n?/g, "\n").trim() : "",
+    message: plain(input.message).replace(/\r\n?/g, "\n").trim(),
   };
-  if (!row.name || row.name.length > 120) return ["name"];
+  if (!visible(row.name) || row.name.length > 120) return ["name"];
   if (row.email.length > 254 || !EMAIL.test(row.email)) return ["email"];
-  if (!row.message || row.message.length > 3000) return ["message"];
+  if (!visible(row.message) || row.message.length > 3000) return ["message"];
 
   for (const field of FIELDS[kind]) {
     const raw = input[field];
@@ -76,6 +76,9 @@ ${pairs.map(([k, v]) => `<p style="margin:0 0 6px"><span style="color:#A8A8A8">$
   return { subject: subject.replace(/[\r\n\t]+/g, " "), text, html };
 }
 
+/** Drops a repeat marker, best effort: if this fails too, the marker still runs out in 10 minutes. */
+const forget = (key) => db(`rate_limits?key=eq.${encodeURIComponent(key)}`, { method: "DELETE" }).catch(() => {});
+
 export async function POST(request) {
   if (!request.headers.get("content-type")?.startsWith("application/json")) return json({ error: "invalid" }, 415);
   let input;
@@ -96,16 +99,27 @@ export async function POST(request) {
     return json({ error: "unavailable" }, 503);
   }
 
+  // The same request again within 10 minutes is a double tap, or a retry after a dropped reply:
+  // it already arrived, so say so without saving or emailing it twice (and without using up a try).
+  const same = `book:same:${hash(JSON.stringify([row.kind, row.email, row.name, row.message]))}`;
+  let claimed = false;
   try {
+    if (!(await allow(same, 1, 600))) return json({ ok: true, repeat: true });
+    claimed = true;
     // Each request emails Stanley, so these caps keep a script from flooding his inbox or the email quota.
     const within =
       (await allow(`book:ip:${ipKey(request)}`, 4, 86400)) &&
       (await allow(`book:to:${hash(row.email)}`, 3, 86400)) &&
       (await allow("book:all", 30, 86400));
-    if (!within) return json({ error: "slow_down" }, 429);
+    if (!within) {
+      await forget(same);
+      return json({ error: "slow_down" }, 429);
+    }
     await db("booking_requests", { method: "POST", body: row, prefer: "return=minimal" });
   } catch (err) {
     console.error("book:", err.message);
+    // Not saved, so a retry must go through rather than count as a repeat.
+    if (claimed) await forget(same);
     return json({ error: "unavailable" }, 502);
   }
 

@@ -538,6 +538,14 @@ loadLetters();
 /* ==========================================================================
    7. Signups (newsletter)
    ========================================================================== */
+/** fetch that gives up after `ms`, so a weak connection never leaves the form waiting forever. */
+async function sendWithin(url, init, ms = 15000) {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), ms);
+  try { return await fetch(url, { ...init, signal: stop.signal }); }
+  finally { clearTimeout(timer); }
+}
+
 $$("form.signup").forEach((form) => {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -555,11 +563,16 @@ $$("form.signup").forEach((form) => {
       form.city.focus();
       return;
     }
+    if (navigator.onLine === false) {
+      status.textContent = "You're offline. Try again when you're back online.";
+      sound.play("decline");
+      return;
+    }
     const btn = $("button", form);
     btn.disabled = true;
     status.textContent = "Sealing your letter…";
     try {
-      const res = await fetch("/api/subscribe", {
+      const res = await sendWithin("/api/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, honeypot: form.honeypot.value, ...(form.city ? { city: form.city.value.trim() } : {}) }),
@@ -572,7 +585,8 @@ $$("form.signup").forEach((form) => {
       trackBoiEvent({ type: "FAN_SIGNUP", meta: { list: form.dataset.tag } });
     } catch (err) {
       status.textContent =
-        err.message === "400" ? "Please check that email address."
+        err.name === "AbortError" ? "The connection is slow. If no email comes in a few minutes, try again; you won't be signed up twice."
+        : err.message === "400" ? "Please check that email address."
         : err.message === "429" ? "Too many tries just now. Please try again later."
         : "That didn't go through. Please try again in a moment.";
       sound.play("decline");

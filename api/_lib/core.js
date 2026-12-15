@@ -51,6 +51,19 @@ export const ipKey = (request) =>
 export const allow = (key, max, seconds) =>
   db("rpc/rate_hit", { method: "POST", body: { p_key: key, p_max: max, p_seconds: seconds } });
 
+/**
+ * Visitor text made safe to store. Postgres can't hold a NUL character and rejects half an emoji
+ * (a lone surrogate), so either one used to fail the whole request with "try again" forever.
+ * Other control characters are dropped too; line breaks and tabs stay. Anything not a string is "".
+ */
+export const plain = (value) =>
+  typeof value === "string"
+    ? value.toWellFormed().replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
+    : "";
+
+/** Whether text has something you can see: a name of only invisible characters doesn't count. */
+export const visible = (value) => /[^\s\u00AD\u034F\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/.test(value);
+
 export const isUuid = (value) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value || "");
 
@@ -65,6 +78,7 @@ export function page(title, body, status = 200) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark">
 <title>${title} | BOI ST#N</title>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/page.css">

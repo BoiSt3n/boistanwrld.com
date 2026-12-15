@@ -184,3 +184,30 @@ test("signup: caps fit a small email plan: per visitor, per address per day, per
   const asks = calls.filter((c) => c.u.pathname.endsWith("/rpc/rate_hit")).map((c) => [c.body.p_key.split(":").slice(0, 2).join(":"), c.body.p_max, c.body.p_seconds]);
   assert.deepEqual(asks, [["sub:ip", 5, 3600], ["sub:to", 2, 86400], ["sub:all", 30, 3600], ["sub:day", 80, 86400]]);
 });
+
+/* ---------- Break tests (Dec 2026) ---------- */
+test("subscribe: a NUL or control character in the city is dropped, not a failed sign-up", async () => {
+  const res = await join("nul@b.co", { city: "Lagos\u0000\u0007" });
+  assert.equal(res.status, 200);
+  assert.equal(people.get("nul@b.co").city, "Lagos");
+});
+
+test("subscribe: a city of only invisible characters is left empty", async () => {
+  await join("z@b.co", { city: "\u200B\uFEFF" });
+  assert.equal(people.get("z@b.co").city, undefined);
+});
+
+test("subscribe: a double tap keeps one row", async () => {
+  await Promise.all([join("tap@b.co"), join("tap@b.co")]);
+  assert.equal(people.size, 1);
+});
+
+test("confirm: script in a city is shown as text and NULs are dropped on save", async () => {
+  await join("x@b.co", { city: `"><script>alert(1)</script>` });
+  const { token } = people.get("x@b.co");
+  const html = await (await confirm.GET(link("confirm", token))).text();
+  assert.doesNotMatch(html, /<script>alert/);
+  await confirm.POST(formPost("confirm", token, { city: "Abuja\u0000", country: "\u200B" }));
+  assert.equal(people.get("x@b.co").city, "Abuja");
+  assert.equal(people.get("x@b.co").country, null);
+});

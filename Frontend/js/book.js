@@ -45,6 +45,36 @@ function flag(field, message) {
   status.textContent = message;
 }
 
+/** fetch that gives up after `ms`, so a weak connection never leaves "Sending…" up forever. */
+async function send(url, init, ms = 15000) {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), ms);
+  try { return await fetch(url, { ...init, signal: stop.signal }); }
+  finally { clearTimeout(timer); }
+}
+
+/* What's typed is kept for this tab, so Back, a reload or a dropped connection doesn't wipe it. */
+const DRAFT = "boi-book-draft";
+const FIELDS = ["name", "email", "message", "show_date", "city", "venue", "work_url", "outlet", "deadline"];
+function keepDraft() {
+  const d = { kind };
+  for (const k of FIELDS) if (form.elements[k]?.value) d[k] = form.elements[k].value;
+  try { sessionStorage.setItem(DRAFT, JSON.stringify(d)); } catch { /* storage blocked: nothing kept */ }
+}
+function dropDraft() {
+  try { sessionStorage.removeItem(DRAFT); } catch { /* storage blocked */ }
+}
+function restoreDraft() {
+  let d;
+  try { d = JSON.parse(sessionStorage.getItem(DRAFT)); } catch { return; }
+  if (!d || typeof d !== "object") return;
+  if (["show", "collab", "press"].includes(d.kind) && !["show", "collab", "press"].includes(location.hash.slice(1))) setKind(d.kind);
+  for (const k of FIELDS) if (typeof d[k] === "string" && form.elements[k] && !form.elements[k].value) form.elements[k].value = d[k];
+}
+restoreDraft();
+form.addEventListener("input", keepDraft);
+$$(".kind button", form).forEach((b) => b.addEventListener("click", keepDraft));
+
 function values() {
   const f = form.elements;
   const out = { kind, name: f.name.value.trim(), email: f.email.value.trim(), message: f.message.value.trim(), honeypot: f.honeypot.value };
@@ -63,24 +93,32 @@ form.addEventListener("submit", async (e) => {
   if (data.work_url && !/^https:\/\//.test(data.work_url)) return flag("work_url", "Links must start with https://");
   if (!data.message) return flag("message", "Tell me a little about it.");
 
+  if (navigator.onLine === false) {
+    status.textContent = "You're offline. What you wrote is kept here; tap Send when you're back online.";
+    return;
+  }
   const button = $(".book-send", form);
   button.disabled = true;
   status.textContent = "Sending…";
   try {
-    const res = await fetch("/api/book", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+    const res = await send("/api/book", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
     const reply = await res.json().catch(() => ({}));
     if (res.status === 400 && reply.field) return flag(reply.field, `Please check ${LABELS[reply.field] ?? "the form"}.`);
     if (res.status === 429) { status.textContent = "Too many tries just now. Please try again later, or write to " + INBOX + "."; return; }
     if (!res.ok) throw new Error(String(res.status));
     trackBoiEvent({ type: "BOOKING_REQUEST", meta: { kind } });
     form.reset();
+    dropDraft();
     setKind(kind);
     status.textContent = "";
     form.hidden = true;
     $("#book-sent").hidden = false;
     $("#sent-title").focus();
-  } catch {
-    status.textContent = `That didn't go through. Please try again, or write to ${INBOX}.`;
+  } catch (err) {
+    // A request that timed out may still have arrived. Sending again is safe: the server knows a repeat.
+    status.textContent = err?.name === "AbortError"
+      ? "The connection is slow, so I can't tell if that arrived. Tap Send again; it won't be sent twice."
+      : `That didn't go through. What you wrote is kept here. Please try again, or write to ${INBOX}.`;
   } finally {
     button.disabled = false;
   }
