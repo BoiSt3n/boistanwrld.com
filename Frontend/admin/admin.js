@@ -72,6 +72,7 @@ async function revoke(s) {
 }
 
 const TWO_WEEKS = "It's been more than two weeks, so you'll need your code again.";
+let refreshing = null;
 
 async function token() {
   if (session?.locked) throw new Error("Please sign in again.");
@@ -85,11 +86,14 @@ async function token() {
   if (session && session.expires - Date.now() < 60_000) {
     let next;
     try {
-      next = await refreshed(session);
+      // Calls made together near expiry share one refresh, so the refresh token is spent once.
+      refreshing ??= refreshed(session).finally(() => { refreshing = null; });
+      next = await refreshing;
     } catch (err) {
       if (err.status && !stored()?.locked) signedOut("Your session ended. Please sign in again.");
       throw err;
     }
+    if (session?.access === next.access) return session.access; // another caller already saved it
     // Sign out or Forget may have been tapped, here or in another tab, while we waited.
     if (!session || stored() === null) {
       await revoke(next);
@@ -878,7 +882,9 @@ async function sendCall(action) {
     incomplete: "The mailing is missing a subject, a message or a valid button link.",
     already_sent: "This mailing has already been sent.",
     busy: "This mailing is already sending. Give it a minute, then check again.",
-  }[data.error] || `That didn't go through. Nothing was sent. (Code ${res.status}${data.error ? `: ${data.error}` : ""})`);
+  }[data.error] || (action === "send"
+    ? `That didn't finish, so some emails may have gone out. Wait a minute, then tap Continue sending: nobody gets it twice. (Code ${res.status})`
+    : `That didn't go through. Nothing was sent. (Code ${res.status}${data.error ? `: ${data.error}` : ""})`));
 }
 
 async function testMailing() {
@@ -1067,14 +1073,22 @@ async function start() {
   // Reset and invite emails land here with the session after the #.
   const hash = new URLSearchParams(location.hash.slice(1));
   if (hash.get("access_token") || hash.get("error_description")) history.replaceState(null, "", location.pathname);
-  if (hash.get("error_description")) { view("sign-in"); return say(hash.get("error_description")); }
-  if (hash.get("access_token")) {
-    const kept = stored();
-    if (kept) await revoke(kept);
-    session = null;
-    save(fromAuth(Object.fromEntries(hash)));
-    if (["recovery", "invite"].includes(hash.get("type"))) return choosePassword();
-    return enter();
+  let note = hash.get("error_description")
+    ? "That link didn't work. It may have expired or been used already. Ask for a new one and use it straight away."
+    : "";
+  if (hash.get("access_token") && !note) {
+    // Only password-reset and invite emails land here. A link from anywhere else is ignored, and the
+    // token must be one Supabase accepts before it replaces the session this browser already has.
+    const ok = ["recovery", "invite"].includes(hash.get("type")) &&
+      await call("/auth/v1/user", { token: hash.get("access_token") }).then(() => true, () => false);
+    if (ok) {
+      const kept = stored();
+      if (kept) await revoke(kept);
+      session = null;
+      save(fromAuth(Object.fromEntries(hash)));
+      return choosePassword();
+    }
+    note = "That link didn't work. It may have expired or been used already. Ask for a new one and use it straight away.";
   }
 
   try { session = JSON.parse(localStorage.getItem(STORE)); } catch { session = null; }
@@ -1083,8 +1097,9 @@ async function start() {
     signedOut(TWO_WEEKS);
     return revoke(old);
   }
-  if (!session || session.locked) { clearSetup(); return view("sign-in"); }
+  if (!session || session.locked) { clearSetup(); view("sign-in"); return say(note); }
   await enter();
+  if (note) say(note);
 }
 
 start().catch((err) => {

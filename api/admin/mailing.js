@@ -65,9 +65,15 @@ async function send(mailing) {
   mailing = claimed;
 
   if (claimed.total == null) {
-    const everyone = await db("rpc/mailing_recipients", { method: "POST", body: { p_mailing: mailing.id, p_limit: 1_000_000 } });
-    await db(`mailings?id=eq.${mailing.id}`, { method: "PATCH", body: { total: everyone.length } });
-    claimed.total = everyone.length;
+    let total;
+    try {
+      total = await db("rpc/mailing_recipient_count", { method: "POST", body: { p_mailing: mailing.id } });
+    } catch {
+      // Before migration 0013: count by loading the list (right up to 1,000 people).
+      total = (await db("rpc/mailing_recipients", { method: "POST", body: { p_mailing: mailing.id, p_limit: 1_000_000 } })).length;
+    }
+    await db(`mailings?id=eq.${mailing.id}`, { method: "PATCH", body: { total } });
+    claimed.total = total;
   }
 
   const started = Date.now();
@@ -96,7 +102,12 @@ async function send(mailing) {
     console.error("mailing:", err.message);
     finish = { status: "paused", last_error: "error" };
   }
-  await db(`mailings?id=eq.${mailing.id}`, { method: "PATCH", body: { ...finish, sent_count: sent } });
+  try {
+    await db(`mailings?id=eq.${mailing.id}`, { method: "PATCH", body: { ...finish, sent_count: sent } });
+  } catch (err) {
+    // The emails went; only the bookkeeping failed. The claim times out and Continue sending carries on.
+    console.error("mailing finish:", err.message);
+  }
   return json({ status: finish.status, sent, total: claimed.total, reason: finish.last_error ?? null });
 }
 

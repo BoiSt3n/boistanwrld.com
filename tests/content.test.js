@@ -92,3 +92,18 @@ test("confirm page keeps the city they gave, shown safely as text", async () => 
   assert.ok(!html.includes("<script>alert"));
   assert.ok(html.includes('value="&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;"'));
 });
+
+test("confirm page: once confirmed, a forwarded link doesn't show their city, and leaving it empty keeps it", async () => {
+  await join({ email: "fwd@b.co", city: "Ibadan" });
+  const p = people.get("fwd@b.co");
+  let html = await (await confirm.GET(new Request(`https://site.test/api/confirm?token=${p.token}`))).text();
+  assert.ok(html.includes('value="Ibadan"'), "shown while still pending");
+  p.status = "confirmed";
+  html = await (await confirm.GET(new Request(`https://site.test/api/confirm?token=${p.token}`))).text();
+  assert.ok(!html.includes("Ibadan"));
+  await confirm.POST(new Request(`https://site.test/api/confirm?token=${p.token}`, { method: "POST", body: new URLSearchParams({ wants_music: "on", city: "", country: "" }) }));
+  assert.equal(p.city, "Ibadan");
+  assert.equal(p.wants_music, true);
+  await confirm.POST(new Request(`https://site.test/api/confirm?token=${p.token}`, { method: "POST", body: new URLSearchParams({ city: "Accra" }) }));
+  assert.equal(p.city, "Accra");
+});
