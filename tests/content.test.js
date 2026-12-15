@@ -112,6 +112,8 @@ test("confirm page: once confirmed, a forwarded link doesn't show their city, an
   assert.equal(p.wants_music, true);
   await confirm.POST(new Request(`https://site.test/api/confirm?token=${p.token}`, { method: "POST", body: new URLSearchParams({ city: "Accra" }) }));
   assert.equal(p.city, "Accra");
+});
+
 test("content: About, gallery and links come with it; site images stay as site paths, uploads become public links", async () => {
   const data = await (await content.GET()).json();
   assert.deepEqual(data.about, { lede: "I write.", pillars: [{ title: "A", line: "B" }] });
