@@ -3,6 +3,7 @@
 // Everything from the database is written with textContent, never as HTML.
 import { releaseButton, releaseDraft } from "./release-mail.js";
 import { initStats } from "./stats.js";
+import { initBook } from "./book-admin.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -177,7 +178,7 @@ function tab(name) {
   const heading = $(`[data-panel="${name}"] h1`);
   if (heading && document.activeElement !== document.body) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
   $$(".tabs button").forEach((b) => {
-    const parent = { editor: "letters", "mailing-editor": "mailings", "release-editor": "music", "video-editor": "videos", "show-editor": "shows" }[name] ?? name;
+    const parent = { editor: "letters", "mailing-editor": "mailings", "release-editor": "music", "video-editor": "videos", "show-editor": "shows", "request-view": "requests" }[name] ?? name;
     if (b.dataset.tab === parent) b.setAttribute("aria-current", "page");
     else b.removeAttribute("aria-current");
   });
@@ -261,6 +262,7 @@ async function enter() {
   view("app");
   tab("letters");
   await Promise.all([loadCategories(), loadLetters()]);
+  book.refreshBadge();
   tidyPictures();
 }
 
@@ -461,7 +463,7 @@ const pictureUrl = (path) => (path ? `${config.url}/storage/v1/object/public/med
  * the same small result whatever it can encode.
  */
 const PICTURE_BUDGET = 300 * 1024;
-async function shrink(file, max) {
+async function shrink(file, max, { budget = PICTURE_BUDGET, type: want, qualities = [0.8, 0.7, 0.6] } = {}) {
   if (!file.type.startsWith("image/")) throw new Error("That file isn't a picture.");
   const bitmap = await createImageBitmap(file).catch(() => { throw new Error("That picture couldn't be opened. Try a JPG or PNG."); });
   const encode = (size, type, quality) => {
@@ -471,16 +473,16 @@ async function shrink(file, max) {
     return new Promise((done) => canvas.toBlob(done, type, quality));
   };
   // Older iPhones can't make WebP and hand back a PNG instead: use JPEG there.
-  const type = (await encode(16, "image/webp", 0.8))?.type === "image/webp" ? "image/webp" : "image/jpeg";
+  const type = want ?? ((await encode(16, "image/webp", 0.8))?.type === "image/webp" ? "image/webp" : "image/jpeg");
   let best = null, bestSize = 0;
   for (let size = max; size >= 600; size = Math.round(size * 0.8)) {
-    for (const quality of [0.8, 0.7, 0.6]) {
+    for (const quality of qualities) {
       const out = await encode(size, type, quality);
       if (!out) continue;
       if (!best || out.size < best.size) { best = out; bestSize = Math.min(1, size / Math.max(bitmap.width, bitmap.height)); }
-      if (out.size <= PICTURE_BUDGET) { best = out; bestSize = Math.min(1, size / Math.max(bitmap.width, bitmap.height)); break; }
+      if (out.size <= budget) { best = out; bestSize = Math.min(1, size / Math.max(bitmap.width, bitmap.height)); break; }
     }
-    if (best && best.size <= PICTURE_BUDGET) break;
+    if (best && best.size <= budget) break;
   }
   // What happened, in plain numbers, so a phone that misbehaves shows itself.
   lastShrink = `${kb(file.size)} ${file.type || "?"} ${bitmap.width}×${bitmap.height} → ${kb(best?.size ?? 0)} ${best?.type || "nothing"} ` +
@@ -490,8 +492,8 @@ async function shrink(file, max) {
 const kb = (n) => `${Math.round(n / 1024)} KB`;
 let lastShrink = "";
 
-async function uploadPicture(folder, file, max) {
-  const picture = await shrink(file, max);
+async function uploadPicture(folder, file, max, options) {
+  const picture = await shrink(file, max, options);
   const path = `${folder}/${crypto.randomUUID()}.${picture.type === "image/webp" ? "webp" : "jpg"}`;
   const res = await fetch(`${config.url}/storage/v1/object/media/${path}`, {
     method: "POST",
@@ -937,6 +939,7 @@ async function deleteMailing() {
 
 /* ---------- Wiring ---------- */
 const showStats = initStats({ rest, all, el, say, busy, today: () => lagosToday() });
+const book = initBook({ rest, el, say, busy, tab, uploadPicture, deletePicture, pictureUrl });
 $("#sign-in").addEventListener("submit", (e) => {
   e.preventDefault();
   const form = e.target;
@@ -1006,6 +1009,8 @@ $$(".tabs button").forEach((b) => b.addEventListener("click", () => {
   if (b.dataset.tab === "music") busy(null, () => loadItems("release"));
   if (b.dataset.tab === "videos") busy(null, () => loadItems("video"));
   if (b.dataset.tab === "shows") busy(null, async () => { await loadSubscribers(); await loadItems("show"); });
+  if (b.dataset.tab === "requests") busy(null, book.loadRequests);
+  if (b.dataset.tab === "press") busy(null, book.loadPress);
 }));
 
 $("#new-letter").addEventListener("click", () => openEditor(null));

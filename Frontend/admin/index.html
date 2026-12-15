@@ -66,6 +66,8 @@
         <button type="button" data-tab="mailings">Mailings</button>
         <button type="button" data-tab="subscribers">Subscribers</button>
         <button type="button" data-tab="categories">Categories</button>
+        <button type="button" data-tab="requests">Requests<span id="request-badge"></span></button>
+        <button type="button" data-tab="press">Press kit</button>
       </nav>
 
       <section data-panel="stats" hidden>
@@ -320,8 +322,52 @@
           </fieldset>
         </form>
       </section>
+
+      <section data-panel="requests" hidden>
+        <h1>Requests</h1>
+        <p class="count">Show, collaboration and press requests from <a href="/book" target="_blank" rel="noopener">/book</a>. Each one is also emailed to boistnofficial@gmail.com.</p>
+        <div class="choices" role="group" aria-label="Which requests" id="request-filter">
+          <button type="button" data-status="new" aria-pressed="true">New</button>
+          <button type="button" data-status="replied" aria-pressed="false">Replied</button>
+          <button type="button" data-status="closed" aria-pressed="false">Closed</button>
+          <button type="button" data-status="all" aria-pressed="false">All</button>
+        </div>
+        <ul class="list" id="request-list"></ul>
+      </section>
+
+      <section data-panel="request-view" hidden>
+        <button type="button" class="link" data-back="requests">← All requests</button>
+        <h1 id="request-title">Request</h1>
+        <p class="state" id="request-meta"></p>
+        <dl class="facts" id="request-facts"></dl>
+        <p class="message" id="request-message"></p>
+        <div class="actions">
+          <a class="button primary" id="request-reply" href="#">Reply by email</a>
+          <button type="button" id="request-replied">Mark as replied</button>
+          <button type="button" id="request-close">Close it</button>
+          <button type="button" id="request-reopen">Mark as new</button>
+          <button type="button" class="danger" id="request-delete">Delete</button>
+        </div>
+      </section>
+
+      <section data-panel="press" hidden>
+        <h1>Press kit</h1>
+        <p class="count">What journalists and promoters read and download on <a href="/book#press-kit" target="_blank" rel="noopener">/book</a>.</p>
+        <form id="press-form" class="item-form" novalidate>
+          <label>Bio<textarea name="bio" rows="8" maxlength="4000"></textarea></label>
+          <p class="state">Write it the way you'd like it printed. Leave an empty line between paragraphs. Left empty, the page uses the words from your About section.</p>
+          <label>Photo credit<input name="photo_credit" maxlength="120" placeholder="SHOTS BY KELpro" /></label>
+          <p class="state" role="status" data-state></p>
+          <div class="actions"><button type="submit" class="primary">Save</button></div>
+        </form>
+        <h2 class="sub">Photos</h2>
+        <p class="count">Add the full-size photo: the page shows a light copy and the download is the large one. Until you add one, the page shows three photos from the gallery.</p>
+        <label class="file-btn">Add a photo<input id="press-add" type="file" accept="image/*" /></label>
+        <p class="state" role="status" id="press-photo-state"></p>
+        <ul class="list" id="press-list"></ul>
+      </section>
     </section>
   </main>
-  <script type="module" src="/admin/admin.js?v=20261215b"></script>
+  <script type="module" src="/admin/admin.js?v=20261215c"></script>
 </body>
 </html>

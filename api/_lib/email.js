@@ -26,7 +26,7 @@ export async function sendConfirmation(to, token) {
 }
 
 /* ---------- Mailings ---------- */
-const escapeHtml = (s) =>
+export const escapeHtml = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 /** A mailing as one person receives it. Everything typed in /admin is treated as plain text. */

@@ -1,0 +1,146 @@
+// The /book page. POST: a show, collaboration or press request, saved for /admin and emailed to Stanley.
+// GET: the press kit (bio, credit, photos). Visitors never touch the database directly.
+import { allow, clientIp, db, env, hash, json } from "./_lib/core.js";
+import { escapeHtml } from "./_lib/email.js";
+
+const INBOX = "boistnofficial@gmail.com";
+const KINDS = { show: "Show", collab: "Collaboration", press: "Press" };
+const FIELDS = { show: ["show_date", "city", "venue"], collab: ["work_url"], press: ["outlet", "deadline"] };
+const LABELS = {
+  show_date: "Date", city: "City", venue: "Venue or event", work_url: "Their work", outlet: "Outlet", deadline: "Deadline",
+};
+
+const mediaUrl = (path) => `${env("SUPABASE_URL").replace(/\/+$/, "")}/storage/v1/object/public/media/${path}`;
+
+/** One line of plain text: no line breaks, single spaces, at most `max` characters. */
+const line = (v, max) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "").slice(0, max + 1);
+const isDate = (v) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v && v >= "2000-01-01" && v <= "2100-12-31";
+};
+const EMAIL = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/;
+
+/** The request as it will be saved, or [field] for the first thing that's wrong. */
+export function readRequest(input) {
+  const kind = input?.kind;
+  if (!Object.hasOwn(KINDS, kind)) return ["kind"];
+  const row = {
+    kind,
+    name: line(input.name, 120),
+    email: typeof input.email === "string" ? input.email.trim().toLowerCase() : "",
+    message: typeof input.message === "string" ? input.message.replace(/\r\n?/g, "\n").trim() : "",
+  };
+  if (!row.name || row.name.length > 120) return ["name"];
+  if (row.email.length > 254 || !EMAIL.test(row.email)) return ["email"];
+  if (!row.message || row.message.length > 3000) return ["message"];
+
+  for (const field of FIELDS[kind]) {
+    const raw = input[field];
+    if (raw == null || raw === "") continue;
+    if (field === "show_date" || field === "deadline") {
+      if (typeof raw !== "string" || !isDate(raw)) return [field];
+      row[field] = raw;
+    } else if (field === "work_url") {
+      const url = typeof raw === "string" ? raw.trim() : "";
+      if (url.length > 500 || !/^https:\/\/[^\s<>"]+$/.test(url)) return [field];
+      row[field] = url;
+    } else {
+      const max = field === "city" ? 80 : 120;
+      const value = line(raw, max);
+      if (value.length > max) return [field];
+      if (value) row[field] = value;
+    }
+  }
+  return row;
+}
+
+function requestEmail(row) {
+  const site = env("SITE_URL").replace(/\/+$/, "");
+  const where = row.kind === "show" ? row.city : row.kind === "press" ? row.outlet : null;
+  const subject = `${KINDS[row.kind]} request${where ? `: ${where},` : ""} from ${row.name}`;
+  const details = FIELDS[row.kind].filter((f) => row[f]).map((f) => [LABELS[f], row[f]]);
+  const pairs = [["From", `${row.name} <${row.email}>`], ...details];
+  const text = [
+    `${KINDS[row.kind]} request from boistanwrld.com/book`,
+    pairs.map(([k, v]) => `${k}: ${v}`).join("\n"),
+    row.message,
+    `Reply to this email to answer ${row.name}. All requests: ${site}/admin`,
+  ].join("\n\n") + "\n";
+  const html = `<div style="background:#0B0B0B;color:#F5F5F5;padding:32px 24px;font-family:Outfit,Arial,sans-serif;font-size:16px;line-height:1.6">
+<p style="color:#D4AF37;margin:0 0 20px;letter-spacing:.2em;font-size:12px">BOI ST#N · ${escapeHtml(KINDS[row.kind].toUpperCase())} REQUEST</p>
+${pairs.map(([k, v]) => `<p style="margin:0 0 6px"><span style="color:#A8A8A8">${escapeHtml(k)}:</span> ${escapeHtml(v)}</p>`).join("\n")}
+<p style="margin:20px 0;white-space:pre-wrap">${escapeHtml(row.message)}</p>
+<p style="color:#A8A8A8;font-size:13px;margin:28px 0 0">Reply to this email to answer ${escapeHtml(row.name)}.<br><a href="${site}/admin" style="color:#D4AF37">All requests in /admin</a></p>
+</div>`;
+  return { subject: subject.replace(/[\r\n\t]+/g, " "), text, html };
+}
+
+export async function POST(request) {
+  if (!request.headers.get("content-type")?.startsWith("application/json")) return json({ error: "invalid" }, 415);
+  let input;
+  try {
+    const raw = await request.text();
+    if (raw.length > 8000) return json({ error: "invalid" }, 413);
+    input = JSON.parse(raw);
+  } catch {
+    return json({ error: "invalid" }, 400);
+  }
+  if (input?.honeypot) return json({ ok: true }); // a bot filled the hidden field
+
+  const row = readRequest(input);
+  if (Array.isArray(row)) return json({ error: "invalid", field: row[0] }, 400);
+
+  if (!env("RESEND_API_KEY") || !env("EMAIL_FROM") || !env("SITE_URL")) {
+    console.error("book: email is not configured");
+    return json({ error: "unavailable" }, 503);
+  }
+
+  try {
+    const within =
+      (await allow(`book:ip:${hash(clientIp(request))}`, 5, 3600)) &&
+      (await allow(`book:to:${hash(row.email)}`, 3, 3600)) &&
+      (await allow("book:all", 60, 3600));
+    if (!within) return json({ error: "slow_down" }, 429);
+    await db("booking_requests", { method: "POST", body: row, prefer: "return=minimal" });
+  } catch (err) {
+    console.error("book:", err.message);
+    return json({ error: "unavailable" }, 502);
+  }
+
+  // Saved: it's in /admin whatever happens to the email.
+  try {
+    const mail = requestEmail(row);
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${env("RESEND_API_KEY")}`, "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(8000),
+      body: JSON.stringify({ from: env("EMAIL_FROM"), to: [env("BOOKING_EMAIL") || INBOX], reply_to: row.email, ...mail }),
+    });
+    if (!res.ok) throw new Error(`Resend ${res.status}`);
+  } catch (err) {
+    console.error("book email:", err.message);
+  }
+  return json({ ok: true });
+}
+
+export async function GET() {
+  try {
+    const [[kit], photos] = await Promise.all([
+      db("press_kit?select=bio,photo_credit&limit=1"),
+      db("press_photos?select=path,full_path,alt&order=sort.asc,created_at.asc&limit=24"),
+    ]);
+    return json(
+      {
+        bio: kit?.bio ?? null,
+        credit: kit?.photo_credit ?? null,
+        photos: photos.map((p) => ({ url: mediaUrl(p.path), full: mediaUrl(p.full_path), alt: p.alt })),
+      },
+      200,
+      { "Cache-Control": "public, max-age=0, s-maxage=60, stale-while-revalidate=60" },
+    );
+  } catch (err) {
+    console.error("book kit:", err.message);
+    return json({ error: "unavailable" }, 502);
+  }
+}

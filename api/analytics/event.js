@@ -4,7 +4,7 @@ import { allow, db, ipKey } from "../_lib/core.js";
 
 const TYPES = new Set([
   "PAGE_VIEW", "STREAM_CLICK", "SOCIAL_CLICK", "SHARE",
-  "FAN_SIGNUP", "VIDEO_PLAY", "EVENT_INTEREST",
+  "FAN_SIGNUP", "VIDEO_PLAY", "EVENT_INTEREST", "BOOKING_REQUEST", "PRESS_KIT_DOWNLOAD",
 ]);
 const DEVICES = new Set(["phone", "tablet", "desktop"]);
 

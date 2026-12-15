@@ -339,6 +339,9 @@ button.pan { width: 100%; border: 0; padding: 0; text-align: left; font: inherit
 #shows:not(.is-active) .flap-t { animation-play-state: paused; }
 @keyframes flap-in { 0% { transform: rotateX(90deg); opacity: .2; } 60% { transform: rotateX(-14deg); opacity: 1; } 100% { transform: none; } }
 
+.shows-book { margin: 40px 0 0; color: var(--text-dim); }
+.shows-book a { display: inline-flex; align-items: center; min-height: 44px; color: var(--gold); }
+
 /* ---------- LETTERS ---------- */
 .letters-grid { display: flex; flex-direction: column; gap: 40px; }
 .letters-side .big { font-size: clamp(3rem, 13vw, 4.5rem); }
