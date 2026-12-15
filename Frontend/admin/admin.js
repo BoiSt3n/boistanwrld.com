@@ -62,11 +62,14 @@ function stored() {
   try { return JSON.parse(localStorage.getItem(STORE)); } catch { return undefined; }
 }
 
-/** Ends a session on the server, so it can't be used again. False if the server couldn't be reached. */
-async function revoke(s) {
+/**
+ * Ends a session on the server, so it can't be used again. `scope` "global" ends every
+ * session of this account, on every phone and computer. False if the server couldn't be reached.
+ */
+async function revoke(s, scope = "local") {
   try {
     const live = s.expires - Date.now() < 60_000 ? await refreshed(s) : s;
-    await call("/auth/v1/logout?scope=local", { method: "POST", token: live.access });
+    await call(`/auth/v1/logout?scope=${scope}`, { method: "POST", token: live.access });
     return true;
   } catch (err) {
     return [400, 401, 403, 404].includes(err.status); // those mean it had already ended
@@ -135,6 +138,7 @@ function view(name) {
   for (const id of ["sign-in", "password", "code", "app"]) $(`#view-${id}`).hidden = id !== name;
   $("#sign-out").hidden = !["code", "app"].includes(name);
   $("#forget-device").hidden = name !== "app";
+  $("#forget-all").hidden = name !== "app";
 }
 
 function showSignIn(message) {
@@ -993,6 +997,15 @@ $("#forget-device").addEventListener("click", (e) => busy(e.target, async () => 
   if (old && !(await revoke(old))) {
     say("This browser forgot you, but the server couldn't be reached to end the session. Change your password if that worries you.");
   }
+}));
+
+// For a lost or replaced phone: every remembered device, this one included, asks for the code next time.
+$("#forget-all").addEventListener("click", (e) => busy(e.target, async () => {
+  const old = session;
+  if (!old || !(await revoke(old, "global"))) {
+    throw new Error("Couldn't reach the server, so nothing was changed. Try again.");
+  }
+  signedOut("Every device was forgotten. Next time, on any device, you'll need your password and your code.");
 }));
 
 // Signing out in one tab signs out the others.
