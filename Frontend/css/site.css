@@ -449,6 +449,9 @@ button.pan { width: 100%; border: 0; padding: 0; text-align: left; font: inherit
 .footer nav { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .footer a { text-decoration: none; color: var(--text-dim); padding: 12px 0; display: inline-block; }
 .footer a:hover { color: var(--gold); }
+/* The way to /book stands out from the footer's text links */
+.footer .footer-book { display: inline-flex; padding: 0 24px; color: var(--charcoal); white-space: nowrap; }
+.footer .footer-book:hover { color: var(--charcoal); background: #e3c255; }
 
 /* ---------- The character (js/hero.js) ---------- */
 .hero-layer { position: fixed; inset: 0; width: 100vw; height: 100%; z-index: 200; pointer-events: none; }
