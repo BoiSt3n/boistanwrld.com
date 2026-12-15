@@ -172,6 +172,7 @@ export function initSite({ rest, el, say, busy, uploadPicture, deletePicture, pi
 
   async function addPhoto() {
     clearFlags(galleryForm);
+    if (photos.length >= MAX_PHOTOS) throw new Error(`The gallery holds ${MAX_PHOTOS} photos. Remove one to add another.`);
     const f = galleryForm.elements;
     const colour = f.colour.files[0], bw = f.bw.files[0];
     if (!colour && !bw) flag(f.colour, "Choose the colour photo, the black-and-white one, or both.");
