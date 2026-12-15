@@ -1,5 +1,5 @@
 // Shared helpers for the Vercel functions. No dependencies: fetch and node:crypto only.
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 
 export const env = (name) => process.env[name]?.trim() || "";
 
@@ -30,6 +30,22 @@ export const hash = (value) => createHash("sha256").update(value).digest("hex").
 
 export const clientIp = (request) =>
   (request.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "unknown";
+
+/** An IPv6 address's /64 network: one home or phone usually holds a whole /64, so it counts as one visitor. */
+export function network(ip) {
+  if (!ip.includes(":")) return ip;
+  const [head, tail = ""] = ip.toLowerCase().split("::");
+  const left = head ? head.split(":") : [], right = tail ? tail.split(":") : [];
+  const groups = [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
+  return `${groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":")}::/64`;
+}
+
+/**
+ * The code a visitor's address is counted under for rate limits. Keyed with a server secret, so the
+ * stored codes can't be turned back into addresses by trying every IPv4 address.
+ */
+export const ipKey = (request) =>
+  createHmac("sha256", env("SUPABASE_SECRET_KEY") || "boi-stn").update(network(clientIp(request))).digest("hex").slice(0, 32);
 
 /** true while the caller is within `max` hits per `seconds`. */
 export const allow = (key, max, seconds) =>

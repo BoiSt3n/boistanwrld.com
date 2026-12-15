@@ -66,6 +66,11 @@
         <button type="button" data-tab="mailings">Mailings</button>
         <button type="button" data-tab="subscribers">Subscribers</button>
         <button type="button" data-tab="categories">Categories</button>
+        <button type="button" data-tab="requests">Requests<span id="request-badge"></span></button>
+        <button type="button" data-tab="press">Press kit</button>
+        <button type="button" data-tab="about">About</button>
+        <button type="button" data-tab="gallery">Gallery</button>
+        <button type="button" data-tab="links">Links</button>
       </nav>
 
       <section data-panel="stats" hidden>
@@ -320,8 +325,95 @@
           </fieldset>
         </form>
       </section>
+
+      <section data-panel="requests" hidden>
+        <h1>Requests</h1>
+        <p class="count">Show, collaboration and press requests from <a href="/book" target="_blank" rel="noopener">/book</a>. Each one is also emailed to boistnofficial@gmail.com.</p>
+        <div class="choices" role="group" aria-label="Which requests" id="request-filter">
+          <button type="button" data-status="new" aria-pressed="true">New</button>
+          <button type="button" data-status="replied" aria-pressed="false">Replied</button>
+          <button type="button" data-status="closed" aria-pressed="false">Closed</button>
+          <button type="button" data-status="all" aria-pressed="false">All</button>
+        </div>
+        <ul class="list" id="request-list"></ul>
+      </section>
+
+      <section data-panel="request-view" hidden>
+        <button type="button" class="link" data-back="requests">← All requests</button>
+        <h1 id="request-title">Request</h1>
+        <p class="state" id="request-meta"></p>
+        <dl class="facts" id="request-facts"></dl>
+        <p class="message" id="request-message"></p>
+        <div class="actions">
+          <a class="button primary" id="request-reply" href="#">Reply by email</a>
+          <button type="button" id="request-replied">Mark as replied</button>
+          <button type="button" id="request-close">Close it</button>
+          <button type="button" id="request-reopen">Mark as new</button>
+          <button type="button" class="danger" id="request-delete">Delete</button>
+        </div>
+      </section>
+
+      <section data-panel="press" hidden>
+        <h1>Press kit</h1>
+        <p class="count">What journalists and promoters read and download on <a href="/book#press-kit" target="_blank" rel="noopener">/book</a>.</p>
+        <form id="press-form" class="item-form" novalidate>
+          <label>Bio<textarea name="bio" rows="8" maxlength="4000"></textarea></label>
+          <p class="state">Write it the way you'd like it printed. Leave an empty line between paragraphs. Left empty, the page uses the words from your About section.</p>
+          <label>Photo credit<input name="photo_credit" maxlength="120" placeholder="SHOTS BY KELpro" /></label>
+          <p class="state" role="status" data-state></p>
+          <div class="actions"><button type="submit" class="primary">Save</button></div>
+        </form>
+        <h2 class="sub">Photos</h2>
+        <p class="count">Add the full-size photo: the page shows a light copy and the download is the large one. Until you add one, the page shows three photos from the gallery.</p>
+        <label class="file-btn">Add a photo<input id="press-add" type="file" accept="image/*" /></label>
+        <p class="state" role="status" id="press-photo-state"></p>
+        <ul class="list" id="press-list"></ul>
+      </section>
+
+      <section data-panel="about" hidden>
+        <h1>About</h1>
+        <p class="count">The words in the About section of the homepage.</p>
+        <form id="about-form" class="item-form" novalidate>
+          <label>Intro<textarea name="lede" rows="6" maxlength="1200" required></textarea></label>
+          <h2 class="sub">Short lines</h2>
+          <p class="count">Up to six. Each has a title of a few words and one line under it.</p>
+          <ol class="edit-list" id="pillar-list"></ol>
+          <button type="button" id="add-pillar">Add a line</button>
+          <p class="state" role="status" data-state></p>
+          <div class="actions"><button type="submit" class="primary">Save</button></div>
+        </form>
+      </section>
+
+      <section data-panel="gallery" hidden>
+        <h1>Gallery</h1>
+        <p class="count">Photos start in black and white and turn to colour as fans scroll past or hover.</p>
+        <form id="gallery-form" class="item-form" novalidate>
+          <h2 class="sub">Add a photo</h2>
+          <div class="file-pair">
+            <label class="file-btn">Colour version<input name="colour" type="file" accept="image/*" /></label>
+            <label class="file-btn">Black-and-white version<input name="bw" type="file" accept="image/*" /></label>
+          </div>
+          <p class="state" id="gallery-files">Add both for the black-and-white to colour effect. With only the colour photo, the site fades it in from grey. With only a black-and-white one, it stays black and white.</p>
+          <label>What it shows (read aloud to blind visitors)<input name="alt" maxlength="200" placeholder="BOI ST#N seated in a wooden chair" /></label>
+          <p class="state" role="status" data-state></p>
+          <div class="actions"><button type="submit" class="primary">Add to the gallery</button></div>
+        </form>
+        <h2 class="sub">In the gallery</h2>
+        <ul class="list" id="gallery-list"></ul>
+      </section>
+
+      <section data-panel="links" hidden>
+        <h1>Links</h1>
+        <p class="count">The social links in the homepage footer, in this order.</p>
+        <form id="links-form" class="item-form" novalidate>
+          <ol class="edit-list" id="link-list"></ol>
+          <button type="button" id="add-link">Add a link</button>
+          <p class="state" role="status" data-state></p>
+          <div class="actions"><button type="submit" class="primary">Save</button></div>
+        </form>
+      </section>
     </section>
   </main>
-  <script type="module" src="/admin/admin.js?v=20261215b"></script>
+  <script type="module" src="/admin/admin.js?v=20261215d"></script>
 </body>
 </html>

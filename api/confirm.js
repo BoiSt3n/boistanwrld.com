@@ -21,6 +21,11 @@ export async function GET(request) {
     console.error("confirm:", err.message);
     return trouble();
   }
+  // The same link sits at the bottom of every mailing, so a forwarded email could open this page.
+  // Once confirmed, the city and country they gave aren't shown; empty fields keep what's saved.
+  const confirmed = person.status === "confirmed";
+  const shown = (v) => (confirmed ? "" : escapeHtml(v));
+  const keep = confirmed ? ' placeholder="Leave empty to keep what you gave before"' : "";
   return page(
     "Confirm your email",
     `<p>Choose what you'd like to hear about.</p>
@@ -29,8 +34,8 @@ ${box("wants_letters", "New letters")}
 ${box("wants_music", "New music")}
 ${box("wants_shows", "Show dates")}
 ${box("wants_general", "Other news")}
-<label class="field">City (optional)<input name="city" maxlength="80" autocomplete="address-level2" value="${escapeHtml(person.city)}"></label>
-<label class="field">Country (optional)<input name="country" maxlength="80" autocomplete="country-name" value="${escapeHtml(person.country)}"></label>
+<label class="field">City (optional)<input name="city" maxlength="80" autocomplete="address-level2" value="${shown(person.city)}"${keep}></label>
+<label class="field">Country (optional)<input name="country" maxlength="80" autocomplete="country-name" value="${shown(person.country)}"${keep}></label>
 <button type="submit">Confirm</button>
 </form>`,
   );
@@ -41,8 +46,10 @@ export async function POST(request) {
   if (!isUuid(token)) return badLink();
   try {
     const form = await request.formData();
-    if (!(await find(token))) return badLink();
+    const person = await find(token);
+    if (!person) return badLink();
     const text = (name) => String(form.get(name) || "").replace(/\s+/g, " ").trim().slice(0, 80) || null;
+    const place = (name) => text(name) ?? (person.status === "confirmed" ? person[name] : null);
     await db(`subscribers?token=eq.${token}&status=in.(pending,confirmed)`, {
       method: "PATCH",
       body: {
@@ -52,8 +59,8 @@ export async function POST(request) {
         wants_music: form.has("wants_music"),
         wants_shows: form.has("wants_shows"),
         wants_general: form.has("wants_general"),
-        city: text("city"),
-        country: text("country"),
+        city: place("city"),
+        country: place("country"),
       },
     });
     return page("You're in", "<p>The next letter will find you.</p>");

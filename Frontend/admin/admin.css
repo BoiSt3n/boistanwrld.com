@@ -95,3 +95,25 @@ h2.sub { font-weight: 400; font-size: 1.1rem; color: var(--gold); margin: 28px 0
 #view-code a { color: var(--gold); }
 .qr { display: block; width: 220px; max-width: 100%; aspect-ratio: 1; padding: 12px; background: #fff; }
 .secret { font-size: 1rem; overflow-wrap: anywhere; user-select: all; }
+
+/* Requests and press kit */
+a.button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 4px; background: var(--panel); color: var(--off-white); text-decoration: none; }
+a.button.primary { background: var(--off-white); color: var(--charcoal); font-weight: 500; }
+a.button.primary:hover { background: var(--gold); }
+#request-badge:not(:empty) { margin-left: 6px; color: var(--gold); }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 16px 0; overflow-wrap: anywhere; }
+.facts dt { color: var(--grey); }
+.facts dd { margin: 0; }
+.message { margin: 0 0 24px; padding: 18px 0; border-block: 1px solid var(--rule); white-space: pre-wrap; overflow-wrap: anywhere; }
+.photo-row { display: grid; grid-template-columns: 72px 1fr; gap: 8px 14px; align-items: start; padding: 14px 0; }
+.photo-row img { width: 72px; height: 96px; object-fit: cover; background: var(--panel); }
+.photo-row label { margin: 0; }
+.photo-row .actions { grid-column: 1 / -1; }
+.count a, .state a { color: var(--gold); }
+
+/* About, gallery and links */
+.edit-list { list-style: none; margin: 12px 0; padding: 0; counter-reset: line; }
+.edit-list > li { padding: 14px 0; border-bottom: 1px solid var(--rule); }
+.edit-list .grid label { margin-bottom: 10px; }
+.file-pair { display: flex; flex-wrap: wrap; gap: 10px; }
+.file-pair .file-btn { margin: 0; }

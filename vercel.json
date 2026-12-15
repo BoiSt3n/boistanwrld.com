@@ -39,6 +39,10 @@
         {
           "key": "X-Frame-Options",
           "value": "DENY"
+        },
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin"
         }
       ]
     },
@@ -68,6 +72,9 @@
       "permanent": true
     }
   ],
+  "functions": {
+    "api/admin/mailing.js": { "maxDuration": 300 }
+  },
   "cleanUrls": true,
   "crons": [{ "path": "/api/stats-reminder", "schedule": "0 9 1 * *" }]
 }

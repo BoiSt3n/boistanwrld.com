@@ -3,6 +3,8 @@
 // Everything from the database is written with textContent, never as HTML.
 import { releaseButton, releaseDraft } from "./release-mail.js";
 import { initStats } from "./stats.js";
+import { initBook } from "./book-admin.js";
+import { initSite } from "./site-admin.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -72,6 +74,7 @@ async function revoke(s) {
 }
 
 const TWO_WEEKS = "It's been more than two weeks, so you'll need your code again.";
+let refreshing = null;
 
 async function token() {
   if (session?.locked) throw new Error("Please sign in again.");
@@ -85,11 +88,14 @@ async function token() {
   if (session && session.expires - Date.now() < 60_000) {
     let next;
     try {
-      next = await refreshed(session);
+      // Calls made together near expiry share one refresh, so the refresh token is spent once.
+      refreshing ??= refreshed(session).finally(() => { refreshing = null; });
+      next = await refreshing;
     } catch (err) {
       if (err.status && !stored()?.locked) signedOut("Your session ended. Please sign in again.");
       throw err;
     }
+    if (session?.access === next.access) return session.access; // another caller already saved it
     // Sign out or Forget may have been tapped, here or in another tab, while we waited.
     if (!session || stored() === null) {
       await revoke(next);
@@ -173,7 +179,7 @@ function tab(name) {
   const heading = $(`[data-panel="${name}"] h1`);
   if (heading && document.activeElement !== document.body) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
   $$(".tabs button").forEach((b) => {
-    const parent = { editor: "letters", "mailing-editor": "mailings", "release-editor": "music", "video-editor": "videos", "show-editor": "shows" }[name] ?? name;
+    const parent = { editor: "letters", "mailing-editor": "mailings", "release-editor": "music", "video-editor": "videos", "show-editor": "shows", "request-view": "requests" }[name] ?? name;
     if (b.dataset.tab === parent) b.setAttribute("aria-current", "page");
     else b.removeAttribute("aria-current");
   });
@@ -257,6 +263,7 @@ async function enter() {
   view("app");
   tab("letters");
   await Promise.all([loadCategories(), loadLetters()]);
+  book.refreshBadge();
   tidyPictures();
 }
 
@@ -457,7 +464,7 @@ const pictureUrl = (path) => (path ? `${config.url}/storage/v1/object/public/med
  * the same small result whatever it can encode.
  */
 const PICTURE_BUDGET = 300 * 1024;
-async function shrink(file, max) {
+async function shrink(file, max, { budget = PICTURE_BUDGET, type: want, qualities = [0.8, 0.7, 0.6] } = {}) {
   if (!file.type.startsWith("image/")) throw new Error("That file isn't a picture.");
   const bitmap = await createImageBitmap(file).catch(() => { throw new Error("That picture couldn't be opened. Try a JPG or PNG."); });
   const encode = (size, type, quality) => {
@@ -467,16 +474,16 @@ async function shrink(file, max) {
     return new Promise((done) => canvas.toBlob(done, type, quality));
   };
   // Older iPhones can't make WebP and hand back a PNG instead: use JPEG there.
-  const type = (await encode(16, "image/webp", 0.8))?.type === "image/webp" ? "image/webp" : "image/jpeg";
+  const type = want ?? ((await encode(16, "image/webp", 0.8))?.type === "image/webp" ? "image/webp" : "image/jpeg");
   let best = null, bestSize = 0;
   for (let size = max; size >= 600; size = Math.round(size * 0.8)) {
-    for (const quality of [0.8, 0.7, 0.6]) {
+    for (const quality of qualities) {
       const out = await encode(size, type, quality);
       if (!out) continue;
       if (!best || out.size < best.size) { best = out; bestSize = Math.min(1, size / Math.max(bitmap.width, bitmap.height)); }
-      if (out.size <= PICTURE_BUDGET) { best = out; bestSize = Math.min(1, size / Math.max(bitmap.width, bitmap.height)); break; }
+      if (out.size <= budget) { best = out; bestSize = Math.min(1, size / Math.max(bitmap.width, bitmap.height)); break; }
     }
-    if (best && best.size <= PICTURE_BUDGET) break;
+    if (best && best.size <= budget) break;
   }
   // What happened, in plain numbers, so a phone that misbehaves shows itself.
   lastShrink = `${kb(file.size)} ${file.type || "?"} ${bitmap.width}×${bitmap.height} → ${kb(best?.size ?? 0)} ${best?.type || "nothing"} ` +
@@ -486,8 +493,8 @@ async function shrink(file, max) {
 const kb = (n) => `${Math.round(n / 1024)} KB`;
 let lastShrink = "";
 
-async function uploadPicture(folder, file, max) {
-  const picture = await shrink(file, max);
+async function uploadPicture(folder, file, max, options) {
+  const picture = await shrink(file, max, options);
   const path = `${folder}/${crypto.randomUUID()}.${picture.type === "image/webp" ? "webp" : "jpg"}`;
   const res = await fetch(`${config.url}/storage/v1/object/media/${path}`, {
     method: "POST",
@@ -878,7 +885,9 @@ async function sendCall(action) {
     incomplete: "The mailing is missing a subject, a message or a valid button link.",
     already_sent: "This mailing has already been sent.",
     busy: "This mailing is already sending. Give it a minute, then check again.",
-  }[data.error] || `That didn't go through. Nothing was sent. (Code ${res.status}${data.error ? `: ${data.error}` : ""})`);
+  }[data.error] || (action === "send"
+    ? `That didn't finish, so some emails may have gone out. Wait a minute, then tap Continue sending: nobody gets it twice. (Code ${res.status})`
+    : `That didn't go through. Nothing was sent. (Code ${res.status}${data.error ? `: ${data.error}` : ""})`));
 }
 
 async function testMailing() {
@@ -931,6 +940,8 @@ async function deleteMailing() {
 
 /* ---------- Wiring ---------- */
 const showStats = initStats({ rest, all, el, say, busy, today: () => lagosToday() });
+const book = initBook({ rest, el, say, busy, tab, uploadPicture, deletePicture, pictureUrl });
+const site = initSite({ rest, el, say, busy, uploadPicture, deletePicture, pictureUrl });
 $("#sign-in").addEventListener("submit", (e) => {
   e.preventDefault();
   const form = e.target;
@@ -1000,6 +1011,11 @@ $$(".tabs button").forEach((b) => b.addEventListener("click", () => {
   if (b.dataset.tab === "music") busy(null, () => loadItems("release"));
   if (b.dataset.tab === "videos") busy(null, () => loadItems("video"));
   if (b.dataset.tab === "shows") busy(null, async () => { await loadSubscribers(); await loadItems("show"); });
+  if (b.dataset.tab === "requests") busy(null, book.loadRequests);
+  if (b.dataset.tab === "press") busy(null, book.loadPress);
+  if (b.dataset.tab === "about") busy(null, site.loadAbout);
+  if (b.dataset.tab === "gallery") busy(null, site.loadGallery);
+  if (b.dataset.tab === "links") busy(null, site.loadLinks);
 }));
 
 $("#new-letter").addEventListener("click", () => openEditor(null));
@@ -1067,14 +1083,22 @@ async function start() {
   // Reset and invite emails land here with the session after the #.
   const hash = new URLSearchParams(location.hash.slice(1));
   if (hash.get("access_token") || hash.get("error_description")) history.replaceState(null, "", location.pathname);
-  if (hash.get("error_description")) { view("sign-in"); return say(hash.get("error_description")); }
-  if (hash.get("access_token")) {
-    const kept = stored();
-    if (kept) await revoke(kept);
-    session = null;
-    save(fromAuth(Object.fromEntries(hash)));
-    if (["recovery", "invite"].includes(hash.get("type"))) return choosePassword();
-    return enter();
+  let note = hash.get("error_description")
+    ? "That link didn't work. It may have expired or been used already. Ask for a new one and use it straight away."
+    : "";
+  if (hash.get("access_token") && !note) {
+    // Only password-reset and invite emails land here. A link from anywhere else is ignored, and the
+    // token must be one Supabase accepts before it replaces the session this browser already has.
+    const ok = ["recovery", "invite"].includes(hash.get("type")) &&
+      await call("/auth/v1/user", { token: hash.get("access_token") }).then(() => true, () => false);
+    if (ok) {
+      const kept = stored();
+      if (kept) await revoke(kept);
+      session = null;
+      save(fromAuth(Object.fromEntries(hash)));
+      return choosePassword();
+    }
+    note = "That link didn't work. It may have expired or been used already. Ask for a new one and use it straight away.";
   }
 
   try { session = JSON.parse(localStorage.getItem(STORE)); } catch { session = null; }
@@ -1083,8 +1107,9 @@ async function start() {
     signedOut(TWO_WEEKS);
     return revoke(old);
   }
-  if (!session || session.locked) { clearSetup(); return view("sign-in"); }
+  if (!session || session.locked) { clearSetup(); view("sign-in"); return say(note); }
   await enter();
+  if (note) say(note);
 }
 
 start().catch((err) => {

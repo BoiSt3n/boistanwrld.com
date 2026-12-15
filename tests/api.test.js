@@ -155,3 +155,32 @@ test("analytics: ignores junk, unknown events, own-site referrers and floods", a
   await track({ type: "PAGE_VIEW" });
   assert.equal(stored().length, 1);
 });
+
+test("analytics: events posted from other websites are dropped; this site's own and older browsers' are kept", async () => {
+  await track({ type: "PAGE_VIEW" }, { "sec-fetch-site": "cross-site" });
+  await track({ type: "PAGE_VIEW" }, { "sec-fetch-site": "same-site" });
+  assert.equal(stored().length, 0);
+  await track({ type: "PAGE_VIEW" }, { "sec-fetch-site": "same-origin" });
+  await track({ type: "PAGE_VIEW" });
+  assert.equal(stored().length, 2);
+});
+
+test("rate limits: an IPv6 /64 counts as one visitor, and the stored code is keyed, not a plain hash of the address", async () => {
+  const { network, ipKey, hash } = await import("../api/_lib/core.js");
+  assert.equal(network("2001:db8:abcd:12:1:2:3:4"), "2001:db8:abcd:12::/64");
+  assert.equal(network("2001:db8::1"), "2001:db8:0:0::/64");
+  assert.equal(network("2001:0db8:0000:0012::9"), "2001:db8:0:12::/64");
+  assert.equal(network("1.2.3.4"), "1.2.3.4");
+  const key = (ip) => ipKey(new Request("https://x.test", { headers: { "x-forwarded-for": ip } }));
+  assert.equal(key("2001:db8:abcd:12::1"), key("2001:db8:abcd:12:ffff::9"));
+  assert.notEqual(key("2001:db8:abcd:12::1"), key("2001:db8:abcd:13::1"));
+  assert.notEqual(key("1.2.3.4"), hash("1.2.3.4"));
+  process.env.SUPABASE_SECRET_KEY = "another";
+  assert.notEqual(key("1.2.3.4"), (process.env.SUPABASE_SECRET_KEY = "sb_secret_x", key("1.2.3.4")));
+});
+
+test("signup: caps fit a small email plan: per visitor, per address per day, per hour and per day overall", async () => {
+  await join("cap@b.co");
+  const asks = calls.filter((c) => c.u.pathname.endsWith("/rpc/rate_hit")).map((c) => [c.body.p_key.split(":").slice(0, 2).join(":"), c.body.p_max, c.body.p_seconds]);
+  assert.deepEqual(asks, [["sub:ip", 5, 3600], ["sub:to", 2, 86400], ["sub:all", 30, 3600], ["sub:day", 80, 86400]]);
+});

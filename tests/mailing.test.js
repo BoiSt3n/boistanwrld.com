@@ -59,6 +59,12 @@ globalThis.fetch = async (url, init = {}) => {
     m.status = "sending";
     return Response.json([{ ...m }]);
   }
+  if (path === "rpc/mailing_recipient_count") {
+    if (!globalThis.countRpc) throw new Error("function not found");
+    globalThis.countCalls = (globalThis.countCalls || 0) + 1;
+    return Response.json(due().length);
+  }
+  if (path === "rpc/mailing_recipients") (globalThis.recipientLimits ??= []).push(body.p_limit);
   if (path === "rpc/mailing_recipients") return Response.json(due().slice(0, body.p_limit).map(({ id, email, token }) => ({ id, email, token })));
   if (path === "mailing_sends") { body.forEach((r) => state.sends.set(r.subscriber_id, r)); return new Response(null, { status: 201 }); }
   if (path === "mailings") {
@@ -160,4 +166,16 @@ test("mailing: a line break in the subject can't add email headers", async () =>
   state.mailing.subject = "Hi\r\nBcc: someone@x.co";
   await post({ id: MAILING, action: "send" });
   assert.equal(batches[0][0].subject, "Hi Bcc: someone@x.co");
+});
+
+test("send: counts recipients in the database when migration 0013 is there", async () => {
+  globalThis.countRpc = true; globalThis.countCalls = 0;
+  try {
+    globalThis.recipientLimits = [];
+    const res = await post({ id: MAILING, action: "send" });
+    assert.equal(res.status, 200);
+    assert.equal(state.mailing.total, (await res.json()).total);
+    assert.equal(globalThis.countCalls, 1);
+    assert.ok(globalThis.recipientLimits.every((n) => n <= 1000), "no longer loads everyone just to count");
+  } finally { globalThis.countRpc = false; }
 });

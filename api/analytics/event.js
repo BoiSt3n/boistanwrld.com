@@ -1,10 +1,10 @@
 // Visit tracking. Stores what the privacy page lists and nothing more: no IP, no visitor id.
 // Always answers 204 so a tracking hiccup never shows up for a visitor.
-import { allow, clientIp, db, hash } from "../_lib/core.js";
+import { allow, db, ipKey } from "../_lib/core.js";
 
 const TYPES = new Set([
   "PAGE_VIEW", "STREAM_CLICK", "SOCIAL_CLICK", "SHARE",
-  "FAN_SIGNUP", "VIDEO_PLAY", "EVENT_INTEREST",
+  "FAN_SIGNUP", "VIDEO_PLAY", "EVENT_INTEREST", "BOOKING_REQUEST", "PRESS_KIT_DOWNLOAD",
 ]);
 const DEVICES = new Set(["phone", "tablet", "desktop"]);
 
@@ -56,6 +56,9 @@ async function record(row) {
 }
 
 export async function POST(request) {
+  // Browsers say where a request comes from. Events posted from other websites are dropped.
+  const from = request.headers.get("sec-fetch-site");
+  if (from && from !== "same-origin") return done();
   let input;
   try {
     const raw = await request.text(); // sendBeacon posts text/plain, fetch posts JSON
@@ -83,8 +86,8 @@ export async function POST(request) {
 
   try {
     const within =
-      (await allow(`ev:ip:${hash(clientIp(request))}`, 60, 600)) &&
-      (await allow("ev:all", 20000, 3600));
+      (await allow(`ev:ip:${ipKey(request)}`, 60, 600)) &&
+      (await allow("ev:all", 3000, 3600));
     if (within) await record(city ? { ...row, city } : row);
   } catch (err) {
     console.error("analytics:", err.message);

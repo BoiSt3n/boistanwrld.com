@@ -1,5 +1,5 @@
 // Join the list. Nobody is added until they confirm from their own inbox.
-import { allow, clientIp, db, env, hash, json } from "./_lib/core.js";
+import { allow, db, env, hash, ipKey, json } from "./_lib/core.js";
 import { sendConfirmation } from "./_lib/email.js";
 
 export async function POST(request) {
@@ -29,10 +29,13 @@ export async function POST(request) {
   }
 
   try {
+    // Every sign-up sends an email, so these caps also protect the email plan's daily quota
+    // (and the site's sending reputation) from a script signing up made-up addresses.
     const within =
-      (await allow(`sub:ip:${hash(clientIp(request))}`, 20, 600)) &&
-      (await allow(`sub:to:${hash(email)}`, 3, 3600)) &&
-      (await allow("sub:all", 100, 3600));
+      (await allow(`sub:ip:${ipKey(request)}`, 5, 3600)) &&
+      (await allow(`sub:to:${hash(email)}`, 2, 86400)) &&
+      (await allow("sub:all", 30, 3600)) &&
+      (await allow("sub:day", 80, 86400));
     if (!within) return json({ error: "slow_down" }, 429);
 
     const where = `subscribers?email=eq.${encodeURIComponent(email)}`;
