@@ -3,6 +3,9 @@ import { createHash, createHmac } from "node:crypto";
 
 export const env = (name) => process.env[name]?.trim() || "";
 
+/** Today's date in Lagos (UTC+1, no daylight saving): a song comes out at Lagos midnight. */
+export const lagosToday = (now = Date.now()) => new Date(now + 3600_000).toISOString().slice(0, 10);
+
 export const json = (data, status = 200, headers = {}) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store", ...headers } });
 

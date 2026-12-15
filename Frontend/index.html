@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>BOI ST#N | Every Song Is a Letter</title>
-  <meta name="description" content="The official site of BOI ST#N, Afrobeats and Afro Soul artist. Every song is a letter." />
+  <title>BOI ST#N (Boy Stan) | Every Song Is a Letter</title>
+  <meta name="description" content="The official site of BOI ST#N (Boy Stan), Afrobeats and Afro Soul artist. New music, letters, shows and bookings. Every song is a letter." />
   <meta name="theme-color" content="#0B0B0B" />
   <meta name="color-scheme" content="dark" />
   <link rel="canonical" href="https://boistanwrld.com/" />
@@ -15,6 +15,9 @@
   <meta property="og:url" content="https://boistanwrld.com/" />
   <meta property="og:type" content="website" />
   <meta property="og:image" content="https://boistanwrld.com/Images/hero-1920.jpg" />
+  <meta property="og:image:width" content="1920" />
+  <meta property="og:image:height" content="1080" />
+  <meta property="og:image:alt" content="BOI ST#N seated side-on in a wooden chair, fist to his chin" />
   <meta property="og:site_name" content="BOI ST#N" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="BOI ST#N | Every Song Is a Letter" />
@@ -24,23 +27,35 @@
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "MusicGroup",
-    "name": "BOI ST#N",
-    "description": "Afrobeats and Afro Soul artist BOI ST#N writes music that feels like personal letters.",
-    "url": "https://boistanwrld.com/",
-    "genre": ["Afrobeats", "Afro Soul"],
-    "sameAs": [
-      "https://open.spotify.com/artist/65RvO7oWFGwEVzHTJmcHeg",
-      "https://music.apple.com/ng/artist/boi-st-n/1854379719",
-      "https://www.instagram.com/lettersfromboistn",
-      "https://www.tiktok.com/@lettersfromboistn",
-      "https://www.youtube.com/@lettersfromboistn",
-      "https://x.com/letterfroboistn",
-      "https://linktr.ee/lettersfromboi_stn"
-    ],
-    "track": [
-      { "@type": "MusicRecording", "name": "STORM" },
-      { "@type": "MusicRecording", "name": "Duty & Desire" }
+    "@graph": [
+      {
+        "@type": "MusicGroup",
+        "@id": "https://boistanwrld.com/#artist",
+        "name": "BOI ST#N",
+        "alternateName": ["Boy Stan", "Boi Stan", "BOI STN", "BOISTN"],
+        "description": "BOI ST#N (said Boy Stan) is an Afrobeats and Afro Soul artist who writes music that feels like personal letters.",
+        "url": "https://boistanwrld.com/",
+        "image": "https://boistanwrld.com/Images/hero-1920.jpg",
+        "genre": ["Afrobeats", "Afro Soul"],
+        "sameAs": [
+          "https://open.spotify.com/artist/65RvO7oWFGwEVzHTJmcHeg",
+          "https://music.apple.com/ng/artist/boi-st-n/1854379719",
+          "https://www.instagram.com/lettersfromboistn",
+          "https://www.tiktok.com/@lettersfromboistn",
+          "https://www.youtube.com/@lettersfromboistn",
+          "https://x.com/letterfroboistn",
+          "https://linktr.ee/lettersfromboi_stn"
+        ]
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://boistanwrld.com/#website",
+        "name": "BOI ST#N",
+        "alternateName": ["Boy Stan", "BOI STN"],
+        "url": "https://boistanwrld.com/",
+        "inLanguage": "en",
+        "publisher": { "@id": "https://boistanwrld.com/#artist" }
+      }
     ]
   }
   </script>
@@ -397,7 +412,7 @@
           <a href="https://linktr.ee/lettersfromboi_stn" target="_blank" rel="noopener" data-track="SOCIAL_CLICK" data-platform="linktree">Linktree</a>
         </nav>
         <a class="btn footer-book" href="/book">Book a show or collaborate</a>
-        <span>© 2026 BOI STN ENTERTAINMENT · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></span>
+        <span><a href="/music">Music</a> · <a href="/letters">All letters</a> · © 2026 BOI STN ENTERTAINMENT · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></span>
       </footer>
     </section>
   </main>

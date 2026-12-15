@@ -480,7 +480,8 @@ $("#letters").addEventListener("keydown", (e) => {
 });
 $("#letter-share").addEventListener("click", async () => {
   const text = `"${$("#letter-text").textContent}" — BOI ST#N @letterfroboistn`;
-  const url = `https://boistanwrld.com/#letter-${shown?.id ?? 1}`;
+  // Each letter has its own page, so a shared link shows that letter in previews and search.
+  const url = `https://boistanwrld.com/letters/${shown?.id ?? 1}`;
   try {
     if (navigator.share) await navigator.share({ text, url });
     else {
@@ -884,7 +885,42 @@ async function loadContent() {
     renderAbout(data.about);
     renderGallery(data.gallery);
     renderLinks(data.links);
+    describeForSearch(data.releases, data.upcoming);
   } catch { /* keep what the page already shows */ }
+}
+
+/* Songs and upcoming shows as structured data, so search engines can list them as BOI ST#N's
+   songs and events. Joins the artist block in the page head through its @id. */
+function describeForSearch(releases, upcoming) {
+  const site = "https://boistanwrld.com";
+  const artist = { "@id": `${site}/#artist` };
+  const songs = (Array.isArray(releases) ? releases : []).filter((r) => r?.slug).map((r) => ({
+    "@type": "MusicRecording", "@id": `${site}/music/${r.slug}`, name: r.title, url: `${site}/music/${r.slug}`,
+    ...(r.release_date && { datePublished: r.release_date }),
+  }));
+  const events = (Array.isArray(upcoming) ? upcoming : []).map((sh) => ({
+    "@type": "MusicEvent",
+    name: `BOI ST#N ${sh.kind && sh.kind !== "Show" ? sh.kind.toLowerCase() : "live"} in ${sh.city}`,
+    startDate: sh.show_date,
+    eventStatus: "https://schema.org/EventScheduled",
+    eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+    location: {
+      "@type": "Place", name: sh.venue || sh.city,
+      address: { "@type": "PostalAddress", addressLocality: sh.city, ...(sh.country && { addressCountry: sh.country }) },
+    },
+    performer: artist, organizer: artist,
+    ...(sh.details && { description: sh.details }),
+    ...(safeUrl(sh.ticket_url) && { offers: { "@type": "Offer", url: sh.ticket_url, availability: "https://schema.org/InStock" } }),
+  }));
+  if (!songs.length && !events.length) return;
+  const tag = document.createElement("script");
+  tag.type = "application/ld+json";
+  // textContent and JSON.stringify: nothing from the database can become markup here.
+  tag.textContent = JSON.stringify({
+    "@context": "https://schema.org", "@type": "MusicGroup", ...artist,
+    ...(songs.length && { track: songs }), ...(events.length && { event: events }),
+  });
+  document.head.append(tag);
 }
 // Don't compete with the hero for bandwidth
 ("requestIdleCallback" in window ? requestIdleCallback : setTimeout)(loadContent, { timeout: 2500 });

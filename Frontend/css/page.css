@@ -68,3 +68,38 @@ a:hover { color: var(--gold); }
 .page .field input { display: block; width: 100%; min-height: 46px; margin-top: 6px; padding: 8px 2px; border: 0; border-bottom: 1px solid var(--rule); background: transparent; color: var(--off-white); font: inherit; }
 .page button { margin-top: 24px; min-height: 48px; padding: 0 28px; border: 0; border-radius: 4px; background: var(--off-white); color: var(--charcoal); font: 500 1rem var(--font); cursor: pointer; }
 .page button:hover { background: var(--gold); }
+
+/* Letter and song pages (server-rendered for search: /letters, /letters/N, /music, /music/slug) */
+.page-nav { display: flex; gap: 4px; }
+.page-nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; font-size: 0.9rem; text-decoration: none; color: var(--text-dim); }
+.page-nav a:hover { color: var(--gold); }
+.page-foot p { margin: 0 0 8px; overflow-wrap: anywhere; }
+
+.letter-page h1 { overflow-wrap: anywhere; }
+.letter-body { margin: 28px 0 0; padding-left: clamp(14px, 3vw, 22px); border-left: 2px solid var(--gold); }
+.letter-body p { margin: 0 0 1em; font-size: clamp(1.2rem, 4.4vw, 1.55rem); line-height: 1.5; color: var(--off-white); overflow-wrap: anywhere; }
+.letter-sign { margin: 18px 0 36px; color: var(--gold); font-size: 0.8rem; letter-spacing: 0.2em; text-transform: uppercase; }
+.letter-steps { display: flex; justify-content: space-between; gap: 12px; margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--rule); }
+.letter-steps a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; color: var(--text-dim); }
+
+.letter-themes { display: flex; flex-wrap: wrap; gap: 0 18px; margin: 0 0 8px; }
+.letter-themes a { display: inline-flex; align-items: center; min-height: 44px; color: var(--gold); text-decoration: none; }
+.letter-group { scroll-margin-top: 16px; }
+.letter-count { color: var(--grey); font-weight: 300; font-size: 0.85rem; margin-left: 6px; }
+.page ul.letter-list { list-style: none; padding: 0; margin: 0; }
+.page .letter-list li { margin: 0; }
+.letter-list a { display: flex; gap: 14px; align-items: baseline; min-height: 44px; padding: 10px 0; text-decoration: none; color: var(--text-dim); overflow-wrap: anywhere; }
+.letter-list a:hover { color: var(--off-white); }
+.letter-no { flex: none; width: 4.6em; color: var(--grey); font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+
+.song-cover { display: block; width: min(100%, 420px); height: auto; aspect-ratio: 1; object-fit: cover; margin: 0 0 28px; border-radius: 4px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55); }
+.song-desc { max-width: 36em; }
+.song-page .lost-links { margin: 28px 0 8px; }
+.page ul.song-list { list-style: none; padding: 0; margin: 8px 0 32px; }
+.page .song-list li { margin: 0; }
+.song-row { display: flex; align-items: center; gap: 16px; min-height: 72px; padding: 10px 0; text-decoration: none; }
+.song-row img { flex: none; width: 72px; height: 72px; object-fit: cover; border-radius: 3px; }
+.song-row strong { display: block; font-weight: 500; }
+.song-line { display: block; color: var(--grey); font-size: 0.9rem; }
+.song-dot { flex: none; width: 72px; height: 72px; border-radius: 3px; background: radial-gradient(circle at 50% 50%, #d4af37 0 8%, #15120e 9%); }
+@media (max-width: 380px) { .page-top { flex-wrap: wrap; } }
