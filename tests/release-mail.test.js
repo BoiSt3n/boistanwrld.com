@@ -31,3 +31,9 @@ test("button works on release day and for songs with no date", () => {
     assert.deepEqual(releaseButton({ release_date }, today), { hidden: false, disabled: false, text: "Email subscribers about this song" });
   }
 });
+
+test("the saved message names the song and has nothing left to fill in", () => {
+  const { body } = releaseDraft({ title: "STORM" });
+  assert.match(body, /\n\nSTORM is out now\.\n\n/);
+  assert.doesNotMatch(body, /\{song\}|\[/);
+});
