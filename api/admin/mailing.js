@@ -1,5 +1,6 @@
 // Sends a mailing from /admin. Admin only: every request must carry a signed-in admin's token.
-// The admin's Supabase session token comes in the X-Admin-Token header.
+// The admin's Supabase session token comes in the X-Admin-Token header, and that session
+// must have passed the authenticator code.
 //   POST { id, action: "test" }  one copy to the admin's own inbox, marked [Test]
 //   POST { id, action: "send" }  to everyone still due it; call again to continue a paused one
 import { allow, db, env, hash, isUuid, json } from "../_lib/core.js";
@@ -13,6 +14,12 @@ const refuse = (error, status) => {
 const BATCH = 25;               // small enough to fit what is left of a free-plan day
 const TIME_BUDGET_MS = 240_000; // stop starting new batches well before the function's limit
 
+/** Whether this session passed the authenticator code. Only trust it once Supabase has accepted the token. */
+function codePassed(token) {
+  try { return JSON.parse(Buffer.from(token.split(".")[1], "base64url")).aal === "aal2"; }
+  catch { return false; }
+}
+
 /** The signed-in admin behind this request, or null. */
 async function adminFrom(request) {
   // Its own header, not Authorization: Vercel's preview protection claims that one.
@@ -25,6 +32,8 @@ async function adminFrom(request) {
   if (!res.ok) return null;
   const user = await res.json();
   if (!isUuid(user?.id) || !user.email) return null;
+  // This function uses the secret key, so the database rules don't check the code for it.
+  if (!codePassed(token)) return null;
   const [row] = await db(`admins?user_id=eq.${user.id}&select=user_id`);
   return row ? { id: user.id, email: user.email } : null;
 }
