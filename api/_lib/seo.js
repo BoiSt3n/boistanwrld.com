@@ -128,7 +128,7 @@ export function notFound(what) {
     path: "/404",
     status: 404,
     cache: false,
-    body: `<section class="lost"><p class="page-kicker">Not here</p><h1>This ${esc(what)} isn't here</h1>
+    body: `<section class="lost"><p class="page-kicker">Lost letter</p><h1>This ${esc(what)} isn't here</h1>
 <p class="page-meta">It may have moved, or the link is incomplete.</p>
 <div class="lost-links"><a href="/">Back to the site</a><a href="/letters">All letters</a></div></section>`,
   });

@@ -1,9 +1,9 @@
 // /letters (all letters, by theme) and /letters/42 (one letter): real pages that search engines can
 // read and people can share. vercel.json rewrites both paths here. Only published letters appear.
-import { db } from "./_lib/core.js";
+import { db } from "../core.js";
 import {
   SITE, artistRef, breadcrumbs, esc, notFound, seoPage, snippet, unavailable, visibleLetters,
-} from "./_lib/seo.js";
+} from "../seo.js";
 
 const PAGE = 1000;
 
@@ -34,7 +34,8 @@ async function one(number) {
 
   return seoPage({
     title,
-    description: snippet(`${l.body} — a letter from BOI ST#N on ${theme.toLowerCase()}.`, 158),
+    // Keep the ending whole so the artist and theme always show in the search snippet.
+    description: (() => { const end = ` A letter from BOI ST#N on ${theme.toLowerCase()}.`; return snippet(l.body, 158 - end.length) + end; })(),
     path,
     ogType: "article",
     body: `<article class="letter-page">

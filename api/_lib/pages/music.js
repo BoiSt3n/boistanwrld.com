@@ -1,10 +1,10 @@
 // /music (every song that's out) and /music/duty-and-desire (one song): pages search engines can list
 // as songs by BOI ST#N. vercel.json rewrites both paths here. A song with a future release date has no
 // page until its day, the same rule as the homepage.
-import { env } from "./_lib/core.js";
+import { env } from "../core.js";
 import {
   SITE, artistRef, breadcrumbs, coverUrl, esc, notFound, seoPage, snippet, unavailable, visibleReleases,
-} from "./_lib/seo.js";
+} from "../seo.js";
 
 const ARTIST_SPOTIFY = "https://open.spotify.com/artist/65RvO7oWFGwEVzHTJmcHeg";
 
@@ -12,7 +12,8 @@ const day = (date) =>
   date ? new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "";
 
 const platforms = (r) =>
-  [["Spotify", r.spotify_url], ["Apple Music", r.apple_url], ["YouTube Music", r.ytmusic_url]].filter(([, url]) => url);
+  [["Spotify", r.spotify_url], ["Apple Music", r.apple_url], ["YouTube Music", r.ytmusic_url]]
+    .filter(([, url]) => typeof url === "string" && url.startsWith("https://")); // the database also insists on https
 
 async function one(slug) {
   const releases = await visibleReleases();
@@ -29,7 +30,7 @@ async function one(slug) {
   const about = r.description?.trim() || r.line?.trim() || "";
 
   return seoPage({
-    title: `${r.title} by BOI ST#N | Listen now`,
+    title: `${r.title} by BOI ST#N (Boy Stan)`,
     description: snippet(`${r.title} by BOI ST#N (Boy Stan). ${about || "Afrobeats and Afro Soul."}`, 158),
     path,
     ogType: "music.song",

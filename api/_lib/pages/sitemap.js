@@ -1,7 +1,7 @@
 // /sitemap.xml, built from the database so every new letter and song is listed without anyone
 // editing a file. Only what fans can already see is listed.
-import { db } from "./_lib/core.js";
-import { SITE, esc, visibleLetters, visibleReleases } from "./_lib/seo.js";
+import { db } from "../core.js";
+import { SITE, esc, visibleLetters, visibleReleases } from "../seo.js";
 
 const PAGE = 1000;
 // The fixed pages, with the date each one last changed. Update the date when you edit a page.
@@ -46,7 +46,7 @@ ${[
     return new Response(xml, {
       headers: {
         "Content-Type": "application/xml; charset=utf-8",
-        "Cache-Control": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
+        "Cache-Control": "public, max-age=0, s-maxage=3600, stale-while-revalidate=3600",
       },
     });
   } catch (err) {

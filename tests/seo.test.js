@@ -1,8 +1,10 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import * as letterPage from "../api/letter-page.js";
-import * as musicPage from "../api/music-page.js";
-import * as sitemap from "../api/sitemap.js";
+import * as pages from "../api/pages.js";
+const letterPage = { GET: (r) => pages.GET(withPage(r, "letters")) };
+const musicPage = { GET: (r) => pages.GET(withPage(r, "music")) };
+const sitemap = { GET: () => pages.GET(new Request("https://boistanwrld.com/api/pages?page=sitemap")) };
+function withPage(r, page) { const u = new URL(r.url); u.searchParams.set("page", page); return new Request(u); }
 import * as content from "../api/content.js";
 import { slugify, snippet, ldJson, esc } from "../api/_lib/seo.js";
 
@@ -149,4 +151,9 @@ test("sitemap lists fixed pages, every song and every letter; 503 when the datab
   assert.match(xml, /<loc>https:\/\/boistanwrld.com\/letters<\/loc><lastmod>2026-12-05<\/lastmod>/);
   failDb = true;
   assert.equal((await sitemap.GET()).status, 503);
+});
+
+test("pages: an unknown page name is a 404", async () => {
+  const res = await pages.GET(new Request("https://boistanwrld.com/api/pages?page=admin"));
+  assert.equal(res.status, 404);
 });
