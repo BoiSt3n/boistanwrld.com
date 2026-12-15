@@ -775,6 +775,59 @@ function renderVideos(videos) {
   );
 }
 
+/* About, gallery and footer links from /admin. Each one keeps the built-in HTML when it's empty. */
+function renderAbout(about) {
+  if (!about || typeof about.lede !== "string" || !about.lede.trim()) return;
+  $(".about-lede").textContent = about.lede.trim();
+  const lines = (Array.isArray(about.pillars) ? about.pillars : []).filter((p) => p && typeof p.title === "string" && typeof p.line === "string");
+  const dl = $(".pillars");
+  if (!lines.length) { dl.hidden = true; return; }
+  dl.hidden = false;
+  dl.replaceChildren(...lines.map((p) => { const d = el("div"); d.append(el("dt", null, p.title), el("dd", null, p.line)); return d; }));
+}
+
+const sitePath = (u) => (typeof u === "string" && /^\/Images\/gallery\/[a-z0-9-]+\.webp$/.test(u) ? u : null);
+function galleryImg(src, alt, g) {
+  const img = el("img");
+  img.src = src; img.alt = alt; img.loading = "lazy"; img.decoding = "async";
+  if (g.width && g.height) { img.width = g.width; img.height = g.height; }
+  // The site's own images come in two sizes.
+  if (sitePath(src) && src.endsWith("-960.webp")) {
+    img.srcset = `${src.replace("-960.webp", "-480.webp")} 480w, ${src} 960w`;
+    img.sizes = "(min-width: 960px) 30vw, 46vw";
+  }
+  return img;
+}
+function renderGallery(gallery) {
+  if (!Array.isArray(gallery)) return;
+  const shots = gallery.map((g) => {
+    const bw = sitePath(g.bw) || safeUrl(g.bw), colour = sitePath(g.colour) || safeUrl(g.colour);
+    const alt = typeof g.alt === "string" ? g.alt : "";
+    if (!bw && !colour) return null;
+    const fig = el("figure", bw && colour ? "shot" : bw ? "shot shot-solo" : "shot shot-filter");
+    fig.append(galleryImg(bw || colour, alt, g));
+    if (bw && colour) { const c = galleryImg(colour, "", g); c.className = "shot-c"; fig.append(c); }
+    return fig;
+  }).filter(Boolean);
+  if (!shots.length) return;
+  $("#gallery-grid").replaceChildren(...shots);
+  watchColour($("#gallery-grid"));
+}
+
+function renderLinks(links) {
+  if (!Array.isArray(links)) return;
+  const items = links.map((l) => {
+    const url = safeUrl(l?.url);
+    if (!url || typeof l.label !== "string" || !l.label.trim()) return null;
+    const a = el("a", null, l.label.trim());
+    a.href = url; a.target = "_blank"; a.rel = "noopener";
+    a.dataset.track = "SOCIAL_CLICK";
+    a.dataset.platform = l.label.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40);
+    return a;
+  }).filter(Boolean);
+  if (items.length) $('.footer nav[aria-label="Social"]').replaceChildren(...items);
+}
+
 async function loadContent() {
   try {
     const res = await fetch("/api/content", { credentials: "omit" });
@@ -783,6 +836,9 @@ async function loadContent() {
     renderReleases(data.releases);
     renderVideos(data.videos);
     renderShows(data.upcoming, data.past);
+    renderAbout(data.about);
+    renderGallery(data.gallery);
+    renderLinks(data.links);
   } catch { /* keep what the page already shows */ }
 }
 // Don't compete with the hero for bandwidth
@@ -818,15 +874,19 @@ if (finePointer) {
     if (ph && !ph.contains(e.relatedTarget)) sound.play("colour");
   });
 }
-if (!finePointer && "IntersectionObserver" in window) {
-  const colourIO = new IntersectionObserver((entries) => {
-    for (const e of entries) {
-      if (e.isIntersecting && !e.target.classList.contains("is-colour")) sound.play("colour");
-      e.target.classList.toggle("is-colour", e.isIntersecting);
-    }
-  }, { rootMargin: "-38% 0px -38% 0px" });
-  $$(".shot:not(.shot-solo), .pair").forEach((s) => colourIO.observe(s));
+const colourIO = !finePointer && "IntersectionObserver" in window
+  ? new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (e.isIntersecting && !e.target.classList.contains("is-colour")) sound.play("colour");
+        e.target.classList.toggle("is-colour", e.isIntersecting);
+      }
+    }, { rootMargin: "-38% 0px -38% 0px" })
+  : null;
+/** Also called when /admin's gallery replaces the built-in photos. */
+function watchColour(root = document) {
+  if (colourIO) $$(".shot:not(.shot-solo), .pair", root).forEach((s) => colourIO.observe(s));
 }
+watchColour();
 
 /* Shows: departures-board letters */
 function flapify(node, text) {

@@ -4,6 +4,7 @@
 import { releaseButton, releaseDraft } from "./release-mail.js";
 import { initStats } from "./stats.js";
 import { initBook } from "./book-admin.js";
+import { initSite } from "./site-admin.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -940,6 +941,7 @@ async function deleteMailing() {
 /* ---------- Wiring ---------- */
 const showStats = initStats({ rest, all, el, say, busy, today: () => lagosToday() });
 const book = initBook({ rest, el, say, busy, tab, uploadPicture, deletePicture, pictureUrl });
+const site = initSite({ rest, el, say, busy, uploadPicture, deletePicture, pictureUrl });
 $("#sign-in").addEventListener("submit", (e) => {
   e.preventDefault();
   const form = e.target;
@@ -1011,6 +1013,9 @@ $$(".tabs button").forEach((b) => b.addEventListener("click", () => {
   if (b.dataset.tab === "shows") busy(null, async () => { await loadSubscribers(); await loadItems("show"); });
   if (b.dataset.tab === "requests") busy(null, book.loadRequests);
   if (b.dataset.tab === "press") busy(null, book.loadPress);
+  if (b.dataset.tab === "about") busy(null, site.loadAbout);
+  if (b.dataset.tab === "gallery") busy(null, site.loadGallery);
+  if (b.dataset.tab === "links") busy(null, site.loadLinks);
 }));
 
 $("#new-letter").addEventListener("click", () => openEditor(null));
