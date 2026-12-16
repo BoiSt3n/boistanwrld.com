@@ -87,7 +87,8 @@ test("letter page: text from the database can never become markup", async () => 
   assert.ok(!html.includes("<script>alert"));
   assert.ok(!html.includes("<img src=x"));
   assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt; &amp; more/);
-  assert.equal((html.match(/<\/script>/g) || []).length, 2); // only the two structured-data blocks close
+  assert.equal((html.match(/<\/script>/g) || []).length, 3); // only the two structured-data blocks and the Vercel Web Analytics tag close
+  assert.ok(html.includes('<script defer src="/_vercel/insights/script.js"></script>'));
 });
 
 test("letter page: unknown or odd numbers are 404 and noindex; database trouble is 503", async () => {

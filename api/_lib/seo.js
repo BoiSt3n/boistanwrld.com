@@ -92,6 +92,7 @@ export function seoPage({ title, description, path, body, jsonld = [], image = O
 <link rel="preload" href="/fonts/outfit-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/page.css">
 ${jsonld.map((d) => `<script type="application/ld+json">${ldJson(d)}</script>`).join("\n")}
+<script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
 <header class="page-top"><a class="page-logo" href="/">BOI ST#N</a><nav class="page-nav" aria-label="Site"><a href="/#music">Music</a><a href="/letters">Letters</a><a href="/book">Book</a></nav></header>
