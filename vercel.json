@@ -71,6 +71,17 @@
   ],
   "redirects": [
     {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "boistanwrld.vercel.app"
+        }
+      ],
+      "destination": "https://boistanwrld.com/:path*",
+      "permanent": true
+    },
+    {
       "source": "/classic.html",
       "destination": "/#letters",
       "permanent": true
@@ -79,11 +90,43 @@
       "source": "/classic",
       "destination": "/#letters",
       "permanent": true
+    },
+    {
+      "source": "/letters/",
+      "destination": "/letters",
+      "permanent": true
+    },
+    {
+      "source": "/music/",
+      "destination": "/music",
+      "permanent": true
     }
   ],
   "functions": {
     "api/admin/mailing.js": { "maxDuration": 300 }
   },
   "cleanUrls": true,
-  "crons": [{ "path": "/api/stats-reminder", "schedule": "0 9 1 * *" }]
+  "crons": [{ "path": "/api/stats-reminder", "schedule": "0 9 1 * *" }],
+  "rewrites": [
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/pages?page=sitemap"
+    },
+    {
+      "source": "/letters",
+      "destination": "/api/pages?page=letters"
+    },
+    {
+      "source": "/letters/:n",
+      "destination": "/api/pages?page=letters&n=:n"
+    },
+    {
+      "source": "/music",
+      "destination": "/api/pages?page=music"
+    },
+    {
+      "source": "/music/:slug",
+      "destination": "/api/pages?page=music&slug=:slug"
+    }
+  ]
 }
