@@ -39,19 +39,41 @@ export const visibleLetters = (select, extra = "") =>
   `letters?select=${select}&status=in.(published,scheduled)` +
   `&publish_at=lte.${encodeURIComponent(new Date().toISOString())}${extra}`;
 
-/** Songs fans may see: no date set, or out by today's date in Lagos. Each gets a unique slug. */
+const RELEASE_COLUMNS = "id,title,line,description,cover_path,release_date,spotify_url,apple_url,ytmusic_url,updated_at";
+const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/**
+ * Songs fans may see: no date set, or out by today's date in Lagos. Each has a unique slug (its
+ * page is /music/slug). A song's slug is worked out from its title the first time it is shown and
+ * then kept in the database, so renaming a song in /admin never breaks a link Google already has.
+ */
 export async function visibleReleases() {
-  const rows = await db(
-    "releases?select=id,title,line,description,cover_path,release_date,spotify_url,apple_url,ytmusic_url,updated_at" +
-      `&or=(release_date.is.null,release_date.lte.${lagosToday()})&order=release_date.asc.nullsfirst,created_at.asc&limit=500`,
-  );
-  const taken = new Set();
+  const range = `&or=(release_date.is.null,release_date.lte.${lagosToday()})&order=release_date.asc.nullsfirst,created_at.asc&limit=500`;
+  let rows, stored = true;
+  try {
+    rows = await db(`releases?select=${RELEASE_COLUMNS},slug${range}`);
+  } catch (err) {
+    if (!/slug/.test(err.message)) throw err;
+    rows = await db(`releases?select=${RELEASE_COLUMNS}${range}`); // before migration 0015
+    stored = false;
+  }
+  const taken = new Set(rows.map((r) => r.slug).filter(Boolean));
+  const fresh = [];
   // Oldest first, so an older song keeps its link when a newer one gets the same title.
   for (const r of rows) {
+    if (r.slug && SLUG.test(r.slug)) continue;
     let slug = slugify(r.title, r.id);
     if (taken.has(slug)) slug = `${slug}-${String(r.id).slice(0, 6)}`;
     taken.add(slug);
     r.slug = slug;
+    fresh.push(r);
+  }
+  // Keep the new ones. Only fills an empty slug; if two requests race, the database's unique rule
+  // keeps one and the other page just works the slug out again next time.
+  if (stored && fresh.length) {
+    await Promise.all(fresh.map((r) =>
+      db(`releases?id=eq.${encodeURIComponent(r.id)}&slug=is.null`, { method: "PATCH", body: { slug: r.slug }, prefer: "return=minimal" })
+        .catch((err) => console.error("song slug:", err.message))));
   }
   return rows.reverse(); // newest first for display
 }
@@ -67,7 +89,8 @@ export const artistRef = { "@type": "MusicGroup", "@id": ARTIST_ID, name: "BOI S
  * with esc(); `jsonld` is a list of structured-data objects.
  */
 export function seoPage({ title, description, path, body, jsonld = [], image = OG_IMAGE, imageAlt, ogType = "website", status = 200, cache = true }) {
-  const url = `${SITE}${path}`;
+  // Error pages (path null) name no address of their own: they aren't a page to index or share.
+  const url = path ? `${SITE}${path}` : null;
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -77,10 +100,10 @@ export function seoPage({ title, description, path, body, jsonld = [], image = O
 <meta name="description" content="${esc(description)}">
 <meta name="theme-color" content="#0B0B0B">
 <meta name="color-scheme" content="dark">
-<link rel="canonical" href="${esc(url)}">
+${url ? `<link rel="canonical" href="${esc(url)}">` : ""}
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
-<meta property="og:url" content="${esc(url)}">
+${url ? `<meta property="og:url" content="${esc(url)}">` : ""}
 <meta property="og:type" content="${esc(ogType)}">
 <meta property="og:image" content="${esc(image)}">
 <meta property="og:image:alt" content="${esc(imageAlt || "BOI ST#N seated side-on in a wooden chair, fist to his chin")}">
@@ -110,7 +133,9 @@ ${body}
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       // A few minutes at the edge: new letters and songs show up quickly, the database stays quiet.
-      "Cache-Control": cache ? "public, max-age=0, s-maxage=300, stale-while-revalidate=600" : "no-store",
+      "Cache-Control": cache === "short"
+        ? "public, max-age=0, s-maxage=300" // a missing page: kept a few minutes so bots can't hammer the database
+        : cache ? "public, max-age=0, s-maxage=300, stale-while-revalidate=600" : "no-store",
     },
   });
 }
@@ -126,9 +151,9 @@ export function notFound(what) {
   const res = seoPage({
     title: "Not found | BOI ST#N",
     description: "This page isn't here.",
-    path: "/404",
+    path: null,
     status: 404,
-    cache: false,
+    cache: "short",
     body: `<section class="lost"><p class="page-kicker">Lost letter</p><h1>This ${esc(what)} isn't here</h1>
 <p class="page-meta">It may have moved, or the link is incomplete.</p>
 <div class="lost-links"><a href="/">Back to the site</a><a href="/letters">All letters</a></div></section>`,
@@ -142,7 +167,7 @@ export function unavailable() {
   const res = seoPage({
     title: "Back in a moment | BOI ST#N",
     description: "This page couldn't load just now.",
-    path: "/",
+    path: null,
     status: 503,
     cache: false,
     body: `<section class="lost"><p class="page-kicker">One moment</p><h1>This page couldn't load</h1>

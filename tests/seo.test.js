@@ -11,7 +11,7 @@ import { slugify, snippet, ldJson, esc } from "../api/_lib/seo.js";
 let calls, failDb, letters, releases;
 beforeEach(() => {
   Object.assign(process.env, { SUPABASE_URL: "https://db.test", SUPABASE_SECRET_KEY: "sb_secret_x" });
-  calls = []; failDb = false;
+  calls = []; failDb = false; patches = []; noSlugColumn = false;
   console.error = () => {};
   letters = [
     { number: 1, title: null, body: "Some people become memories\nbefore they become strangers.", category: "heartbreak", publish_at: "2026-12-01T00:00:00Z", updated_at: "2026-12-02T00:00:00Z", letter_categories: { name: "Heartbreak" } },
@@ -36,14 +36,27 @@ const pick = (u, rows) => {
   return out.slice(offset, offset + limit);
 };
 
-globalThis.fetch = async (url) => {
+let patches, noSlugColumn;
+globalThis.fetch = async (url, init = {}) => {
   const u = new URL(url);
   calls.push(u);
   if (failDb) return Response.json({ message: "down" }, { status: 500 });
   const path = u.pathname.replace("/rest/v1/", "");
   if (path === "letters") return Response.json(pick(u, letters));
   if (path === "letter_categories") return Response.json([{ slug: "heartbreak", name: "Heartbreak", position: 1 }, { slug: "hope", name: "Hope", position: 4 }]);
-  if (path === "releases") return Response.json(structuredClone(releases)); // oldest first, as asked
+  if (path === "releases" && init.method === "PATCH") {
+    const patch = { id: u.searchParams.get("id"), only: u.searchParams.get("slug"), ...JSON.parse(init.body) };
+    patches.push(patch);
+    const row = releases.find((r) => `eq.${r.id}` === patch.id && !r.slug);
+    if (row) row.slug = patch.slug; // like the database: only an empty slug is filled
+    return new Response(null, { status: 204 });
+  }
+  if (path === "releases") {
+    if (noSlugColumn && u.searchParams.get("select").includes("slug")) {
+      return Response.json({ message: "column releases.slug does not exist" }, { status: 400 });
+    }
+    return Response.json(structuredClone(releases)); // oldest first, as asked
+  }
   if (path === "videos" || path === "shows") return Response.json([]);
   if (path === "site_about" || path === "gallery_photos" || path === "social_links") return Response.json([]);
   throw new Error(`unexpected ${path}`);
@@ -157,4 +170,45 @@ test("sitemap lists fixed pages, every song and every letter; 503 when the datab
 test("pages: an unknown page name is a 404", async () => {
   const res = await pages.GET(new Request("https://boistanwrld.com/api/pages?page=admin"));
   assert.equal(res.status, 404);
+});
+
+test("music: a stored slug is kept when the song is renamed; new songs get theirs stored once", async () => {
+  releases[0].slug = "storm";
+  releases[0].title = "STORM (Remix)";
+  const html = await (await get(musicPage, "?slug=storm")).text();
+  assert.match(html, /<h1>STORM \(Remix\)<\/h1>/);
+  assert.equal((await get(musicPage, "?slug=storm-remix")).status, 404);
+  // the two songs without a stored slug were given one, and only where it was still empty
+  assert.deepEqual(patches.map((p) => [p.id, p.only, p.slug]).sort(),
+    [["eq.bbbbbbbb-2", "is.null", "duty-and-desire"], ["eq.cccccccc-3", "is.null", "duty-and-desire-cccccc"]]);
+});
+
+test("music: a new song whose title matches a stored slug gets its own", async () => {
+  releases[2].slug = "duty-and-desire"; // the newer song already holds the plain slug
+  const data = await (await content.GET()).json();
+  const slugs = data.releases.map((r) => r.slug);
+  assert.equal(new Set(slugs).size, slugs.length);
+  assert.ok(slugs.includes("duty-and-desire-bbbbbb"));
+});
+
+test("music: before migration 0015 slugs are worked out as before and nothing is written", async () => {
+  noSlugColumn = true;
+  const data = await (await content.GET()).json();
+  assert.deepEqual(data.releases.map((r) => r.slug), ["duty-and-desire-cccccc", "duty-and-desire", "storm"]);
+  assert.equal(patches.length, 0);
+});
+
+test("404 pages name no address of their own and are kept briefly at the edge", async () => {
+  const res = await get(letterPage, "?n=99999");
+  assert.equal(res.status, 404);
+  const html = await res.text();
+  assert.doesNotMatch(html, /rel="canonical"/);
+  assert.doesNotMatch(html, /og:url/);
+  assert.equal(res.headers.get("cache-control"), "public, max-age=0, s-maxage=300");
+  assert.equal(res.headers.get("x-robots-tag"), "noindex");
+  failDb = true;
+  const down = await get(letterPage, "?n=1");
+  assert.equal(down.status, 503);
+  assert.equal(down.headers.get("cache-control"), "no-store");
+  assert.doesNotMatch(await down.text(), /rel="canonical"/);
 });

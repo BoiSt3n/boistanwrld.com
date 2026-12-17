@@ -18,6 +18,7 @@ Artist website and fan platform for BOI ST#N, an Afrobeats/Afro Soul artist. Bui
 ## Pages (Frontend/)
 - `index.html`: **the live homepage** (Altura-inspired redesign). Runs on `js/worlds.js` + `css/site.css` (rebuilt Dec 2026 from the approved mockups; the JS name is legacy but current).
 - The full letters archive (search, themes, all 200, `#letter-N` share links) lives in the homepage Letters section. The old `classic.html` page and its `script.js`, `styles.css`, `boi-audio-manager.js`, `sound-config.json` were removed in Dec 2026; `vercel.json` redirects `/classic.html` to `/#letters`.
+- `js/intro-guard.js`: plain (non-module) script that opens the site if hero.js or worlds.js fails, so nobody is stuck behind the intro. Keep it before the module scripts.
 - `worlds.html`: tiny stub. Shared: `js/analytics.js`, `js/ui-utils.js`, `js/sound.js` (all sound is generated live with Web Audio; no audio files), `letters.json`, `Images/`.
 
 ## Commands
@@ -46,7 +47,8 @@ Never: fake reviews, fake stats/metrics, fake accounts, AI-generated stock photo
 ## Security rules
 - Never read, print or edit `.env` files. Env var names are listed under Commands above.
 - The old Fastify/Prisma/Railway backend was deleted in Dec 2026; it is recoverable from git history (the commit before the one that removed `backend/`).
-- Admin routes (`/api/admin`) must require a signed-in admin who passed the authenticator code; check on every handler.
+- Admin routes (`/api/admin`) must require a signed-in admin the database accepts (`rpc/am_admin`: the authenticator code passed in this session, or a remembered device let it in); check on every handler.
+- Remembered devices (migration 0014): Sign out ends the session on Supabase. A device that passed the code keeps only a device key (`boi-admin-device` in localStorage, hash in `private.admin_devices`); password + key = no code, for 14 days from last use. Never keep a session's tokens after Sign out.
 - Validate all input; keep rate limiting on.
 - Never log secrets. Keep secrets off the frontend.
 

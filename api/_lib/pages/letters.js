@@ -101,7 +101,7 @@ ${g.letters.map((l) => `<li><a href="/letters/${l.number}"><span class="letter-n
       158,
     ),
     path: "/letters",
-    body: `<p class="page-kicker">Letters</p>
+    body: `<p class="page-kicker">Letters &amp; Journal</p>
 <h1>Letters</h1>
 <p class="page-meta">Things I was too proud, too scared or too broken to say out loud. ${letters.length} so far.</p>
 <nav class="letter-themes" aria-label="Themes">${groups.map((g) => `<a href="#${esc(g.slug)}">${esc(g.name)}</a>`).join("")}</nav>

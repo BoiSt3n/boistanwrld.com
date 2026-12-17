@@ -76,7 +76,7 @@ async function all() {
     title: "Music | BOI ST#N",
     description: snippet(`Songs by BOI ST#N (Boy Stan), Afrobeats and Afro Soul: ${releases.map((r) => r.title).join(", ")}.`, 158),
     path: "/music",
-    body: `<p class="page-kicker">Music</p>
+    body: `<p class="page-kicker">BOI ST#N</p>
 <h1>Music</h1>
 <p class="page-meta">Every song is a letter.</p>
 ${releases.length ? `<ul class="song-list">${items}</ul>` : `<p>The first letter is on its way.</p>`}

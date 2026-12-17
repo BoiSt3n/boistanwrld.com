@@ -2,12 +2,5 @@
   "name": "boi-stn-monorepo",
   "version": "1.0.0",
   "private": true,
-  "type": "module",
-  "dependencies": {
-    "@supabase/supabase-js": "^2.107.0",
-    "sharp": "^0.34.5"
-  },
-  "devDependencies": {
-    "lamejs": "^1.2.0"
-  }
+  "type": "module"
 }
