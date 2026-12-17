@@ -83,7 +83,7 @@ export function page(title, body, status = 200) {
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="dark">
 <title>${title} | BOI ST#N</title>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;700&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/outfit-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/page.css">
 </head>
 <body>

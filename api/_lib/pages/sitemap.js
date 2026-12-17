@@ -6,11 +6,11 @@ import { SITE, esc, visibleLetters, visibleReleases } from "../seo.js";
 const PAGE = 1000;
 // The fixed pages, with the date each one last changed. Update the date when you edit a page.
 const PAGES = [
-  ["/", "2026-12-15", "1.0"],
+  ["/", "2026-12-18", "1.0"],
   ["/music", null, "0.8"],
   ["/letters", null, "0.8"],
   ["/book", "2026-12-15", "0.6"],
-  ["/privacy", "2026-12-10", "0.2"],
+  ["/privacy", "2026-12-18", "0.2"],
   ["/terms", "2026-12-10", "0.2"],
 ];
 
@@ -32,7 +32,12 @@ export async function GET() {
     const lettersDay = newest(letters.map((l) => day(l.updated_at || l.publish_at)));
     const musicDay = newest(releases.map((r) => day(r.updated_at)));
     const fixed = PAGES.map(([path, lastmod, p]) =>
-      entry(path, path === "/letters" ? lettersDay : path === "/music" ? musicDay : lastmod, p));
+      entry(path,
+        path === "/letters" ? lettersDay
+        : path === "/music" ? musicDay
+        // The homepage shows the newest songs and letters, so it changes when they do.
+        : path === "/" ? newest([lastmod, lettersDay, musicDay])
+        : lastmod, p));
 
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
