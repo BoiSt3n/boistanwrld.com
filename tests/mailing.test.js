@@ -112,12 +112,11 @@ test("mailing: a session let in by a remembered device (no code this time) can s
   assert.deepEqual(sentTo(), ["stan@x.co"]);
 });
 
-test("mailing: before migration 0014 only the code counts", async () => {
+test("mailing: if the database can't answer am_admin, nobody is let in", async () => {
   globalThis.noAmAdmin = true;
   try {
-    state.trusted = new Set([jwt("good", "aal1")]);
-    assert.equal((await post({ id: MAILING, action: "test" }, jwt("good", "aal1"))).status, 401);
-    assert.equal((await post({ id: MAILING, action: "test" })).status, 200);
+    assert.equal((await post({ id: MAILING, action: "test" })).status, 401);
+    assert.equal(batches.length, 0);
   } finally { globalThis.noAmAdmin = false; }
 });
 

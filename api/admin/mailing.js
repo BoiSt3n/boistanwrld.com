@@ -14,12 +14,6 @@ const refuse = (error, status) => {
 const BATCH = 25;               // small enough to fit what is left of a free-plan day
 const TIME_BUDGET_MS = 240_000; // stop starting new batches well before the function's limit
 
-/** Whether this session passed the authenticator code. Only trust it once Supabase has accepted the token. */
-function codePassed(token) {
-  try { return JSON.parse(Buffer.from(token.split(".")[1], "base64url")).aal === "aal2"; }
-  catch { return false; }
-}
-
 /** The signed-in admin behind this request, or null. */
 async function adminFrom(request) {
   // Its own header, not Authorization: Vercel's preview protection claims that one.
@@ -41,11 +35,8 @@ async function adminFrom(request) {
     body: "{}",
     signal: AbortSignal.timeout(8000),
   });
-  if (check.status === 404) {
-    if (!codePassed(token)) return null; // before migration 0014: only the code counts
-  } else if (!check.ok || (await check.json()) !== true) {
-    return null;
-  }
+  // Migration 0014 is live, so a missing am_admin means something is wrong: refuse.
+  if (!check.ok || (await check.json()) !== true) return null;
   const [row] = await db(`admins?user_id=eq.${user.id}&select=user_id`);
   return row ? { id: user.id, email: user.email } : null;
 }
