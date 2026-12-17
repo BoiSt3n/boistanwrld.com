@@ -26,47 +26,12 @@ function finishIntro() {
   if (body.classList.contains("intro-done")) return;
   body.classList.add("intro-done");
   body.classList.remove("is-intro");
-  requestAnimationFrame(fitWordmark);
 }
 // The character (hero.js) opens the site when the visitor taps him or presses Enter
 if (reduceMotion) finishIntro();
 else addEventListener("boi:enter", finishIntro, { once: true });
 // Enter opens the site even if the character's script (hero.js) didn't load
 $("#intro-skip")?.addEventListener("click", () => setTimeout(finishIntro, 450));
-
-/* ==========================================================================
-   2. Wordmark sits behind the head, like a name written on the wall
-   ========================================================================== */
-const wordmark = $("#wordmark");
-const figure = $("#figure");
-function fitWordmark() {
-  if (!wordmark || !figure) return;
-  const hero = wordmark.parentElement.getBoundingClientRect();
-  const fig = figure.getBoundingClientRect();
-  if (!fig.height) return;
-
-  // Fill most of the frame width (measure the text, not the block)
-  wordmark.style.fontSize = "100px";
-  const natural = document.getElementById("wordmark-text").getBoundingClientRect().width || 1;
-  const wide = innerWidth >= 960;
-  const size = Math.min((hero.width * (wide ? 0.88 : 0.94) * 100) / natural, hero.height * 0.36);
-  wordmark.style.fontSize = `${size}px`;
-
-  // The figure image is cropped so its top edge is the top of the head.
-  const headTop = fig.top - hero.top;
-  const markHeight = wordmark.getBoundingClientRect().height;
-  const overlap = fig.height * (wide ? 0.3 : 0.17);
-  const minTop = wide ? 150 : 120;
-  const top = Math.max(minTop, headTop + overlap - markHeight);
-  wordmark.style.top = `${top}px`;
-}
-figure?.complete ? fitWordmark() : figure?.addEventListener("load", fitWordmark);
-document.fonts?.ready.then(fitWordmark);
-let resizeRaf;
-addEventListener("resize", () => {
-  cancelAnimationFrame(resizeRaf);
-  resizeRaf = requestAnimationFrame(fitWordmark);
-});
 
 /* ==========================================================================
    3. Shared rain — one canvas, each world modulates it
@@ -114,9 +79,13 @@ function newDrop(anywhere) {
 }
 const lerp = (a, b, t) => a + (b - a) * t;
 let t0 = performance.now();
+// Low and mid-range phones draw the rain at 30 frames a second: it looks the same and costs half.
+const rainSkip = device.category !== "high";
+let rainOdd = false;
 function drawRain(now) {
   const { ctx, cur, target } = rain;
   if (!ctx) return;
+  if (rain.running && rainSkip && (rainOdd = !rainOdd)) { requestAnimationFrame(drawRain); return; }
   const dt = Math.min(50, now - t0) / 16.67;
   t0 = now;
   // Ease towards the active world's mood
@@ -171,9 +140,8 @@ addEventListener("resize", () => {
 });
 
 /* ==========================================================================
-   4. Active world — modulates mood, nav and progress
+   4. Active world — modulates mood and nav
    ========================================================================== */
-const WORLD_ORDER = ["home", "music", "gallery", "videos", "shows", "letters", "about"];
 const worlds = $$("main > .world");
 let current = "home";
 
@@ -199,12 +167,6 @@ function setWorld(name) {
     lettersSeen = true;
     writeLetterText($("#letter-text").textContent);
   }
-  const i = WORLD_ORDER.indexOf(name);
-  const total = WORLD_ORDER.length - 1;
-  const count = $("#progress-count");
-  if (count) count.textContent = `${String(i).padStart(2, "0")} / ${String(total).padStart(2, "0")}`;
-  const fill = $("#progress-fill");
-  if (fill) fill.style.width = `${(i / total) * 100}%`;
   if (reduceMotion) {
     rain.cur = { ...rain.target, c: [...rain.target.c] };
     drawRain(performance.now());

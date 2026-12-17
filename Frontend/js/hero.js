@@ -18,7 +18,7 @@ function strike(el,fx=.5,fy=.5){const r=el.getBoundingClientRect();zap={x:r.left
 const seen=el=>{const r=el.getBoundingClientRect();return r.bottom>90&&r.top<H-60&&r.width>0};
 function beside(el,side=1,fy=.2){const r=el.getBoundingClientRect();tx=Math.max(s*.45,Math.min(W-s*.45,side>0?r.right-s*.3:r.left+s*.3));ty=Math.max(90+s*.4,Math.min(H-s*.45,r.top+r.height*fy))}
 // Between moments he tucks into the right edge, at a height with no button or field under him.
-let tucked=false,checkAt=0;
+let tucked=false,checkAt=0,workedAt=0,secAt=0;
 function work(){
  if(!inSite)return;tucked=true;
  // fully on screen: right side first, then left, at the first height with nothing to press under him
@@ -122,11 +122,11 @@ function frame(now){
   if(a<2.2&&!down&&!calm){const p=a/2.2;tx=W/2+Math.sin(p*6.283)*W*.34;ty=H*(.52+.55*(1-p)**2)-Math.sin(p*3.14)*H*.22;ts=big()*(.45+.55*p)}
   else if(!down){tx=W/2+Math.sin(t*.7)*W*.07;ty=H*.52+Math.sin(t*1.6)*12}
  }else if(!held){
-  const mid=$$('main section').find(e=>{const r=e.getBoundingClientRect();return r.top<H*.5&&r.bottom>H*.5});const n=mid?mid.id:sec;
+  let n=sec;if(scrollY!==lastScroll||now>secAt){secAt=now+500;const mid=$$('main section').find(e=>{const r=e.getBoundingClientRect();return r.top<H*.5&&r.bottom>H*.5});if(mid)n=mid.id}
   if(n!==sec&&!busy){sec=n;step=0;next=Math.max(now+700,opened+1600);rest=0}
   if(calm){tx=W-s*.55;ty=H-s*.55}else if(!busy&&now>next&&now>free){next=Infinity;work()}
   else if(!busy&&rest&&now>rest&&now>free){rest=0;work()}
-  if(!calm&&!busy&&now>free&&now>checkAt&&now>rest){checkAt=now+300;work()}
+  if(!calm&&!busy&&now>free&&now>checkAt&&now>rest&&(lastMove>workedAt||now-workedAt>2000)){checkAt=now+300;workedAt=now;work()}
   ts=small()*(tucked?.95:1);
  }
  const dy=scrollY-lastScroll;lastScroll=scrollY;if(dy){lastMove=now;if(inSite&&!held&&!calm){vy-=dy*.03}}
@@ -152,6 +152,15 @@ function frame(now){
   if(zap){bolt(hx,hy,zap.x,zap.y,zap.l*2.2);zap.l-=dt;if(zap.l<=0)zap=null}}
  for(let i=sparks.length-1;i>=0;i--){const p=sparks[i];p.x+=p.vx*k;p.y+=p.vy*k;p.vy+=.05*k;p.l-=dt*1.5;if(p.l<=0){sparks.splice(i,1);continue}g.fillStyle=`rgba(255,${170+p.l*70|0},70,${p.l})`;g.fillRect(p.x,p.y,2.6,2.6)}
  if(opened){const p=(now-opened)/900;if(p<1){const R=p*p*Math.hypot(W,H);intro.style.webkitMaskImage=intro.style.maskImage=`radial-gradient(circle at ${ox}px ${oy}px,transparent ${R}px,#000 ${R+3}px)`;g.strokeStyle=`rgba(255,200,90,${1-p})`;g.lineWidth=5;g.beginPath();g.arc(ox,oy,R,0,7);g.stroke()}}
- pet.style.transform=`translate(${x-s*.3}px,${y-s*.45}px)`;pet.style.width=s*.6+'px';pet.style.height=s*.9+'px';pet.hidden=!inSite||document.body.classList.contains('menu-open');c.hidden=document.body.classList.contains('menu-open');
- requestAnimationFrame(frame)}
-let lastMove=t0;if(calm){x=W-60;y=H-60}requestAnimationFrame(frame);
+ // Only touch the button's size and visibility when they change: each change makes the browser redo the page layout.
+ pet.style.transform=`translate(${x-s*.3}px,${y-s*.45}px)`;const pw=Math.round(s*.6);if(pw!==petW){petW=pw;pet.style.width=pw+'px';pet.style.height=Math.round(s*.9)+'px'}
+ const menu=document.body.classList.contains('menu-open'),hideP=!inSite||menu;if(pet.hidden!==hideP)pet.hidden=hideP;if(c.hidden!==menu)c.hidden=menu;
+ // Rest: once he's parked and asleep (or the visitor asked for less motion), stop redrawing until
+ // something happens. Saves the phone's battery; any touch, scroll, key or resize wakes him.
+ const still=Math.abs(tx-x)+Math.abs(ty-y)<.5&&Math.abs(vx)+Math.abs(vy)<.05&&Math.abs(ts-s)<.5&&Math.abs(spin)<.002;
+ const quiet=inSite&&(sleep||calm)&&still&&!busy&&!held&&!down&&!prop&&!zap&&!sparks.length&&!trail.some(p=>p.l>0)&&now-opened>1000&&dance<now;
+ raf=quiet?0:requestAnimationFrame(frame)}
+let raf=0,petW=0,lastMove=t0;if(calm){x=W-60;y=H-60}
+const wake=()=>{if(!raf){last=performance.now();raf=requestAnimationFrame(frame)}};
+['pointerdown','pointermove','keydown','scroll','resize','focusin','boi:signup','boi:enter'].forEach(ev=>addEventListener(ev,wake,{passive:true,capture:true}));
+raf=requestAnimationFrame(frame);
