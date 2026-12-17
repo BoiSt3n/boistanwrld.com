@@ -3,6 +3,7 @@
   "installCommand": "echo \"Static frontend, nothing to install\"",
   "buildCommand": "echo \"Static frontend, nothing to build\"",
   "outputDirectory": "Frontend",
+  "regions": ["dub1"],
   "headers": [
     {
       "source": "/fonts/(.*)",
