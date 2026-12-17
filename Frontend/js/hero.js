@@ -158,9 +158,12 @@ function frame(now){
  // Rest: once he's parked and asleep (or the visitor asked for less motion), stop redrawing until
  // something happens. Saves the phone's battery; any touch, scroll, key or resize wakes him.
  const still=Math.abs(tx-x)+Math.abs(ty-y)<.5&&Math.abs(vx)+Math.abs(vy)<.05&&Math.abs(ts-s)<.5&&Math.abs(spin)<.002;
- const quiet=inSite&&(sleep||calm)&&still&&!busy&&!held&&!down&&!prop&&!zap&&!sparks.length&&!trail.some(p=>p.l>0)&&now-opened>1000&&dance<now;
+ // trail[0] never fades (the draw loop only fades the end of each segment), so skip it; and stay awake until he has been drawn.
+ const quiet=inSite&&(sleep||calm)&&still&&!busy&&!held&&!down&&!prop&&!zap&&!sparks.length&&!trail.some((p,i)=>i&&p.l>0)&&body.naturalWidth&&aura.naturalWidth&&now-opened>1000&&dance<now;
  raf=quiet?0:requestAnimationFrame(frame)}
 let raf=0,petW=0,lastMove=t0;if(calm){x=W-60;y=H-60}
 const wake=()=>{if(!raf){last=performance.now();raf=requestAnimationFrame(frame)}};
-['pointerdown','pointermove','keydown','scroll','resize','focusin','boi:signup','boi:enter'].forEach(ev=>addEventListener(ev,wake,{passive:true,capture:true}));
+// click too: a tap's frame can run between pointerdown and click, see nothing new and rest again,
+// missing what the click then changes (tap on empty page calls him over, menu open/close hides him).
+['pointerdown','pointermove','click','keydown','scroll','resize','focusin','boi:signup','boi:enter'].forEach(ev=>addEventListener(ev,wake,{passive:true,capture:true}));
 raf=requestAnimationFrame(frame);
