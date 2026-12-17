@@ -220,10 +220,10 @@ test("rate limits: an IPv6 /64 counts as one visitor, and the stored code is key
   assert.notEqual(key("1.2.3.4"), (process.env.SUPABASE_SECRET_KEY = "sb_secret_x", key("1.2.3.4")));
 });
 
-test("signup: caps fit a small email plan: per visitor, per address per day, per hour and per day overall", async () => {
+test("signup: caps fit a small email plan: per visitor per hour and per day, per address per day, per hour and per day overall", async () => {
   const asks = () => calls.filter((c) => c.u.pathname.endsWith("/rpc/rate_hit")).map((c) => [c.body.p_key.split(":").slice(0, 2).join(":"), c.body.p_max, c.body.p_seconds]);
   await join("cap@gmail.com");
-  assert.deepEqual(asks(), [["sub:ip", 5, 3600], ["sub:to", 2, 86400], ["sub:all", 30, 3600], ["sub:day", 80, 86400]]);
+  assert.deepEqual(asks(), [["sub:ip", 5, 3600], ["sub:ipday", 8, 86400], ["sub:to", 2, 86400], ["sub:all", 30, 3600], ["sub:day", 80, 86400]]);
   // A domain that needs a DNS lookup has its own, roomier cap first, keyed like the others.
   calls = [];
   await join("cap@b.co");

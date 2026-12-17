@@ -44,6 +44,8 @@ export async function POST(request) {
     // (and the site's sending reputation) from a script signing up made-up addresses.
     const within =
       (await allow(`sub:ip:${ipKey(request)}`, 5, 3600)) &&
+      // A daily cap per network too, so one address can't use up the whole day's sign-ups for everyone.
+      (await allow(`sub:ipday:${ipKey(request)}`, 8, 86400)) &&
       (await allow(`sub:to:${hash(email)}`, 2, 86400)) &&
       (await allow("sub:all", 30, 3600)) &&
       (await allow("sub:day", 80, 86400));
