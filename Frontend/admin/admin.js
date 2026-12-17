@@ -10,6 +10,9 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const STORE = "boi-admin-session";
 const SETUP = "boi-admin-code-setup";
+// This browser's device key, given once the code is passed. With the password it stands in for the
+// code (the database checks it). It is not a session: on its own it opens nothing.
+const DEVICE = "boi-admin-device";
 const PAGE = 50;
 // A browser that has passed the code stays remembered until it goes this long without opening the admin.
 const REMEMBER_MS = 14 * 24 * 60 * 60 * 1000;
@@ -56,6 +59,65 @@ async function call(path, { method = "GET", body, token, prefer } = {}) {
 
 const refreshed = async (s) =>
   fromAuth(await call("/auth/v1/token?grant_type=refresh_token", { method: "POST", body: { refresh_token: s.refresh } }));
+
+const rpc = (name, body, access) => call(`/rest/v1/rpc/${name}`, { method: "POST", body: body ?? {}, token: access });
+/** The database doesn't have this function yet (before migration 0014). */
+const missing = (err) => err?.status === 404;
+
+/** This browser's device key, if it has one that hasn't gone two weeks unused. */
+function device() {
+  try {
+    const d = JSON.parse(localStorage.getItem(DEVICE));
+    return d?.key && Date.now() - (d.seen ?? 0) <= REMEMBER_MS ? d : null;
+  } catch { return null; }
+}
+function keepDevice(d) {
+  try { d ? localStorage.setItem(DEVICE, JSON.stringify({ ...d, seen: Date.now() })) : localStorage.removeItem(DEVICE); }
+  catch { /* storage blocked: the code will be asked next time */ }
+}
+
+/** Once the code is passed, give this browser a device key so next time the password is enough. */
+async function rememberDevice(access) {
+  if (!codePassed(access)) return;
+  const sub = claims(access).sub;
+  if (device()?.sub === sub) return;
+  try { keepDevice({ key: await rpc("admin_remember_device", {}, access), sub }); }
+  catch { /* not remembered: the code will be asked next time, nothing else changes */ }
+}
+
+/** After the password: if this browser's device key is still good, this session needs no code. */
+async function trustDevice(access) {
+  const d = device();
+  if (!d || d.sub !== claims(access).sub) return false;
+  try {
+    const ok = (await rpc("admin_trust_session", { p_key: d.key }, access)) === true;
+    keepDevice(ok ? d : null);
+    return ok;
+  } catch { return false; }
+}
+
+/** May this session act as admin? Asks the database, which applies the same rule everywhere. */
+async function adminSession() {
+  const access = await token();
+  try { return (await rpc("am_admin", {}, access)) === true; }
+  catch (err) {
+    if (missing(err)) return codePassed(access); // before migration 0014: only the code counts
+    throw err;
+  }
+}
+
+// While the admin is open, tell the database about once an hour that this device is still in use,
+// so its two weeks count from the last use, not the last sign-in.
+let touched = Date.now();
+function touchDevice() {
+  const d = device();
+  if (!d || !session || Date.now() - touched < 3_600_000) return;
+  touched = Date.now();
+  rpc("admin_trust_session", { p_key: d.key }, session.access).then(
+    (ok) => { if (ok === true) keepDevice(d); else { keepDevice(null); rememberDevice(session?.access ?? ""); } },
+    () => {},
+  );
+}
 
 /** What this browser holds now (null: nothing; undefined: storage is blocked). */
 function stored() {
@@ -111,6 +173,7 @@ async function token() {
     save(next);
   }
   if (!session) throw new Error("Please sign in again.");
+  touchDevice();
   return session.access;
 }
 
@@ -154,27 +217,27 @@ function signedOut(message) {
 }
 
 /**
- * After a correct password: if this browser already passed the code for this account,
- * carry on with that session. Otherwise use the new one, which will ask for the code.
+ * After a correct password: use the new session, and if this browser's device key is still good,
+ * the database lets it in without the code. Any older session this browser still holds is ended.
  */
 async function signIn(fresh) {
   const kept = session;
-  if (kept && codePassed(kept.access) && !stale(kept) && claims(kept.access).sub === claims(fresh.access).sub) {
-    try {
-      const next = await refreshed(kept);
-      await revoke(fresh);
-      return save(next);
-    } catch (err) {
-      // Only a refusal means the remembered session is over; anything else keeps it for next time.
-      if (![400, 401, 403].includes(err.status)) {
-        await revoke(fresh);
-        throw err;
-      }
+  session = null;
+  if (kept) {
+    // Signed out by the old admin page, which kept the session alive instead of ending it: use it
+    // once to give this browser its device key (so no code is needed now), then end it for good.
+    let live = kept;
+    if (kept.locked && codePassed(kept.access) && !stale(kept) && !device() &&
+        claims(kept.access).sub === claims(fresh.access).sub) {
+      try {
+        live = await refreshed(kept);
+        await rememberDevice(live.access);
+      } catch { /* that session was already over */ }
     }
-  } else if (kept) {
-    await revoke(kept);
+    await revoke(live);
   }
   save(fresh);
+  await trustDevice(fresh.access);
 }
 
 function tab(name) {
@@ -263,7 +326,8 @@ async function choosePassword() {
 async function enter() {
   const mine = await rest("admins?select=user_id");
   if (!mine.length) return signedOut("This account isn't an admin.");
-  if (!codePassed(await token())) return codeStep(await codeApps(), enter);
+  if (!(await adminSession())) return codeStep(await codeApps(), enter);
+  await rememberDevice(await token());
   view("app");
   tab("letters");
   await Promise.all([loadCategories(), loadLetters()]);
@@ -1038,19 +1102,22 @@ $("#code-form").addEventListener("submit", (e) => {
   busy($("button", e.target), () => sendCode(e.target.elements.code.value.trim()));
 });
 
-// Sign out locks the admin but remembers this browser; the password opens it again.
+// Sign out ends the session on the server. A remembered browser keeps only its device key, which
+// opens nothing without the password; with the password, no code is needed.
 $("#sign-out").addEventListener("click", (e) => busy(e.target, async () => {
-  if (session && codePassed(session.access) && !stale(session)) {
-    save({ ...session, locked: true });
-    return showSignIn("Signed out. This device is remembered, so next time you only need your password.");
-  }
   const old = session;
-  signedOut("Signed out.");
-  if (old) await revoke(old);
+  signedOut(device()
+    ? "Signed out. This device is remembered, so next time you only need your password."
+    : "Signed out.");
+  if (old && !(await revoke(old))) {
+    say("Signed out on this device. The server couldn't be reached to end the session, but nothing that opens the admin is left here.");
+  }
 }));
 
 $("#forget-device").addEventListener("click", (e) => busy(e.target, async () => {
-  const old = session;
+  const old = session, d = device();
+  if (old && d) await rpc("admin_forget_device", { p_key: d.key }, await token()).catch(() => {});
+  keepDevice(null);
   signedOut("Signed out and forgotten. Next time you'll need your code.");
   if (old && !(await revoke(old))) {
     say("This browser forgot you, but the server couldn't be reached to end the session. Change your password if that worries you.");
@@ -1060,9 +1127,15 @@ $("#forget-device").addEventListener("click", (e) => busy(e.target, async () => 
 // For a lost or replaced phone: every remembered device, this one included, asks for the code next time.
 $("#forget-all").addEventListener("click", (e) => busy(e.target, async () => {
   const old = session;
-  if (!old || !(await revoke(old, "global"))) {
-    throw new Error("Couldn't reach the server, so nothing was changed. Try again.");
+  const offline = new Error("Couldn't reach the server, so nothing was changed. Try again.");
+  if (!old) throw offline;
+  try { await rpc("admin_forget_devices", {}, await token()); }
+  catch (err) { if (!missing(err)) throw offline; }
+  if (!(await revoke(old, "global"))) {
+    keepDevice(null);
+    throw new Error("Every device key was cancelled, but the server couldn't end the open sessions. Try again.");
   }
+  keepDevice(null);
   signedOut("Every device was forgotten. Next time, on any device, you'll need your password and your code.");
 }));
 

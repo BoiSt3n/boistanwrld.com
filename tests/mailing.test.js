@@ -51,6 +51,13 @@ globalThis.fetch = async (url, init = {}) => {
     return who ? Response.json(who) : Response.json({}, { status: 401 });
   }
   const path = u.pathname.replace("/rest/v1/", "");
+  if (path === "rpc/am_admin") {
+    // The database's rule: the admin, with the code passed or let in by a remembered device.
+    if (globalThis.noAmAdmin) return Response.json({ code: "PGRST202" }, { status: 404 });
+    const tok = (init.headers.Authorization || "").replace("Bearer ", "");
+    const aal = JSON.parse(Buffer.from(tok.split(".")[1] || "", "base64url").toString() || "{}").aal;
+    return Response.json(state.tokens[tok]?.id === ADMIN && (aal === "aal2" || !!state.trusted?.has(tok)));
+  }
   if (path === "admins") return Response.json(u.searchParams.get("user_id") === `eq.${ADMIN}` ? [{ user_id: ADMIN }] : []);
   if (path === "rpc/rate_hit") return Response.json(true);
   if (path === "rpc/claim_mailing") {
@@ -97,6 +104,21 @@ test("mailing: an admin who hasn't passed the authenticator code can't send", as
   }
   assert.equal(batches.length, 0);
   assert.equal(state.mailing.status, "draft");
+});
+
+test("mailing: a session let in by a remembered device (no code this time) can send a test", async () => {
+  state.trusted = new Set([jwt("good", "aal1")]);
+  assert.equal((await post({ id: MAILING, action: "test" }, jwt("good", "aal1"))).status, 200);
+  assert.deepEqual(sentTo(), ["stan@x.co"]);
+});
+
+test("mailing: before migration 0014 only the code counts", async () => {
+  globalThis.noAmAdmin = true;
+  try {
+    state.trusted = new Set([jwt("good", "aal1")]);
+    assert.equal((await post({ id: MAILING, action: "test" }, jwt("good", "aal1"))).status, 401);
+    assert.equal((await post({ id: MAILING, action: "test" })).status, 200);
+  } finally { globalThis.noAmAdmin = false; }
 });
 
 test("mailing: a test goes only to the admin, marked [Test], and changes nothing", async () => {
