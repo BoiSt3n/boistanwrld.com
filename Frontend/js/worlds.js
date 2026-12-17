@@ -30,6 +30,8 @@ function finishIntro() {
 // The character (hero.js) opens the site when the visitor taps him or presses Enter
 if (reduceMotion) finishIntro();
 else addEventListener("boi:enter", finishIntro, { once: true });
+// Enter opens the site even if the character's script (hero.js) didn't load
+$("#intro-skip")?.addEventListener("click", () => setTimeout(finishIntro, 450));
 
 /* ==========================================================================
    2. Wordmark sits behind the head, like a name written on the wall
@@ -608,6 +610,8 @@ const el = (tag, cls, text) => {
   return n;
 };
 const safeUrl = (u) => {
+  // An empty field from /admin is no link at all (new URL(null) would make it "/null")
+  if (typeof u !== "string" || !u.trim()) return null;
   try { const p = new URL(u, location.href); return p.protocol === "https:" ? p.href : null; }
   catch { return null; }
 };
@@ -910,7 +914,7 @@ function describeForSearch(releases, upcoming) {
     },
     performer: artist, organizer: artist,
     ...(sh.details && { description: sh.details }),
-    ...(safeUrl(sh.ticket_url) && { offers: { "@type": "Offer", url: sh.ticket_url, availability: "https://schema.org/InStock" } }),
+    ...(safeUrl(sh.ticket_url) && { offers: { "@type": "Offer", url: safeUrl(sh.ticket_url), availability: "https://schema.org/InStock" } }),
   }));
   if (!songs.length && !events.length) return;
   const tag = document.createElement("script");
