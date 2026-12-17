@@ -459,6 +459,12 @@ button.pan { width: 100%; border: 0; padding: 0; text-align: left; font: inherit
 .signup button { min-height: 52px; padding: 0 24px; border: 0; border-radius: 2px; background: var(--gold); color: var(--charcoal); font-weight: 600; }
 .signup .hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
 .signup-status { min-height: 1.4em; margin: 10px 0 0; font-size: .95rem; }
+/* "Did you mean …?" after a misspelt email: the fixed address, one tap to use it (signup and /book). */
+.email-fix {
+  max-width: 100%; padding: 12px 4px; margin: -12px -4px; border: 0; background: none;
+  color: var(--gold); font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px;
+  overflow-wrap: anywhere; cursor: pointer;
+}
 .consent { margin: 4px 0 0; font-size: .85rem; color: var(--grey); }
 .consent a { padding: 14px 6px; margin: -14px -6px; } /* bigger thumb area for the inline link, same look */
 .footer {

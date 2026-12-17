@@ -2,6 +2,7 @@
  * The page ships with today's content in the HTML; if a request fails, that stays. */
 import { makeZip } from "./zip.js";
 import { trackBoiEvent } from "./analytics.js";
+import { explainEmail } from "./email-hint.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -103,6 +104,12 @@ form.addEventListener("submit", async (e) => {
   try {
     const res = await send("/api/book", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
     const reply = await res.json().catch(() => ({}));
+    if (res.status === 400 && reply.field === "email" && reply.reason && reply.reason !== "shape") {
+      // A typo'd, throwaway or mail-less address: say which, and offer the fix for a typo.
+      return explainEmail(status, reply, form.elements.email, {
+        throwaway: "Please use an email you'll keep, so my reply reaches you.",
+      });
+    }
     if (res.status === 400 && reply.field) return flag(reply.field, `Please check ${LABELS[reply.field] ?? "the form"}.`);
     if (res.status === 429) { status.textContent = "Too many tries just now. Please try again later, or write to " + INBOX + "."; return; }
     if (!res.ok) throw new Error(String(res.status));

@@ -58,6 +58,7 @@ export async function POST(request) {
       body: {
         status: "confirmed",
         confirmed_at: new Date().toISOString(),
+        unsubscribed_at: null, // signed up again after unsubscribing: they're back
         wants_letters: form.has("wants_letters"),
         wants_music: form.has("wants_music"),
         wants_shows: form.has("wants_shows"),

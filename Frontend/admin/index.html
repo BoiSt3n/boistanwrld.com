@@ -173,6 +173,11 @@
         <p class="count" id="subscriber-count"></p>
         <button type="button" class="link" id="export-csv">Download as CSV</button>
         <ul class="list" id="subscriber-list"></ul>
+        <div id="waiting" hidden>
+          <h2 class="sub">Waiting to confirm</h2>
+          <p class="count">They haven't tapped the link in their email yet, so they get nothing from you. Anyone still waiting after 7 days is removed automatically.</p>
+          <ul class="list waiting" id="waiting-list"></ul>
+        </div>
       </section>
 
       <section data-panel="music" hidden>

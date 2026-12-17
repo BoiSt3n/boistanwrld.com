@@ -45,6 +45,8 @@ button:disabled { opacity: .5; cursor: default; }
 .line { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; padding: 10px 0; overflow-wrap: anywhere; }
 .line span { flex: 1 1 140px; }
 .line input { flex: 1 1 140px; width: auto; margin: 0; }
+.waiting li > span { color: var(--grey); } /* not fans yet: quieter than the list above */
+.waiting button.link { min-height: 44px; }
 .exports { margin-top: 32px; color: var(--grey); display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
 .preview { margin: 8px 0 16px; padding: 24px 0; border-block: 1px solid var(--rule); }
 .preview-meta, .preview-sign { color: var(--gold); font-size: .8rem; margin: 0; }

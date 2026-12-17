@@ -1,6 +1,7 @@
 // Join the list. Nobody is added until they confirm from their own inbox.
 import { allow, db, env, hash, ipKey, json, plain, visible } from "./_lib/core.js";
 import { sendConfirmation } from "./_lib/email.js";
+import { mailProblem, needsLookup, quickProblem } from "./_lib/email-check.js";
 
 export async function POST(request) {
   if (!request.headers.get("content-type")?.startsWith("application/json")) {
@@ -17,9 +18,10 @@ export async function POST(request) {
   if (input?.honeypot) return json({ ok: true }); // a bot filled the hidden field
 
   const email = plain(input?.email).trim().toLowerCase();
-  if (email.length > 254 || !/^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/.test(email)) {
-    return json({ error: "email" }, 400);
-  }
+  // A typo'd, throwaway or placeholder address is turned away before anything is saved or sent,
+  // and without using up one of the visitor's tries.
+  const problem = quickProblem(email);
+  if (problem) return json({ error: "email", ...problem }, 400);
   // "Bring me to your city" sends a city too. Kept short and plain; it is shown back only as text.
   const typed = plain(input?.city).replace(/\s+/g, " ").trim().slice(0, 80);
   const city = visible(typed) ? typed : null;
@@ -30,6 +32,14 @@ export async function POST(request) {
   }
 
   try {
+    // Asking DNS whether a domain takes mail has its own, roomier cap: a made-up domain doesn't use up
+    // a sign-up try, but nobody can make the site run lookups without limit.
+    if (needsLookup(email)) {
+      if (!(await allow(`mail:ip:${ipKey(request)}`, 20, 3600))) return json({ error: "slow_down" }, 429);
+      const noMail = await mailProblem(email);
+      if (noMail) return json({ error: "email", ...noMail }, 400);
+    }
+
     // Every sign-up sends an email, so these caps also protect the email plan's daily quota
     // (and the site's sending reputation) from a script signing up made-up addresses.
     const within =
@@ -47,17 +57,20 @@ export async function POST(request) {
       prefer: "resolution=ignore-duplicates",
     });
     const [person] = await db(`${where}&select=status,token`);
+    if (!person) throw new Error("sign-up row not found"); // removed a moment ago: "try again" is right
 
-    if (person.status === "unsubscribed") {
-      await db(where, {
+    if (person.status !== "confirmed") {
+      // Signing up again starts a fresh 7 days to confirm (unconfirmed sign-ups are then removed).
+      // An earlier unsubscribe date is kept: if this one isn't confirmed, they go back to unsubscribed.
+      await db(`${where}&status=in.(pending,unsubscribed)`, {
         method: "PATCH",
-        body: { status: "pending", consent_at: new Date().toISOString(), unsubscribed_at: null },
+        body: { status: "pending", consent_at: new Date().toISOString() },
       });
+      // A city is only taken from a brand-new sign-up. After that it changes only on the person's own
+      // confirm page, so nobody can change someone else's city by typing their email.
+      await sendConfirmation(email, person.token);
     }
-    // A city is only taken from a brand-new sign-up. After that it changes only on the person's own
-    // confirm page, so nobody can change someone else's city by typing their email.
     // Same reply whether or not the address was already on the list.
-    if (person.status !== "confirmed") await sendConfirmation(email, person.token);
     return json({ ok: true });
   } catch (err) {
     console.error("subscribe:", err.message);

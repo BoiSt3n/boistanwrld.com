@@ -7,6 +7,7 @@ import * as confirm from "../api/confirm.js";
 import * as unsubscribe from "../api/unsubscribe.js";
 import * as config from "../api/config.js";
 import * as analytics from "../api/analytics/event.js";
+import { useMailLookup } from "../api/_lib/email-check.js";
 
 let people, sent, calls, resendStatus, limited;
 
@@ -18,6 +19,7 @@ beforeEach(() => {
   });
   people = new Map(); sent = []; calls = []; resendStatus = 200; limited = false;
   console.error = () => {};
+  useMailLookup(async (domain) => !domain.startsWith("nomail"));
 });
 
 // A tiny stand-in for Supabase REST and Resend.
@@ -88,6 +90,45 @@ test("subscribe: rejects bad input, bots and floods", async () => {
   limited = true;
   assert.equal((await join("a@b.co")).status, 429);
   assert.equal(sent.length, 0);
+});
+
+test("subscribe: a typo'd, throwaway or mail-less address saves nothing, sends nothing, uses no try", async () => {
+  const typo = await join("Maijhenie@GMSIL.com");
+  assert.equal(typo.status, 400);
+  assert.deepEqual(await typo.json(), { error: "email", reason: "typo", suggest: "maijhenie@gmail.com" });
+  assert.deepEqual(await (await join("a@mailinator.com")).json(), { error: "email", reason: "throwaway" });
+  assert.equal(calls.length, 0, "the instant checks touch nothing");
+  assert.deepEqual(await (await join("a@nomail-here.co")).json(), { error: "email", reason: "no_mail" });
+  // Only the lookup cap was asked; no sign-up try was used.
+  assert.deepEqual(calls.map((c) => c.body?.p_key.split(":").slice(0, 2).join(":")), ["mail:ip"]);
+  assert.equal(people.size, 0);
+  assert.equal(sent.length, 0);
+});
+
+test("subscribe: too many lookups from one visitor get 429 before any DNS or sign-up", async () => {
+  limited = true;
+  let asked = 0;
+  useMailLookup(async () => { asked++; return true; });
+  assert.equal((await join("a@venue.ng")).status, 429);
+  assert.equal(asked, 0);
+  assert.equal(people.size, 0);
+});
+
+test("subscribe: signing up again gives a fresh week; an old unsubscribe date is kept until they confirm", async () => {
+  await join("a@b.co");
+  const p = people.get("a@b.co");
+  p.consent_at = "2026-01-01T00:00:00Z";
+  await join("a@b.co");
+  assert.notEqual(p.consent_at, "2026-01-01T00:00:00Z");
+  Object.assign(p, { status: "unsubscribed", unsubscribed_at: "2026-02-01T00:00:00Z" });
+  await join("a@b.co");
+  assert.deepEqual([p.status, p.unsubscribed_at], ["pending", "2026-02-01T00:00:00Z"]);
+  await confirm.POST(formPost("confirm", p.token, { wants_letters: "on" }));
+  assert.deepEqual([p.status, p.unsubscribed_at], ["confirmed", null]);
+  // A confirmed fan typing their address again changes nothing.
+  p.consent_at = "kept";
+  await join("a@b.co");
+  assert.deepEqual([p.status, p.consent_at], ["confirmed", "kept"]);
 });
 
 test("confirm: opening the link changes nothing, the button confirms", async () => {
@@ -180,9 +221,14 @@ test("rate limits: an IPv6 /64 counts as one visitor, and the stored code is key
 });
 
 test("signup: caps fit a small email plan: per visitor, per address per day, per hour and per day overall", async () => {
+  const asks = () => calls.filter((c) => c.u.pathname.endsWith("/rpc/rate_hit")).map((c) => [c.body.p_key.split(":").slice(0, 2).join(":"), c.body.p_max, c.body.p_seconds]);
+  await join("cap@gmail.com");
+  assert.deepEqual(asks(), [["sub:ip", 5, 3600], ["sub:to", 2, 86400], ["sub:all", 30, 3600], ["sub:day", 80, 86400]]);
+  // A domain that needs a DNS lookup has its own, roomier cap first, keyed like the others.
+  calls = [];
   await join("cap@b.co");
-  const asks = calls.filter((c) => c.u.pathname.endsWith("/rpc/rate_hit")).map((c) => [c.body.p_key.split(":").slice(0, 2).join(":"), c.body.p_max, c.body.p_seconds]);
-  assert.deepEqual(asks, [["sub:ip", 5, 3600], ["sub:to", 2, 86400], ["sub:all", 30, 3600], ["sub:day", 80, 86400]]);
+  assert.deepEqual(asks()[0], ["mail:ip", 20, 3600]);
+  assert.ok(!calls[0].body.p_key.includes("1.2.3.4"), "the IP is hashed");
 });
 
 /* ---------- Break tests (Dec 2026) ---------- */

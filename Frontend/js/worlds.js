@@ -6,6 +6,7 @@
 import { trackBoiEvent } from "./analytics.js";
 import { detectDeviceCapabilities } from "./ui-utils.js";
 import { createSound } from "./sound.js";
+import { explainEmail } from "./email-hint.js";
 
 const body = document.body;
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -550,6 +551,7 @@ async function sendWithin(url, init, ms = 15000) {
 }
 
 $$("form.signup").forEach((form) => {
+  form.email.addEventListener("input", () => form.email.removeAttribute("aria-invalid"));
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const status = $(".signup-status", form);
@@ -571,7 +573,7 @@ $$("form.signup").forEach((form) => {
       sound.play("decline");
       return;
     }
-    const btn = $("button", form);
+    const btn = $("[type=submit]", form); // not the "Did you mean" button in the status line
     btn.disabled = true;
     status.textContent = "Sealing your letter…";
     try {
@@ -580,6 +582,12 @@ $$("form.signup").forEach((form) => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, honeypot: form.honeypot.value, ...(form.city ? { city: form.city.value.trim() } : {}) }),
       });
+      if (res.status === 400) {
+        // A typo'd, throwaway or mail-less address: say which, and offer the fix for a typo.
+        explainEmail(status, await res.json().catch(() => ({})), form.email);
+        sound.play("decline");
+        return;
+      }
       if (!res.ok) throw new Error(String(res.status));
       status.textContent = "Check your inbox to confirm. Already on the list? You're set.";
       dispatchEvent(new CustomEvent('boi:signup',{detail:{form,city:form.city?form.city.value.trim():''}}));
@@ -589,7 +597,6 @@ $$("form.signup").forEach((form) => {
     } catch (err) {
       status.textContent =
         err.name === "AbortError" ? "The connection is slow. If no email comes in a few minutes, try again; you won't be signed up twice."
-        : err.message === "400" ? "Please check that email address."
         : err.message === "429" ? "Too many tries just now. Please try again later."
         : "That didn't go through. Please try again in a moment.";
       sound.play("decline");

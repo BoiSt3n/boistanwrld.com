@@ -2,6 +2,7 @@
 // GET: the press kit (bio, credit, photos). Visitors never touch the database directly.
 import { allow, db, env, hash, ipKey, json, plain, visible } from "./_lib/core.js";
 import { escapeHtml } from "./_lib/email.js";
+import { mailProblem, needsLookup, quickProblem, SHAPE } from "./_lib/email-check.js";
 
 const INBOX = "boistnofficial@gmail.com";
 const KINDS = { show: "Show", collab: "Collaboration", press: "Press" };
@@ -19,7 +20,6 @@ const isDate = (v) => {
   const d = new Date(`${v}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v && v >= "2000-01-01" && v <= "2100-12-31";
 };
-const EMAIL = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/;
 
 /** The request as it will be saved, or [field] for the first thing that's wrong. */
 export function readRequest(input) {
@@ -32,7 +32,7 @@ export function readRequest(input) {
     message: plain(input.message).replace(/\r\n?/g, "\n").trim(),
   };
   if (!visible(row.name) || row.name.length > 120) return ["name"];
-  if (row.email.length > 254 || !EMAIL.test(row.email)) return ["email"];
+  if (row.email.length > 254 || !SHAPE.test(row.email)) return ["email"];
   if (!visible(row.message) || row.message.length > 3000) return ["message"];
 
   for (const field of FIELDS[kind]) {
@@ -93,10 +93,25 @@ export async function POST(request) {
 
   const row = readRequest(input);
   if (Array.isArray(row)) return json({ error: "invalid", field: row[0] }, 400);
+  // A reply to a misspelt or throwaway address would never reach them.
+  const problem = quickProblem(row.email);
+  if (problem) return json({ error: "invalid", field: "email", ...problem }, 400);
 
   if (!env("RESEND_API_KEY") || !env("EMAIL_FROM") || !env("SITE_URL")) {
     console.error("book: email is not configured");
     return json({ error: "unavailable" }, 503);
+  }
+
+  // Asking DNS whether their domain takes mail has its own, roomier cap (shared with the signup form).
+  if (needsLookup(row.email)) {
+    try {
+      if (!(await allow(`mail:ip:${ipKey(request)}`, 20, 3600))) return json({ error: "slow_down" }, 429);
+      const noMail = await mailProblem(row.email);
+      if (noMail) return json({ error: "invalid", field: "email", ...noMail }, 400);
+    } catch (err) {
+      console.error("book:", err.message);
+      return json({ error: "unavailable" }, 502);
+    }
   }
 
   // The same request again within 10 minutes is a double tap, or a retry after a dropped reply:

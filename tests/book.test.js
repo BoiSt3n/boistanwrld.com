@@ -1,6 +1,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import * as book from "../api/book.js";
+import { useMailLookup } from "../api/_lib/email-check.js";
 
 let calls, saved, sent, limited, failDb, failMail, kit, photos, seen;
 beforeEach(() => {
@@ -13,6 +14,7 @@ beforeEach(() => {
   kit = [{ bio: "I write letters.", photo_credit: "SHOTS BY KELpro" }];
   photos = [{ path: "press/a.webp", full_path: "press/a-full.jpg", alt: "Seated portrait" }];
   console.error = () => {};
+  useMailLookup(async (domain) => !domain.startsWith("nomail"));
 });
 
 globalThis.fetch = async (url, init = {}) => {
@@ -128,7 +130,13 @@ test("a filled honeypot looks like success but saves and sends nothing", async (
 
 test("too many requests get 429 before anything is saved", async () => {
   limited = true;
-  const res = await post(show);
+  // A domain that needs a DNS lookup meets the lookup cap first: 20 an hour, keyed by a hashed IP.
+  assert.equal((await post(show)).status, 429);
+  assert.equal(calls[0].body.p_key.split(":").slice(0, 2).join(":"), "mail:ip");
+  assert.deepEqual([calls[0].body.p_max, calls[0].body.p_seconds], [20, 3600]);
+  assert.ok(!calls[0].body.p_key.includes("1.2.3.4"), "the IP is hashed");
+  calls = [];
+  const res = await post({ ...show, email: "ada@gmail.com" });
   assert.equal(res.status, 429);
   assert.equal(saved.length, 0);
   const keys = calls.filter((c) => c.u.pathname.endsWith("rate_hit") && !c.body.p_key.startsWith("book:same:")).map((c) => c.body.p_key);
@@ -249,4 +257,16 @@ test("script typed into the form is only ever text in Stanley's email", async ()
   const evil = `<script>alert(1)</script><img src=x onerror=alert(2)>`;
   await post({ ...show, name: evil, message: evil, venue: evil });
   assert.doesNotMatch(sent[0].html, /<script|<img/);
+});
+
+test("a misspelt or throwaway email is sent back with the fix, before anything is saved or sent", async () => {
+  const res = await post({ ...show, email: "ada@gmial.com" });
+  assert.equal(res.status, 400);
+  assert.deepEqual(await res.json(), { error: "invalid", field: "email", reason: "typo", suggest: "ada@gmail.com" });
+  assert.deepEqual(await (await post({ ...show, email: "ada@yopmail.com" })).json(), { error: "invalid", field: "email", reason: "throwaway" });
+  assert.equal(calls.length, 0, "the instant checks touch nothing");
+  assert.deepEqual(await (await post({ ...show, email: "ada@nomail-venue.ng" })).json(), { error: "invalid", field: "email", reason: "no_mail" });
+  assert.deepEqual(calls.map((c) => c.body.p_key.split(":").slice(0, 2).join(":")), ["mail:ip"], "only the lookup cap; no try used");
+  assert.equal(saved.length, 0);
+  assert.equal(sent.length, 0);
 });

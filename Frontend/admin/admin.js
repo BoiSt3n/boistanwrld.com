@@ -561,14 +561,47 @@ async function addCategory(form) {
 /* ---------- Subscribers ---------- */
 const interests = (s) => ["letters", "music", "shows", "general"].filter((k) => s[`wants_${k}`]).join(", ");
 
+// Sign-ups that never confirm are removed by a daily database job once this long has passed (migration 0016).
+const WAIT_DAYS = 7;
+const shortDay = (iso) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+
 async function loadSubscribers() {
-  subscribers = await all("subscribers?select=email,status,wants_letters,wants_music,wants_shows,wants_general,city,country,created_at,confirmed_at&order=created_at.desc");
+  subscribers = await all("subscribers?select=id,email,status,wants_letters,wants_music,wants_shows,wants_general,city,country,consent_at,created_at,confirmed_at,unsubscribed_at&order=created_at.desc");
   const count = (status) => subscribers.filter((s) => s.status === status).length;
   $("#subscriber-count").textContent = `${count("confirmed")} confirmed · ${count("pending")} waiting to confirm · ${count("unsubscribed")} unsubscribed`;
-  $("#subscriber-list").replaceChildren(...subscribers.map((s) =>
+  // Confirmed fans first, then unsubscribed; anyone who hasn't confirmed gets their own list below.
+  const kept = ["confirmed", "unsubscribed"].flatMap((status) => subscribers.filter((s) => s.status === status));
+  $("#subscriber-list").replaceChildren(...kept.map((s) =>
     el("li", { className: "line" },
       el("span", { textContent: s.email }),
       el("small", { textContent: [s.status, interests(s), s.city, s.country].filter(Boolean).join(" · ") }))));
+  const waiting = subscribers.filter((s) => s.status === "pending");
+  $("#waiting").hidden = !waiting.length;
+  $("#waiting-list").replaceChildren(...waiting.map((s) => {
+    const after = shortDay(new Date(new Date(s.consent_at).getTime() + WAIT_DAYS * 86400_000).toISOString());
+    // A former fan signed up again keeps their unsubscribe record: no Remove, they just go back.
+    const before = Boolean(s.unsubscribed_at);
+    const note = before ? `unsubscribed before · back to unsubscribed after ${after} if not confirmed` : `removed after ${after} if not confirmed`;
+    const row = el("li", { className: "line" }, el("span", { textContent: s.email }));
+    if (!before) {
+      const remove = el("button", { type: "button", className: "link", textContent: "Remove" });
+      remove.setAttribute("aria-label", `Remove ${s.email}`);
+      remove.addEventListener("click", () => busy(remove, () => removeWaiting(s)));
+      row.append(remove);
+    }
+    row.append(el("small", { textContent: [`signed up ${shortDay(s.consent_at)}`, note, s.city].filter(Boolean).join(" · ") }));
+    return row;
+  }));
+}
+
+async function removeWaiting(s) {
+  if (!confirm(`Remove ${s.email}? They haven't confirmed, so they get nothing from you anyway.`)) return;
+  // Only a sign-up still waiting can be removed; if they confirmed a moment ago, nothing happens.
+  const gone = await rest(`subscribers?id=eq.${s.id}&status=eq.pending`, { method: "DELETE", prefer: "return=representation" });
+  await loadSubscribers();
+  if (gone.length) return say(`Removed ${s.email}.`);
+  const now = subscribers.find((x) => x.id === s.id);
+  say(now?.status === "confirmed" ? `${s.email} just confirmed, so they were kept.` : "Nothing was removed. Sign in again and retry.");
 }
 
 function exportSubscribers() {
