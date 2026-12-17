@@ -797,7 +797,8 @@ function renderVideos(videos) {
 /* About, gallery and footer links from /admin. Each one keeps the built-in HTML when it's empty. */
 function renderAbout(about) {
   if (!about || typeof about.lede !== "string" || !about.lede.trim()) return;
-  $(".about-lede").textContent = about.lede.trim();
+  // A blank line in /admin starts a new paragraph
+  $(".about-lede").replaceChildren(...about.lede.trim().split(/\n\s*\n/).map((para) => el("p", null, para.trim())));
   const lines = (Array.isArray(about.pillars) ? about.pillars : []).filter((p) => p && typeof p.title === "string" && typeof p.line === "string");
   const dl = $(".pillars");
   if (!lines.length) { dl.hidden = true; return; }
