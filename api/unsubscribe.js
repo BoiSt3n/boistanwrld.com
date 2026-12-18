@@ -1,5 +1,6 @@
 // GET shows a button; POST (the button, or a mail app's one-click) unsubscribes.
 import { badLink, db, isUuid, page, tokenFrom, trouble } from "./_lib/core.js";
+import { notifyAdmin } from "./_lib/notify.js";
 
 export function GET(request) {
   const token = tokenFrom(request);
@@ -21,6 +22,7 @@ export async function POST(request) {
       prefer: "return=representation",
     });
     if (!changed.length) return badLink();
+    await notifyAdmin("Someone unsubscribed", [["Email", changed[0].email]], `unsub/${token}`);
     return page("You're unsubscribed", "<p>No more emails. The letters stay open on the site whenever you want them.</p>");
   } catch (err) {
     console.error("unsubscribe:", err.message);

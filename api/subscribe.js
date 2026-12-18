@@ -1,6 +1,7 @@
 // Join the list. Nobody is added until they confirm from their own inbox.
 import { allow, db, env, hash, ipKey, json, plain, visible } from "./_lib/core.js";
 import { sendConfirmation } from "./_lib/email.js";
+import { notifyAdmin } from "./_lib/notify.js";
 import { mailProblem, needsLookup, quickProblem } from "./_lib/email-check.js";
 
 export async function POST(request) {
@@ -71,6 +72,11 @@ export async function POST(request) {
       // A city is only taken from a brand-new sign-up. After that it changes only on the person's own
       // confirm page, so nobody can change someone else's city by typing their email.
       await sendConfirmation(email, person.token);
+      await notifyAdmin(
+        city ? "New sign-up with a city request" : "New sign-up",
+        [["Email", email], ["City", city], ["Status", "waiting for them to confirm"]],
+        `signup/${hash(email)}/${new Date().toISOString().slice(0, 10)}`,
+      );
     }
     // Same reply whether or not the address was already on the list.
     return json({ ok: true });

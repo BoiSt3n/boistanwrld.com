@@ -1,8 +1,9 @@
 // Opening the link only shows a page, so mail scanners can't confirm anyone. The button does.
 import { badLink, db, isUuid, page, plain, tokenFrom, trouble, visible } from "./_lib/core.js";
+import { notifyAdmin } from "./_lib/notify.js";
 
 const find = async (token) =>
-  (await db(`subscribers?token=eq.${token}&status=in.(pending,confirmed)&select=status,city,country`))[0];
+  (await db(`subscribers?token=eq.${token}&status=in.(pending,confirmed)&select=status,email,city,country`))[0];
 
 const escapeHtml = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -67,6 +68,14 @@ export async function POST(request) {
         country: place("country"),
       },
     });
+    if (person.status === "pending") {
+      const wants = ["letters", "music", "shows", "general"].filter((k) => form.has(`wants_${k}`));
+      await notifyAdmin(
+        "Sign-up confirmed",
+        [["Email", person.email], ["City", place("city")], ["Country", place("country")], ["Wants", wants.join(", ") || "nothing ticked"]],
+        `confirm/${tokenFrom(request)}`,
+      );
+    }
     return page("You're in", "<p>The next letter will find you.</p>");
   } catch (err) {
     console.error("confirm:", err.message);

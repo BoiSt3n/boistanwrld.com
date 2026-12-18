@@ -1,0 +1,48 @@
+// Tells the admin by email when something happens on the site (sign-up, confirm, unsubscribe...).
+// Best effort: a failed alert is logged and never changes what the visitor sees.
+import { env } from "./core.js";
+import { escapeHtml } from "./email.js";
+
+const INBOX = "boistnofficial@gmail.com";
+
+const oneLine = (v, max = 200) => String(v ?? "").replace(/[\r\n\t]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+
+/**
+ * @param {string} title  short headline, e.g. "New sign-up"
+ * @param {Array<[string,string]>} facts  label/value pairs shown in the email (all treated as plain text)
+ * @param {string} [key]  idempotency key, so a retry of the same event never emails twice
+ */
+export async function notifyAdmin(title, facts = [], key) {
+  try {
+    if (!env("RESEND_API_KEY") || !env("EMAIL_FROM")) return false;
+    const site = env("SITE_URL").replace(/\/+$/, "");
+    const rows = facts.filter(([, v]) => v != null && v !== "").map(([k, v]) => [oneLine(k, 40), oneLine(v)]);
+    const when = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Lagos" }).format(new Date());
+    const text = [`${title}`, rows.map(([k, v]) => `${k}: ${v}`).join("\n"), `${when} (Lagos time)`, site ? `Dashboard: ${site}/admin` : ""]
+      .filter(Boolean).join("\n\n") + "\n";
+    const html = `<div style="background:#0B0B0B;color:#F5F5F5;padding:28px 24px;font-family:Outfit,Arial,sans-serif;font-size:16px;line-height:1.6">
+<p style="color:#D4AF37;margin:0 0 18px;letter-spacing:.2em;font-size:12px">BOI ST#N · ${escapeHtml(title.toUpperCase())}</p>
+${rows.map(([k, v]) => `<p style="margin:0 0 6px"><span style="color:#A8A8A8">${escapeHtml(k)}:</span> ${escapeHtml(v)}</p>`).join("\n")}
+<p style="color:#A8A8A8;font-size:13px;margin:24px 0 0">${escapeHtml(when)} (Lagos time)${site ? `<br><a href="${escapeHtml(site)}/admin" style="color:#D4AF37">Open /admin</a>` : ""}</p>
+</div>`;
+    const headers = { Authorization: `Bearer ${env("RESEND_API_KEY")}`, "Content-Type": "application/json" };
+    if (key) headers["Idempotency-Key"] = key.slice(0, 250);
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers,
+      signal: AbortSignal.timeout(6000),
+      body: JSON.stringify({
+        from: env("EMAIL_FROM"),
+        to: [env("ADMIN_ALERT_EMAIL") || env("BOOKING_EMAIL") || INBOX],
+        subject: `${oneLine(title, 120)} | boistanwrld.com`,
+        text,
+        html,
+      }),
+    });
+    if (!res.ok) throw new Error(`Resend ${res.status}`);
+    return true;
+  } catch (err) {
+    console.error("notify:", err.message);
+    return false;
+  }
+}

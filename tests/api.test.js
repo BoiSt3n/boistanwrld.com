@@ -73,7 +73,7 @@ test("subscribe: same email twice keeps one row and replies the same", async () 
   assert.match(sent[0].text, /https:\/\/site\.test\/api\/confirm\?token=/);
   people.get("a@b.co").status = "confirmed";
   assert.deepEqual(await (await join("a@b.co")).json(), { ok: true });
-  assert.equal(sent.length, 2);
+  assert.equal(sent.filter((m) => /Confirm your place/.test(m.subject)).length, 2);
 });
 
 test("subscribe: email missing or failing is an error, never success", async () => {
@@ -256,4 +256,53 @@ test("confirm: script in a city is shown as text and NULs are dropped on save", 
   await confirm.POST(formPost("confirm", token, { city: "Abuja\u0000", country: "\u200B" }));
   assert.equal(people.get("x@b.co").city, "Abuja");
   assert.equal(people.get("x@b.co").country, null);
+});
+
+const alerts = () => sent.filter((m) => / \| boistanwrld\.com$/.test(m.subject));
+
+test("alerts: every sign-up, confirmation and unsubscribe emails the official inbox", async () => {
+  await join("fan@b.co", { city: "Enugu" });
+  assert.equal(alerts().length, 1);
+  assert.deepEqual(alerts()[0].to, ["boistnofficial@gmail.com"]);
+  assert.match(alerts()[0].subject, /^New sign-up with a city request/);
+  assert.match(alerts()[0].text, /Email: fan@b\.co/);
+  assert.match(alerts()[0].text, /City: Enugu/);
+  const p = people.get("fan@b.co");
+  await confirm.POST(formPost("confirm", p.token, { wants_letters: "on" }));
+  assert.equal(alerts().length, 2);
+  assert.match(alerts()[1].subject, /^Sign-up confirmed/);
+  // Saving preferences again once confirmed is not a new event.
+  await confirm.POST(formPost("confirm", p.token, { wants_music: "on" }));
+  assert.equal(alerts().length, 2);
+  await unsubscribe.POST(formPost("unsubscribe", p.token));
+  assert.equal(alerts().length, 3);
+  assert.match(alerts()[2].text, /fan@b\.co/);
+});
+
+test("alerts: ADMIN_ALERT_EMAIL overrides the inbox, and a script in a city is escaped", async () => {
+  process.env.ADMIN_ALERT_EMAIL = "other@b.test";
+  try {
+    await join("fan@b.co", { city: "<script>alert(1)</script>" });
+    assert.deepEqual(alerts()[0].to, ["other@b.test"]);
+    assert.ok(!alerts()[0].html.includes("<script>"));
+    assert.match(alerts()[0].html, /&lt;script&gt;/);
+  } finally {
+    delete process.env.ADMIN_ALERT_EMAIL;
+  }
+});
+
+test("alerts: a failing alert never breaks the visitor's sign-up", async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const body = init?.body ? JSON.parse(init.body) : {};
+    if (new URL(url).host === "api.resend.com" && / \| boistanwrld\.com$/.test(body.subject || "")) throw new Error("boom");
+    return real(url, init);
+  };
+  try {
+    const res = await join("fan@b.co");
+    assert.equal(res.status, 200);
+    assert.equal(people.size, 1);
+  } finally {
+    globalThis.fetch = real;
+  }
 });
