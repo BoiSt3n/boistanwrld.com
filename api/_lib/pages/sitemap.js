@@ -2,6 +2,7 @@
 // editing a file. Only what fans can already see is listed.
 import { db } from "../core.js";
 import { SITE, esc, visibleLetters, visibleReleases } from "../seo.js";
+import { reportError } from "../notify.js";
 
 const PAGE = 1000;
 // The fixed pages, with the date each one last changed. Update the date when you edit a page.
@@ -56,6 +57,7 @@ ${[
     });
   } catch (err) {
     console.error("sitemap:", err.message);
+    await reportError("sitemap", err);
     // A failed sitemap must not look like an empty site: tell crawlers to come back.
     return new Response("Sitemap unavailable, try again shortly.\n", {
       status: 503,

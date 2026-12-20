@@ -3,8 +3,10 @@
 // must have passed the authenticator code.
 //   POST { id, action: "test" }  one copy to the admin's own inbox, marked [Test]
 //   POST { id, action: "send" }  to everyone still due it; call again to continue a paused one
+import { adminFrom } from "../_lib/admin.js";
 import { allow, db, env, hash, isUuid, json } from "../_lib/core.js";
 import { mailingEmail, sendBatch } from "../_lib/email.js";
+import { reportError } from "../_lib/notify.js";
 
 const refuse = (error, status) => {
   console.warn(`mailing: refused ${status} ${error}`);
@@ -13,33 +15,6 @@ const refuse = (error, status) => {
 
 const BATCH = 25;               // small enough to fit what is left of a free-plan day
 const TIME_BUDGET_MS = 240_000; // stop starting new batches well before the function's limit
-
-/** The signed-in admin behind this request, or null. */
-async function adminFrom(request) {
-  // Its own header, not Authorization: Vercel's preview protection claims that one.
-  const token = request.headers.get("x-admin-token") || "";
-  if (!token || token.length > 4000) return null;
-  const res = await fetch(`${env("SUPABASE_URL")}/auth/v1/user`, {
-    headers: { apikey: env("SUPABASE_PUBLISHABLE_KEY"), Authorization: `Bearer ${token}` },
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!res.ok) return null;
-  const user = await res.json();
-  if (!isUuid(user?.id) || !user.email) return null;
-  // This function uses the secret key, so the database rules don't check the code for it. Ask the
-  // database with the admin's own token instead: same rule as everywhere else (the code was passed
-  // in this session, or a remembered device let it in).
-  const check = await fetch(`${env("SUPABASE_URL")}/rest/v1/rpc/am_admin`, {
-    method: "POST",
-    headers: { apikey: env("SUPABASE_PUBLISHABLE_KEY"), Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: "{}",
-    signal: AbortSignal.timeout(8000),
-  });
-  // Migration 0014 is live, so a missing am_admin means something is wrong: refuse.
-  if (!check.ok || (await check.json()) !== true) return null;
-  const [row] = await db(`admins?user_id=eq.${user.id}&select=user_id`);
-  return row ? { id: user.id, email: user.email } : null;
-}
 
 const MAILING_COLUMNS = "id,subject,body,button_label,button_url,audience,status,total,sent_count,updated_at";
 const valid = (m) =>
@@ -103,6 +78,7 @@ async function send(mailing) {
     }
   } catch (err) {
     console.error("mailing:", err.message);
+    await reportError("mailing", err);
     finish = { status: "paused", last_error: "error" };
   }
   try {
@@ -110,6 +86,7 @@ async function send(mailing) {
   } catch (err) {
     // The emails went; only the bookkeeping failed. The claim times out and Continue sending carries on.
     console.error("mailing finish:", err.message);
+    await reportError("mailing finish", err);
   }
   return json({ status: finish.status, sent, total: claimed.total, reason: finish.last_error ?? null });
 }
@@ -140,6 +117,7 @@ export async function POST(request) {
     return input.action === "test" ? await sendTest(mailing, admin) : await send(mailing);
   } catch (err) {
     console.error("mailing:", err.message);
+    await reportError("mailing", err);
     return json({ error: "unavailable" }, 502);
   }
 }

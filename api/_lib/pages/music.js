@@ -2,6 +2,7 @@
 // as songs by BOI ST#N. vercel.json rewrites both paths here. A song with a future release date has no
 // page until its day, the same rule as the homepage.
 import { env } from "../core.js";
+import { reportError } from "../notify.js";
 import {
   SITE, artistRef, breadcrumbs, coverUrl, esc, notFound, seoPage, snippet, unavailable, visibleReleases,
 } from "../seo.js";
@@ -104,6 +105,7 @@ export async function GET(request) {
     return await one(slug);
   } catch (err) {
     console.error("music page:", err.message);
+    await reportError("music page", err);
     return unavailable();
   }
 }

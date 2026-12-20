@@ -46,3 +46,17 @@ ${rows.map(([k, v]) => `<p style="margin:0 0 6px"><span style="color:#A8A8A8">${
     return false;
   }
 }
+
+// One email per place per 15 minutes, so a broken database can't flood the inbox. Kept in memory
+// on purpose: it must still work when the database is the thing that is down.
+const lastReported = new Map();
+const QUIET_MS = 15 * 60_000;
+
+/** Emails the admin that something on the site failed. `where` is a short label like "subscribe". */
+export async function reportError(where, err) {
+  const now = Date.now();
+  if (now - (lastReported.get(where) ?? 0) < QUIET_MS) return false;
+  lastReported.set(where, now);
+  const what = oneLine(err?.message ?? err, 300);
+  return notifyAdmin(`Site error: ${oneLine(where, 60)}`, [["Where", where], ["What happened", what], ["Visitors saw", "a 'try again' message"]], `err/${where}/${Math.floor(now / QUIET_MS)}`);
+}

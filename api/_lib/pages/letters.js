@@ -1,6 +1,7 @@
 // /letters (all letters, by theme) and /letters/42 (one letter): real pages that search engines can
 // read and people can share. vercel.json rewrites both paths here. Only published letters appear.
 import { db } from "../core.js";
+import { reportError } from "../notify.js";
 import {
   SITE, artistRef, breadcrumbs, esc, notFound, seoPage, snippet, unavailable, visibleLetters,
 } from "../seo.js";
@@ -130,6 +131,7 @@ export async function GET(request) {
     return await one(Number(raw));
   } catch (err) {
     console.error("letter page:", err.message);
+    await reportError("letter page", err);
     return unavailable();
   }
 }

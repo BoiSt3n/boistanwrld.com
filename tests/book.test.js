@@ -156,7 +156,12 @@ test("a database failure answers 502 and sends no email", async () => {
   failDb = true;
   const res = await post(show);
   assert.equal(res.status, 502);
-  assert.equal(sent.length, 0);
+  assert.equal(sent.filter((m) => m.reply_to).length, 0, "the request email is not sent");
+  // Stanley is told something broke, once, and not again for a while.
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].subject, /^Site error: book/);
+  await post({ ...show, message: "Another try, different words." });
+  assert.equal(sent.length, 1);
 });
 
 test("missing email settings answer 503 without saving", async () => {

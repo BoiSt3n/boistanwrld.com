@@ -3,6 +3,7 @@
 import { allow, db, env, hash, ipKey, json, plain, visible } from "./_lib/core.js";
 import { escapeHtml } from "./_lib/email.js";
 import { mailProblem, needsLookup, quickProblem, SHAPE } from "./_lib/email-check.js";
+import { reportError } from "./_lib/notify.js";
 
 const INBOX = "boistnofficial@gmail.com";
 const KINDS = { show: "Show", collab: "Collaboration", press: "Press" };
@@ -99,6 +100,7 @@ export async function POST(request) {
 
   if (!env("RESEND_API_KEY") || !env("EMAIL_FROM") || !env("SITE_URL")) {
     console.error("book: email is not configured");
+    await reportError("book", new Error("email is not configured: check RESEND_API_KEY, EMAIL_FROM and SITE_URL on Vercel"));
     return json({ error: "unavailable" }, 503);
   }
 
@@ -110,6 +112,7 @@ export async function POST(request) {
       if (noMail) return json({ error: "invalid", field: "email", ...noMail }, 400);
     } catch (err) {
       console.error("book:", err.message);
+      await reportError("book", err);
       return json({ error: "unavailable" }, 502);
     }
   }
@@ -133,6 +136,7 @@ export async function POST(request) {
     await db("booking_requests", { method: "POST", body: row, prefer: "return=minimal" });
   } catch (err) {
     console.error("book:", err.message);
+    await reportError("book", err);
     // Not saved, so a retry must go through rather than count as a repeat.
     if (claimed) await forget(same);
     return json({ error: "unavailable" }, 502);
@@ -150,6 +154,7 @@ export async function POST(request) {
     if (!res.ok) throw new Error(`Resend ${res.status}`);
   } catch (err) {
     console.error("book email:", err.message);
+    await reportError("book email", err);
   }
   return json({ ok: true });
 }
@@ -171,6 +176,7 @@ export async function GET() {
     );
   } catch (err) {
     console.error("book kit:", err.message);
+    await reportError("book kit", err);
     return json({ error: "unavailable" }, 502);
   }
 }

@@ -221,6 +221,7 @@ function signedOut(message) {
  * the database lets it in without the code. Any older session this browser still holds is ended.
  */
 async function signIn(fresh) {
+  announce = true; codeEntered = false; // only a correct password gets here
   const kept = session;
   session = null;
   if (kept) {
@@ -311,6 +312,7 @@ async function sendCode(code) {
   const challenge = await call(`${path}/challenge`, { method: "POST", token: await token(), body: {} });
   save(fromAuth(await call(`${path}/verify`, { method: "POST", token: await token(), body: { challenge_id: challenge.id, code } })));
   clearSetup();
+  codeEntered = true;
   await afterCode();
 }
 
@@ -323,11 +325,24 @@ async function choosePassword() {
   view("password");
 }
 
+// A fresh password sign-in tells the official inbox once (not on a page reload or the hourly refresh).
+let announce = false, codeEntered = false;
+function tellSignIn() {
+  const how = codeEntered ? "code" : "remembered";
+  announce = codeEntered = false;
+  token().then((access) => fetch("/api/admin/signin-alert", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Admin-Token": access },
+    body: JSON.stringify({ how }),
+  })).catch(() => { /* the alert is best effort: signing in is never held up by it */ });
+}
+
 async function enter() {
   const mine = await rest("admins?select=user_id");
   if (!mine.length) return signedOut("This account isn't an admin.");
   if (!(await adminSession())) return codeStep(await codeApps(), enter);
   await rememberDevice(await token());
+  if (announce) tellSignIn();
   view("app");
   tab("letters");
   await Promise.all([loadCategories(), loadLetters()]);

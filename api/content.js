@@ -2,6 +2,7 @@
 // filters here, so a song with a future release date never leaves the server before its day.
 import { db, env, json, lagosToday } from "./_lib/core.js";
 import { visibleReleases } from "./_lib/seo.js";
+import { reportError } from "./_lib/notify.js";
 
 export { lagosToday };
 
@@ -25,6 +26,7 @@ async function siteContent() {
     };
   } catch (err) {
     console.error("content (site):", err.message);
+    await reportError("content (site)", err);
     return { about: null, gallery: [], links: [] };
   }
 }
@@ -54,6 +56,7 @@ export async function GET() {
     );
   } catch (err) {
     console.error("content:", err.message);
+    await reportError("content", err);
     return json({ error: "unavailable" }, 502);
   }
 }

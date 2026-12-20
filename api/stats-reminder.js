@@ -2,6 +2,7 @@
 // Vercel sends "Authorization: Bearer <CRON_SECRET>"; anything else is refused.
 import { timingSafeEqual } from "node:crypto";
 import { db, env, json } from "./_lib/core.js";
+import { reportError } from "./_lib/notify.js";
 
 function fromCron(request) {
   const secret = env("CRON_SECRET");
@@ -51,6 +52,7 @@ export async function GET(request) {
     return json({ ok: true, sent: to.length });
   } catch (err) {
     console.error("stats-reminder:", err.message);
+    await reportError("stats-reminder", err);
     return json({ error: "unavailable" }, 502);
   }
 }

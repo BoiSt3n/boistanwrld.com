@@ -1,6 +1,6 @@
 // Opening the link only shows a page, so mail scanners can't confirm anyone. The button does.
 import { badLink, db, isUuid, page, plain, tokenFrom, trouble, visible } from "./_lib/core.js";
-import { notifyAdmin } from "./_lib/notify.js";
+import { notifyAdmin, reportError } from "./_lib/notify.js";
 
 const find = async (token) =>
   (await db(`subscribers?token=eq.${token}&status=in.(pending,confirmed)&select=status,email,city,country`))[0];
@@ -20,6 +20,7 @@ export async function GET(request) {
     if (!person) return badLink();
   } catch (err) {
     console.error("confirm:", err.message);
+    await reportError("confirm", err);
     return trouble();
   }
   // The same link sits at the bottom of every mailing, so a forwarded email could open this page.
@@ -79,6 +80,7 @@ export async function POST(request) {
     return page("You're in", "<p>The next letter will find you.</p>");
   } catch (err) {
     console.error("confirm:", err.message);
+    await reportError("confirm", err);
     return trouble();
   }
 }

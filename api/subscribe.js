@@ -1,7 +1,7 @@
 // Join the list. Nobody is added until they confirm from their own inbox.
 import { allow, db, env, hash, ipKey, json, plain, visible } from "./_lib/core.js";
 import { sendConfirmation } from "./_lib/email.js";
-import { notifyAdmin } from "./_lib/notify.js";
+import { notifyAdmin, reportError } from "./_lib/notify.js";
 import { mailProblem, needsLookup, quickProblem } from "./_lib/email-check.js";
 
 export async function POST(request) {
@@ -29,6 +29,7 @@ export async function POST(request) {
 
   if (!env("RESEND_API_KEY") || !env("EMAIL_FROM") || !env("SITE_URL")) {
     console.error("subscribe: email is not configured");
+    await reportError("subscribe", new Error("email is not configured: check RESEND_API_KEY, EMAIL_FROM and SITE_URL on Vercel"));
     return json({ error: "unavailable" }, 503);
   }
 
@@ -82,6 +83,7 @@ export async function POST(request) {
     return json({ ok: true });
   } catch (err) {
     console.error("subscribe:", err.message);
+    await reportError("subscribe", err);
     return json({ error: "unavailable" }, 502);
   }
 }
