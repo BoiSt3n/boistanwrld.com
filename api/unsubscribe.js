@@ -16,14 +16,20 @@ export async function POST(request) {
   const token = tokenFrom(request);
   if (!isUuid(token)) return badLink();
   try {
-    const changed = await db(`subscribers?token=eq.${token}`, {
+    const done = () => page("You're unsubscribed", "<p>No more emails. The letters stay open on the site whenever you want them.</p>");
+    // Only someone still on the list changes. A second press (or a mail app sending its one-click
+    // unsubscribe again) keeps the first date and doesn't email the inbox again.
+    const changed = await db(`subscribers?token=eq.${token}&status=in.(pending,confirmed)`, {
       method: "PATCH",
       body: { status: "unsubscribed", unsubscribed_at: new Date().toISOString() },
       prefer: "return=representation",
     });
-    if (!changed.length) return badLink();
+    if (!changed.length) {
+      const [already] = await db(`subscribers?token=eq.${token}&select=status`);
+      return already ? done() : badLink();
+    }
     await notifyAdmin("Someone unsubscribed", [["Email", changed[0].email]], `unsub/${token}`, { routine: true });
-    return page("You're unsubscribed", "<p>No more emails. The letters stay open on the site whenever you want them.</p>");
+    return done();
   } catch (err) {
     console.error("unsubscribe:", err.message);
     await reportError("unsubscribe", err);

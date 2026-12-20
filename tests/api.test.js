@@ -336,3 +336,19 @@ test("alerts: routine alerts have their own small daily share, so they can't use
     globalThis.fetch = real;
   }
 });
+
+test("unsubscribe: pressing it again keeps the first date, still says you're out, and doesn't alert twice", async () => {
+  await join("fan@b.co");
+  const p = people.get("fan@b.co");
+  assert.equal((await unsubscribe.POST(formPost("unsubscribe", p.token))).status, 200);
+  const first = p.unsubscribed_at;
+  const before = alerts().length;
+  await new Promise((r) => setTimeout(r, 5));
+  const again = await unsubscribe.POST(formPost("unsubscribe", p.token));
+  assert.equal(again.status, 200);
+  assert.match(await again.text(), /You're unsubscribed/);
+  assert.equal(p.unsubscribed_at, first);
+  assert.equal(alerts().length, before);
+  // A token nobody has is still a bad link.
+  assert.equal((await unsubscribe.POST(formPost("unsubscribe", randomUUID()))).status, 404);
+});
