@@ -22,7 +22,7 @@ export async function POST(request) {
       prefer: "return=representation",
     });
     if (!changed.length) return badLink();
-    await notifyAdmin("Someone unsubscribed", [["Email", changed[0].email]], `unsub/${token}`);
+    await notifyAdmin("Someone unsubscribed", [["Email", changed[0].email]], `unsub/${token}`, { routine: true });
     return page("You're unsubscribed", "<p>No more emails. The letters stay open on the site whenever you want them.</p>");
   } catch (err) {
     console.error("unsubscribe:", err.message);

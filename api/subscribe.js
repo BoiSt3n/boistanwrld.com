@@ -77,6 +77,7 @@ export async function POST(request) {
         city ? "New sign-up with a city request" : "New sign-up",
         [["Email", email], ["City", city], ["Status", "waiting for them to confirm"]],
         `signup/${hash(email)}/${new Date().toISOString().slice(0, 10)}`,
+        { routine: true },
       );
     }
     // Same reply whether or not the address was already on the list.

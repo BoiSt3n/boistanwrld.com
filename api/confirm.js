@@ -75,6 +75,7 @@ export async function POST(request) {
         "Sign-up confirmed",
         [["Email", person.email], ["City", place("city")], ["Country", place("country")], ["Wants", wants.join(", ") || "nothing ticked"]],
         `confirm/${tokenFrom(request)}`,
+        { routine: true },
       );
     }
     return page("You're in", "<p>The next letter will find you.</p>");

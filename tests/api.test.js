@@ -223,7 +223,8 @@ test("rate limits: an IPv6 /64 counts as one visitor, and the stored code is key
 test("signup: caps fit a small email plan: per visitor per hour and per day, per address per day, per hour and per day overall", async () => {
   const asks = () => calls.filter((c) => c.u.pathname.endsWith("/rpc/rate_hit")).map((c) => [c.body.p_key.split(":").slice(0, 2).join(":"), c.body.p_max, c.body.p_seconds]);
   await join("cap@gmail.com");
-  assert.deepEqual(asks(), [["sub:ip", 5, 3600], ["sub:ipday", 8, 86400], ["sub:to", 2, 86400], ["sub:all", 30, 3600], ["sub:day", 80, 86400]]);
+  // The last ask is the alert's own daily share (notify.js), after the fan's email has gone.
+  assert.deepEqual(asks(), [["sub:ip", 5, 3600], ["sub:ipday", 8, 86400], ["sub:to", 2, 86400], ["sub:all", 30, 3600], ["sub:day", 80, 86400], ["notify:routine", 10, 86400]]);
   // A domain that needs a DNS lookup has its own, roomier cap first, keyed like the others.
   calls = [];
   await join("cap@b.co");
@@ -302,6 +303,35 @@ test("alerts: a failing alert never breaks the visitor's sign-up", async () => {
     const res = await join("fan@b.co");
     assert.equal(res.status, 200);
     assert.equal(people.size, 1);
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
+test("alerts: routine alerts have their own small daily share, so they can't use up the fans' emails", async () => {
+  const real = globalThis.fetch;
+  let routineLeft = 1;
+  globalThis.fetch = async (url, init) => {
+    const body = init?.body ? JSON.parse(init.body) : {};
+    if (new URL(url).pathname.endsWith("/rpc/rate_hit") && body.p_key === "notify:routine") {
+      calls.push({ u: new URL(url), init, body });
+      return Response.json(routineLeft-- > 0);
+    }
+    return real(url, init);
+  };
+  try {
+    await join("one@b.co");
+    await join("two@b.co");
+    // Both fans got their confirmation email; only the first sign-up was announced.
+    assert.equal(sent.filter((m) => /Confirm your place/.test(m.subject)).length, 2);
+    assert.equal(alerts().length, 1);
+    assert.match(alerts()[0].text, /one@b\.co/);
+    // Once the share is used up, confirmations and unsubscribes still work, just without an alert.
+    const p = people.get("two@b.co");
+    assert.equal((await confirm.POST(formPost("confirm", p.token, { wants_letters: "on" }))).status, 200);
+    assert.equal(p.status, "confirmed");
+    assert.equal((await unsubscribe.POST(formPost("unsubscribe", p.token))).status, 200);
+    assert.equal(alerts().length, 1);
   } finally {
     globalThis.fetch = real;
   }

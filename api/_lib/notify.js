@@ -1,9 +1,15 @@
 // Tells the admin by email when something happens on the site (sign-up, confirm, unsubscribe...).
 // Best effort: a failed alert is logged and never changes what the visitor sees.
-import { env } from "./core.js";
+import { allow, env } from "./core.js";
 import { escapeHtml } from "./email.js";
 
 const INBOX = "boistnofficial@gmail.com";
+
+// Resend's free plan sends 100 emails a day, shared by confirmation emails, booking requests,
+// release mailings and these alerts. Routine alerts (sign-up, confirmed, unsubscribed) get a small
+// daily share of their own, so a busy day or a sign-up script can't use up the emails fans need.
+// Error and sign-in alerts are never held back by it.
+export const ROUTINE_PER_DAY = 10;
 
 const oneLine = (v, max = 200) => String(v ?? "").replace(/[\r\n\t]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 
@@ -11,10 +17,12 @@ const oneLine = (v, max = 200) => String(v ?? "").replace(/[\r\n\t]+/g, " ").rep
  * @param {string} title  short headline, e.g. "New sign-up"
  * @param {Array<[string,string]>} facts  label/value pairs shown in the email (all treated as plain text)
  * @param {string} [key]  idempotency key, so a retry of the same event never emails twice
+ * @param {{ routine?: boolean }} [opts]  routine: counts against ROUTINE_PER_DAY (skipped once used up)
  */
-export async function notifyAdmin(title, facts = [], key) {
+export async function notifyAdmin(title, facts = [], key, { routine = false } = {}) {
   try {
     if (!env("RESEND_API_KEY") || !env("EMAIL_FROM")) return false;
+    if (routine && !(await allow("notify:routine", ROUTINE_PER_DAY, 86400))) return false;
     const site = env("SITE_URL").replace(/\/+$/, "");
     const rows = facts.filter(([, v]) => v != null && v !== "").map(([k, v]) => [oneLine(k, 40), oneLine(v)]);
     const when = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Lagos" }).format(new Date());
