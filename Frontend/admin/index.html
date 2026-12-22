@@ -25,7 +25,7 @@
   <main>
     <section id="view-sign-in" hidden>
       <h1>Sign in</h1>
-      <form id="sign-in">
+      <form id="sign-in" method="post">
         <label>Email<input name="email" type="email" autocomplete="username" required /></label>
         <label>Password<input name="password" type="password" autocomplete="current-password" required /></label>
         <div class="actions">
@@ -37,7 +37,7 @@
 
     <section id="view-password" hidden>
       <h1>Choose a new password</h1>
-      <form id="new-password">
+      <form id="new-password" method="post">
         <label>New password<input name="password" type="password" autocomplete="new-password" minlength="10" required /></label>
         <button type="submit" class="primary">Save password</button>
       </form>
@@ -52,7 +52,7 @@
         <p class="state">Setup key</p>
         <p><code class="secret" id="code-secret"></code></p>
       </div>
-      <form id="code-form">
+      <form id="code-form" method="post">
         <label>6-digit code from your authenticator app<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required /></label>
         <button type="submit" class="primary">Confirm</button>
       </form>

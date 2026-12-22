@@ -292,7 +292,7 @@
           <p class="label">Your city</p>
           <h3 class="section-title" id="city-title">Bring me to your city</h3>
           <p class="aside">Tell me where you are. When a show lands near you, you'll be the first to know.</p>
-          <form class="signup city-form" data-tag="city-request" aria-labelledby="city-title" novalidate>
+          <form class="signup city-form" data-tag="city-request" aria-labelledby="city-title" method="post" novalidate>
             <label class="field">Email<input name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@email.com" required /></label>
             <label class="field">City<input name="city" maxlength="80" autocomplete="address-level2" placeholder="Lagos" required /></label>
             <input class="hp" name="honeypot" tabindex="-1" autocomplete="off" aria-hidden="true" />
@@ -394,7 +394,7 @@
           <p class="label">Get the letters</p>
           <h2 class="section-title" id="join-title">New letters, first listens and show dates, straight to your inbox.</h2>
         </div>
-        <form class="signup" data-tag="stn-world" novalidate>
+        <form class="signup" data-tag="stn-world" method="post" novalidate>
           <label class="sr-only" for="join-email">Email address</label>
           <div class="signup-row">
             <input id="join-email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@email.com" required />
