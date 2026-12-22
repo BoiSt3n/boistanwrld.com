@@ -95,6 +95,7 @@ export function seoPage({ title, description, path, body, jsonld = [], image = O
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<script src="https://js.sentry-cdn.com/9676c977b8cf1f6d41e89f6f378d75ce.min.js" crossorigin="anonymous"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
