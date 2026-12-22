@@ -1,9 +1,10 @@
 // Called by the database (migration 0017) when an admin account's password sign-in creates a session,
 // so the official inbox hears about it even if the browser never reports it.
+// Served by api/admin/signin-alert.js (Vercel Hobby allows 12 functions; vercel.json keeps this address).
 // Not a browser endpoint: it needs the shared secret in SIGNIN_HOOK_SECRET (also kept in Supabase Vault).
 import { timingSafeEqual } from "node:crypto";
-import { db, env, isUuid, json } from "../_lib/core.js";
-import { notifyAdmin, reportError } from "../_lib/notify.js";
+import { db, env, isUuid, json } from "./core.js";
+import { notifyAdmin, reportError } from "./notify.js";
 
 const same = (a, b) => {
   const x = Buffer.from(String(a)), y = Buffer.from(String(b));
@@ -11,7 +12,7 @@ const same = (a, b) => {
 };
 const clean = (v, max) => String(v ?? "").replace(/[^\x20-\x7E]/g, "").slice(0, max);
 
-export async function POST(request) {
+export async function sessionAlert(request) {
   try {
     const secret = env("SIGNIN_HOOK_SECRET");
     if (secret.length < 24) return json({ error: "not configured" }, 503);

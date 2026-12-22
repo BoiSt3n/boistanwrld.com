@@ -3,6 +3,7 @@
 import { adminFrom } from "../_lib/admin.js";
 import { allow, clientIp, json } from "../_lib/core.js";
 import { notifyAdmin, reportError } from "../_lib/notify.js";
+import { sessionAlert } from "../_lib/session-alert.js";
 
 const HOW = {
   code: "New or unrecognised device: the authenticator code was entered",
@@ -21,6 +22,8 @@ function deviceName(ua = "") {
 const place = (v) => { try { return decodeURIComponent(v || ""); } catch { return ""; } };
 
 export async function POST(request) {
+  // The database's call (/api/admin/session-alert) carries a shared secret instead of an admin token.
+  if (request.headers.has("x-hook-secret")) return sessionAlert(request);
   try {
     const admin = await adminFrom(request);
     if (!admin) return json({ error: "unauthorized" }, 401);

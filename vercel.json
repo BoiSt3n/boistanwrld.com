@@ -110,6 +110,10 @@
   "crons": [{ "path": "/api/stats-reminder", "schedule": "0 9 1 * *" }],
   "rewrites": [
     {
+      "source": "/api/admin/session-alert",
+      "destination": "/api/admin/signin-alert"
+    },
+    {
       "source": "/sitemap.xml",
       "destination": "/api/pages?page=sitemap"
     },

@@ -1,6 +1,6 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import * as alert from "../api/admin/session-alert.js";
+import * as alert from "../api/admin/signin-alert.js";
 
 const ADMIN = "11111111-1111-4111-8111-111111111111", OTHER = "22222222-2222-4222-8222-222222222222";
 const SECRET = "s".repeat(32);
