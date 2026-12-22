@@ -45,6 +45,14 @@ test("sentry: addresses, tokens and failed rows never leave", () => {
   assert.doesNotMatch(scrub('invalid input syntax for type integer: "my secret"'), /secret/);
 });
 
+test("sentry: truncated rows, keys and odd addresses never leave", () => {
+  assert.doesNotMatch(scrub('{"details":"Key (name)=(Ada Obi said \\'), /Ada/);
+  assert.doesNotMatch(scrub('Headers.append: "sb_secret_abc\ndef" is an invalid header value.'), /abc|def/);
+  assert.doesNotMatch(scrub("bad key re_123abc"), /123abc/);
+  assert.doesNotMatch(scrub("o'brien@example.com ada.lovelace@ 2a02:8084::1 +2348012345678"), /brien|lovelace|8084|80123/);
+  assert.doesNotMatch(scrub(`Unexpected token 'A', "Ada Obi"... is not valid JSON`), /Ada/);
+});
+
 test("sentry: the same failure is sent once a minute", async () => {
   await captureError("letters", new Error("down"));
   assert.equal(await captureError("letters", new Error("down")), false);
