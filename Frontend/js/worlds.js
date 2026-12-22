@@ -128,8 +128,20 @@ if (reduceMotion) {
   rain.cur = { ...MOODS.home, c: [...MOODS.home.c] };
   drawRain(performance.now());
 } else {
-  startRain();
-  document.addEventListener("visibilitychange", () => (document.hidden ? stopRain() : startRain()));
+  // The intro covers the whole screen with its own opaque background, so rain drawn under it is never
+  // seen: it starts when the site opens (finishIntro), and stops while the tab is hidden.
+  // (intro-guard.js can open the site without finishIntro if hero.js fails, so watch the class too.)
+  const introOver = () => body.classList.contains("intro-done");
+  if (introOver()) startRain();
+  else {
+    const watch = new MutationObserver(() => {
+      if (!introOver()) return;
+      watch.disconnect();
+      if (!document.hidden) startRain();
+    });
+    watch.observe(body, { attributes: true, attributeFilter: ["class"] });
+  }
+  document.addEventListener("visibilitychange", () => (document.hidden ? stopRain() : introOver() && startRain()));
 }
 addEventListener("resize", () => {
   clearTimeout(rain.resizeTimer);
