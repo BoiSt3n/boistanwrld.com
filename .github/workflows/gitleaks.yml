@@ -1,0 +1,22 @@
+# Fails when a push or pull request adds something that looks like a key or password.
+# If it fails: deleting the line is not enough. Revoke the key and issue a new one.
+name: gitleaks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: "false"
+          # This repo is public, so don't publish a report of any finding.
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"

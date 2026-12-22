@@ -1,0 +1,15 @@
+# Passive OWASP ZAP scan of the live site. Run by hand: Actions > zap > Run workflow.
+# Only ever point this at a site we own.
+name: zap
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: zaproxy/action-baseline@v0.15.0
+        with:
+          target: https://boistanwrld.com
+          # By default findings are filed as a public GitHub issue. Keep them in the run log.
+          allow_issue_writing: false
