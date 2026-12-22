@@ -294,8 +294,10 @@ function showLetter(next, { animate = true, dir = 1 } = {}) {
   markRead(next.id);
   const card = $("#letter");
   const swap = () => {
-    $("#letter-no").textContent = `Letter No. ${next.id}`;
-    $("#letter-theme").textContent = next.theme;
+    // A letter given a title in /admin shows it, as its own /letters/N page does.
+    const title = next.title?.trim();
+    $("#letter-no").textContent = title ? `Letter No. ${next.id} · ${title}` : `Letter No. ${next.id}`;
+    $("#letter-theme").textContent = next.themeName || next.theme;
     writeLetterText(next.letter);
     updateCount();
     renderArchive();
@@ -336,7 +338,7 @@ const archiveList = $("#archive-list");
 function matches(l) {
   if (!query) return true;
   if (/^\d+$/.test(query)) return String(l.id) === query;
-  return l.letter.toLowerCase().includes(query) || l.theme.includes(query);
+  return [l.letter, l.title, l.theme, l.themeName].some((v) => v && v.toLowerCase().includes(query));
 }
 
 // Wraps the searched words in <mark> without ever writing letter text as HTML
@@ -373,10 +375,15 @@ function renderArchive() {
     no.textContent = String(l.id).padStart(3, "0");
     const text = document.createElement("span");
     text.className = "archive-text";
+    if (l.title?.trim()) {
+      const name = document.createElement("strong");
+      name.append(textWithMark(l.title.trim()));
+      text.append(name, document.createElement("br"));
+    }
     text.append(textWithMark(l.letter));
     const tag = document.createElement("span");
     tag.className = "archive-theme";
-    tag.textContent = l.theme;
+    tag.textContent = l.themeName || l.theme;
     btn.append(no, text, tag);
     li.append(btn);
     return li;
