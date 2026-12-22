@@ -337,6 +337,30 @@ test("alerts: routine alerts have their own small daily share, so they can't use
   }
 });
 
+test("alerts: a slow email service holds up a fan's sign-up reply by at most a few seconds", async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const body = init?.body ? JSON.parse(init.body) : {};
+    // The confirmation goes out; the inbox alert hangs until its time limit gives up on it.
+    if (new URL(url).host === "api.resend.com" && !/Confirm your place/.test(body.subject || "")) {
+      return new Promise((_, reject) => init.signal.addEventListener("abort", () => reject(init.signal.reason)));
+    }
+    return real(url, init);
+  };
+  const keepAlive = setTimeout(() => {}, 10_000);
+  try {
+    const t = Date.now();
+    const res = await join("slow@b.co");
+    const took = Date.now() - t;
+    assert.equal(res.status, 200);
+    assert.equal(sent.filter((m) => /Confirm your place/.test(m.subject)).length, 1);
+    assert.ok(took >= 2000 && took < 4000, `reply took ${took} ms`);
+  } finally {
+    clearTimeout(keepAlive);
+    globalThis.fetch = real;
+  }
+});
+
 test("unsubscribe: pressing it again keeps the first date, still says you're out, and doesn't alert twice", async () => {
   await join("fan@b.co");
   const p = people.get("fan@b.co");

@@ -10,6 +10,9 @@ const INBOX = "boistnofficial@gmail.com";
 // daily share of their own, so a busy day or a sign-up script can't use up the emails fans need.
 // Error and sign-in alerts are never held back by it.
 export const ROUTINE_PER_DAY = 10;
+// A routine alert is sent while the fan waits for "check your inbox", so it gets less time than an
+// error or sign-in alert: a slow email service must not hold up their reply (it is best effort anyway).
+export const ROUTINE_WAIT_MS = 2500;
 
 const oneLine = (v, max = 200) => String(v ?? "").replace(/[\r\n\t]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 
@@ -38,7 +41,7 @@ ${rows.map(([k, v]) => `<p style="margin:0 0 6px"><span style="color:#A8A8A8">${
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers,
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.timeout(routine ? ROUTINE_WAIT_MS : 6000),
       body: JSON.stringify({
         from: env("EMAIL_FROM"),
         to: [env("ADMIN_ALERT_EMAIL") || env("BOOKING_EMAIL") || INBOX],
