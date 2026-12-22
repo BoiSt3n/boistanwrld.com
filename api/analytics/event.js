@@ -1,6 +1,7 @@
 // Visit tracking. Stores what the privacy page lists and nothing more: no IP, no visitor id.
 // Always answers 204 so a tracking hiccup never shows up for a visitor.
 import { allow, db, ipKey, plain } from "../_lib/core.js";
+import { captureError, guard } from "../_lib/sentry.js";
 
 const TYPES = new Set([
   "PAGE_VIEW", "STREAM_CLICK", "SOCIAL_CLICK", "SHARE",
@@ -55,7 +56,7 @@ async function record(row) {
   }
 }
 
-export async function POST(request) {
+async function handlePOST(request) {
   // Browsers say where a request comes from. Events posted from other websites are dropped.
   const from = request.headers.get("sec-fetch-site");
   if (from && from !== "same-origin") return done();
@@ -91,6 +92,9 @@ export async function POST(request) {
     if (within) await record(city ? { ...row, city } : row);
   } catch (err) {
     console.error("analytics:", err.message);
+    await captureError("analytics/event", err);
   }
   return done();
 }
+
+export const POST = guard("analytics/event", handlePOST);

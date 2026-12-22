@@ -1,10 +1,11 @@
 // Public letters: only what is published, or scheduled and now due.
 import { db, json } from "./_lib/core.js";
 import { reportError } from "./_lib/notify.js";
+import { guard } from "./_lib/sentry.js";
 
 const PAGE = 1000; // Supabase returns at most this many rows per request
 
-export async function GET() {
+async function handleGET() {
   try {
     const now = encodeURIComponent(new Date().toISOString());
     const query =
@@ -34,3 +35,5 @@ export async function GET() {
     return json({ error: "unavailable" }, 502);
   }
 }
+
+export const GET = guard("letters", handleGET);

@@ -4,6 +4,7 @@ import { allow, db, env, hash, ipKey, json, plain, visible } from "./_lib/core.j
 import { escapeHtml } from "./_lib/email.js";
 import { mailProblem, needsLookup, quickProblem, SHAPE } from "./_lib/email-check.js";
 import { reportError } from "./_lib/notify.js";
+import { guard } from "./_lib/sentry.js";
 
 const INBOX = "boistnofficial@gmail.com";
 const KINDS = { show: "Show", collab: "Collaboration", press: "Press" };
@@ -80,7 +81,7 @@ ${pairs.map(([k, v]) => `<p style="margin:0 0 6px"><span style="color:#A8A8A8">$
 /** Drops a repeat marker, best effort: if this fails too, the marker still runs out in 10 minutes. */
 const forget = (key) => db(`rate_limits?key=eq.${encodeURIComponent(key)}`, { method: "DELETE" }).catch(() => {});
 
-export async function POST(request) {
+async function handlePOST(request) {
   if (!request.headers.get("content-type")?.startsWith("application/json")) return json({ error: "invalid" }, 415);
   let input;
   try {
@@ -159,7 +160,7 @@ export async function POST(request) {
   return json({ ok: true });
 }
 
-export async function GET() {
+async function handleGET() {
   try {
     const [[kit], photos] = await Promise.all([
       db("press_kit?select=bio,photo_credit&limit=1"),
@@ -180,3 +181,6 @@ export async function GET() {
     return json({ error: "unavailable" }, 502);
   }
 }
+
+export const POST = guard("book", handlePOST);
+export const GET = guard("book", handleGET);

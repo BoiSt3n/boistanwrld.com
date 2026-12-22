@@ -24,7 +24,7 @@ Artist website and fan platform for BOI ST#N, an Afrobeats/Afro Soul artist. Bui
 ## Commands
 - Function tests: `node --test tests/*.test.js`
 - Local site with working letters and signup: `vercel dev` (a plain static server has no `/api`)
-- Vercel env: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`, `SITE_URL`
+- Vercel env: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `RESEND_API_KEY`, `EMAIL_FROM`, `SITE_URL`, `SENTRY_DSN` (server errors go to Sentry; unset = off)
 - Letters are edited in `/admin`, not in `Frontend/letters.json` (that file is only the original import)
 - Schema changes: add a numbered file in `supabase/migrations/`, apply to live Supabase only after an explicit yes
 - Launch readiness: `/launch-check`

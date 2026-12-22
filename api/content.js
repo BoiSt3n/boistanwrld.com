@@ -3,6 +3,7 @@
 import { db, env, json, lagosToday } from "./_lib/core.js";
 import { visibleReleases } from "./_lib/seo.js";
 import { reportError } from "./_lib/notify.js";
+import { guard } from "./_lib/sentry.js";
 
 export { lagosToday };
 
@@ -31,7 +32,7 @@ async function siteContent() {
   }
 }
 
-export async function GET() {
+async function handleGET() {
   const today = lagosToday();
   try {
     const [releases, videos, upcoming, past, site] = await Promise.all([
@@ -60,3 +61,5 @@ export async function GET() {
     return json({ error: "unavailable" }, 502);
   }
 }
+
+export const GET = guard("content", handleGET);

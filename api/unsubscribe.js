@@ -1,8 +1,9 @@
 // GET shows a button; POST (the button, or a mail app's one-click) unsubscribes.
 import { badLink, db, isUuid, page, tokenFrom, trouble } from "./_lib/core.js";
 import { notifyAdmin, reportError } from "./_lib/notify.js";
+import { guard } from "./_lib/sentry.js";
 
-export function GET(request) {
+function handleGET(request) {
   const token = tokenFrom(request);
   if (!isUuid(token)) return badLink();
   return page(
@@ -12,7 +13,7 @@ export function GET(request) {
   );
 }
 
-export async function POST(request) {
+async function handlePOST(request) {
   const token = tokenFrom(request);
   if (!isUuid(token)) return badLink();
   try {
@@ -36,3 +37,6 @@ export async function POST(request) {
     return trouble();
   }
 }
+
+export const GET = guard("unsubscribe", handleGET);
+export const POST = guard("unsubscribe", handlePOST);

@@ -7,6 +7,7 @@ import { adminFrom } from "../_lib/admin.js";
 import { allow, db, env, hash, isUuid, json } from "../_lib/core.js";
 import { mailingEmail, sendBatch } from "../_lib/email.js";
 import { reportError } from "../_lib/notify.js";
+import { guard } from "../_lib/sentry.js";
 
 const refuse = (error, status) => {
   console.warn(`mailing: refused ${status} ${error}`);
@@ -91,7 +92,7 @@ async function send(mailing) {
   return json({ status: finish.status, sent, total: claimed.total, reason: finish.last_error ?? null });
 }
 
-export async function POST(request) {
+async function handlePOST(request) {
   if (!env("RESEND_API_KEY") || !env("EMAIL_FROM") || !env("SITE_URL") || !env("SUPABASE_PUBLISHABLE_KEY")) {
     const missing = ["RESEND_API_KEY", "EMAIL_FROM", "SITE_URL", "SUPABASE_PUBLISHABLE_KEY"].filter((k) => !env(k));
     return refuse(`unavailable (missing ${missing.join(", ")})`, 503);
@@ -121,3 +122,5 @@ export async function POST(request) {
     return json({ error: "unavailable" }, 502);
   }
 }
+
+export const POST = guard("admin/mailing", handlePOST);

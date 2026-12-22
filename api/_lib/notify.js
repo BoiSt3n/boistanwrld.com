@@ -2,6 +2,7 @@
 // Best effort: a failed alert is logged and never changes what the visitor sees.
 import { allow, env } from "./core.js";
 import { escapeHtml } from "./email.js";
+import { captureError } from "./sentry.js";
 
 const INBOX = "boistnofficial@gmail.com";
 
@@ -54,6 +55,7 @@ ${rows.map(([k, v]) => `<p style="margin:0 0 6px"><span style="color:#A8A8A8">${
     return true;
   } catch (err) {
     console.error("notify:", err.message);
+    await captureError("notify", err);
     return false;
   }
 }
@@ -65,9 +67,12 @@ const QUIET_MS = 15 * 60_000;
 
 /** Emails the admin that something on the site failed. `where` is a short label like "subscribe". */
 export async function reportError(where, err) {
+  // Sentry keeps the record (with its own limit); the email below is the nudge.
+  const recorded = captureError(where, err);
   const now = Date.now();
-  if (now - (lastReported.get(where) ?? 0) < QUIET_MS) return false;
+  if (now - (lastReported.get(where) ?? 0) < QUIET_MS) { await recorded; return false; }
   lastReported.set(where, now);
   const what = oneLine(err?.message ?? err, 300);
-  return notifyAdmin(`Site error: ${oneLine(where, 60)}`, [["Where", where], ["What happened", what], ["Visitors saw", "a 'try again' message"]], `err/${where}/${Math.floor(now / QUIET_MS)}`);
+  const [emailed] = await Promise.all([notifyAdmin(`Site error: ${oneLine(where, 60)}`, [["Where", where], ["What happened", what], ["Visitors saw", "a 'try again' message"]], `err/${where}/${Math.floor(now / QUIET_MS)}`), recorded]);
+  return emailed;
 }

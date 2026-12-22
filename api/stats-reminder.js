@@ -3,6 +3,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { db, env, json } from "./_lib/core.js";
 import { reportError } from "./_lib/notify.js";
+import { guard } from "./_lib/sentry.js";
 
 function fromCron(request) {
   const secret = env("CRON_SECRET");
@@ -25,7 +26,7 @@ async function adminEmails() {
   return emails;
 }
 
-export async function GET(request) {
+async function handleGET(request) {
   if (!fromCron(request)) return json({ error: "unauthorized" }, 401);
   if (!env("RESEND_API_KEY") || !env("EMAIL_FROM") || !env("SITE_URL")) return json({ error: "unconfigured" }, 503);
   try {
@@ -56,3 +57,5 @@ export async function GET(request) {
     return json({ error: "unavailable" }, 502);
   }
 }
+
+export const GET = guard("stats-reminder", handleGET);

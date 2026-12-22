@@ -4,6 +4,7 @@ import { adminFrom } from "../_lib/admin.js";
 import { allow, clientIp, json } from "../_lib/core.js";
 import { notifyAdmin, reportError } from "../_lib/notify.js";
 import { sessionAlert } from "../_lib/session-alert.js";
+import { guard } from "../_lib/sentry.js";
 
 const HOW = {
   code: "New or unrecognised device: the authenticator code was entered",
@@ -21,7 +22,7 @@ function deviceName(ua = "") {
 
 const place = (v) => { try { return decodeURIComponent(v || ""); } catch { return ""; } };
 
-export async function POST(request) {
+async function handlePOST(request) {
   // The database's call (/api/admin/session-alert) carries a shared secret instead of an admin token.
   if (request.headers.has("x-hook-secret")) return sessionAlert(request);
   try {
@@ -51,3 +52,5 @@ export async function POST(request) {
     return json({ error: "unavailable" }, 502);
   }
 }
+
+export const POST = guard("admin/signin-alert", handlePOST);

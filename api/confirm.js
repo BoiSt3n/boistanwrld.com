@@ -1,6 +1,7 @@
 // Opening the link only shows a page, so mail scanners can't confirm anyone. The button does.
 import { badLink, db, isUuid, page, plain, tokenFrom, trouble, visible } from "./_lib/core.js";
 import { notifyAdmin, reportError } from "./_lib/notify.js";
+import { guard } from "./_lib/sentry.js";
 
 const find = async (token) =>
   (await db(`subscribers?token=eq.${token}&status=in.(pending,confirmed)&select=status,email,city,country`))[0];
@@ -11,7 +12,7 @@ const escapeHtml = (s) =>
 const box = (name, label) =>
   `<label class="pref"><input type="checkbox" name="${name}" checked> ${label}</label>`;
 
-export async function GET(request) {
+async function handleGET(request) {
   const token = tokenFrom(request);
   if (!isUuid(token)) return badLink();
   let person;
@@ -43,7 +44,7 @@ ${box("wants_general", "Other news")}
   );
 }
 
-export async function POST(request) {
+async function handlePOST(request) {
   const token = tokenFrom(request);
   if (!isUuid(token)) return badLink();
   try {
@@ -85,3 +86,6 @@ export async function POST(request) {
     return trouble();
   }
 }
+
+export const GET = guard("confirm", handleGET);
+export const POST = guard("confirm", handlePOST);
