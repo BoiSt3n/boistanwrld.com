@@ -17,3 +17,11 @@ test("every page that loads the Sentry loader loads it with async", () => {
   }
   assert.ok(seen >= 1, "no page loads the Sentry loader");
 });
+
+test("privacy page tells visitors Sentry receives their IP address and stores it in the US", () => {
+  const html = readFileSync("Frontend/privacy.html", "utf8");
+  const item = html.match(/<li><strong>Sentry<\/strong>[\s\S]*?<\/li>/);
+  assert.ok(item, "privacy page has no Sentry item");
+  assert.match(item[0], /IP address/);
+  assert.match(item[0], /United States/);
+});
