@@ -11,8 +11,8 @@ const PAGES = [
   ["/music", null, "0.8"],
   ["/letters", null, "0.8"],
   ["/book", "2026-12-18", "0.6"],
-  ["/privacy", "2026-12-20", "0.2"],
-  ["/terms", "2026-12-10", "0.2"],
+  ["/privacy", "2026-12-24", "0.2"],
+  ["/terms", "2026-12-13", "0.2"],
 ];
 
 const day = (t) => (t ? String(t).slice(0, 10) : null);
