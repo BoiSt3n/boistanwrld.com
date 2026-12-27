@@ -511,7 +511,7 @@ button.pan { width: 100%; border: 0; padding: 0; text-align: left; font: inherit
   .flap-t { width: 28px; height: 42px; font-size: 1.3rem; }
   .letter-step { flex: 0 0 auto; border: 0; margin: 0 auto 0 0; gap: 8px; }
   .letter-actions .ghost { flex: 0 0 auto; }
-  .pillars { grid-template-columns: 1fr 1fr; gap: 18px 30px; }
+  .pillars { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 30px; overflow-wrap: anywhere; }
   .layers { height: 760px; }
   .layer-word { font-size: 260px; }
 }
@@ -522,13 +522,15 @@ button.pan { width: 100%; border: 0; padding: 0; text-align: left; font: inherit
 @media (min-width: 960px) {
   .nav { display: flex; gap: 4px; }
   .nav a {
-    text-decoration: none; font-size: 0.9rem; letter-spacing: .08em; text-transform: uppercase;
+    text-decoration: none; font-size: min(0.9rem, 1.5vw); letter-spacing: .08em; text-transform: uppercase;
     color: var(--grey); padding: 12px 10px;
   }
   .nav a:hover { color: var(--off-white); }
   .nav a.is-current { color: var(--gold); }
   .menu-btn, .menu { display: none !important; }
   .sound-label { display: inline; }
+  .logo { font-size: min(1.2rem, 2vw); }
+  .sound-btn { font-size: min(0.85rem, 1.45vw); } /* stays in the bar with large text */
   .topbar { padding: 24px 40px; }
 
   .world { padding: 120px 0 96px; }

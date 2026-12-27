@@ -27,10 +27,11 @@ body {
 }
 a { color: var(--off-white); text-underline-offset: 3px; text-decoration-color: rgba(212,175,55,.6); }
 a:hover { color: var(--gold); }
+.page a { overflow-wrap: anywhere; } /* a long email address wraps with large text */
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 
 .page-top {
-  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
   max-width: 760px; margin: 0 auto; padding: 24px clamp(18px, 5vw, 32px);
 }
 .page-logo { font-weight: 700; letter-spacing: 0.04em; text-decoration: none; }
@@ -102,4 +103,3 @@ a:hover { color: var(--gold); }
 .song-row strong { display: block; font-weight: 500; }
 .song-line { display: block; color: var(--grey); font-size: 0.9rem; }
 .song-dot { flex: none; width: 72px; height: 72px; border-radius: 3px; background: radial-gradient(circle at 50% 50%, #d4af37 0 8%, #15120e 9%); }
-@media (max-width: 380px) { .page-top { flex-wrap: wrap; } }
