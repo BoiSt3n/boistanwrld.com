@@ -387,3 +387,12 @@ test("confirm: a POST that isn't a form is refused quietly, with no error email"
   assert.equal(people.get("a@b.co").status, "pending");
   assert.equal(sent.length, 0);
 });
+
+test("confirm: opening the link again shows the choices already made, so Confirm doesn't undo them", async () => {
+  await join("a@b.co");
+  const p = people.get("a@b.co");
+  const ticked = async () => [...(await (await confirm.GET(link("confirm", p.token))).text()).matchAll(/name="(wants_\w+)" checked/g)].map((m) => m[1]);
+  assert.equal((await ticked()).length, 4); // a new sign-up starts with everything ticked
+  await confirm.POST(formPost("confirm", p.token, { wants_letters: "on" }));
+  assert.deepEqual(await ticked(), ["wants_letters"]);
+});

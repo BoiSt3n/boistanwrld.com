@@ -4,13 +4,13 @@ import { notifyAdmin, reportError } from "./_lib/notify.js";
 import { guard } from "./_lib/sentry.js";
 
 const find = async (token) =>
-  (await db(`subscribers?token=eq.${token}&status=in.(pending,confirmed)&select=status,email,city,country`))[0];
+  (await db(`subscribers?token=eq.${token}&status=in.(pending,confirmed)&select=status,email,city,country,wants_letters,wants_music,wants_shows,wants_general`))[0];
 
 const escapeHtml = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-const box = (name, label) =>
-  `<label class="pref"><input type="checkbox" name="${name}" checked> ${label}</label>`;
+const box = (name, label, on) =>
+  `<label class="pref"><input type="checkbox" name="${name}"${on ? " checked" : ""}> ${label}</label>`;
 
 async function handleGET(request) {
   const token = tokenFrom(request);
@@ -26,17 +26,19 @@ async function handleGET(request) {
   }
   // The same link sits at the bottom of every mailing, so a forwarded email could open this page.
   // Once confirmed, the city and country they gave aren't shown; empty fields keep what's saved.
+  // Topic ticks do show the saved choice, or pressing Confirm again would turn everything back on.
   const confirmed = person.status === "confirmed";
   const shown = (v) => (confirmed ? "" : escapeHtml(v));
   const keep = confirmed ? ' placeholder="Leave empty to keep what you gave before"' : "";
+  const pick = (name, label) => box(name, label, !confirmed || person[name] !== false);
   return page(
     "Confirm your email",
     `<p>Choose what you'd like to hear about.</p>
 <form method="post" action="/api/confirm?token=${token}">
-${box("wants_letters", "New letters")}
-${box("wants_music", "New music")}
-${box("wants_shows", "Show dates")}
-${box("wants_general", "Other news")}
+${pick("wants_letters", "New letters")}
+${pick("wants_music", "New music")}
+${pick("wants_shows", "Show dates")}
+${pick("wants_general", "Other news")}
 <label class="field">City (optional)<input name="city" maxlength="80" autocomplete="address-level2" value="${shown(person.city)}"${keep}></label>
 <label class="field">Country (optional)<input name="country" maxlength="80" autocomplete="country-name" value="${shown(person.country)}"${keep}></label>
 <button type="submit">Confirm</button>
