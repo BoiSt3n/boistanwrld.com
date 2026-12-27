@@ -224,7 +224,7 @@ test("signup: caps fit a small email plan: per visitor per hour and per day, per
   const asks = () => calls.filter((c) => c.u.pathname.endsWith("/rpc/rate_hit")).map((c) => [c.body.p_key.split(":").slice(0, 2).join(":"), c.body.p_max, c.body.p_seconds]);
   await join("cap@gmail.com");
   // The last ask is the alert's own daily share (notify.js), after the fan's email has gone.
-  assert.deepEqual(asks(), [["sub:ip", 5, 3600], ["sub:ipday", 8, 86400], ["sub:to", 2, 86400], ["sub:all", 30, 3600], ["sub:day", 80, 86400], ["notify:routine", 10, 86400]]);
+  assert.deepEqual(asks(), [["sub:ip", 5, 3600], ["sub:ipday", 8, 86400], ["sub:to", 2, 86400], ["sub:all", 30, 3600], ["sub:day", 70, 86400], ["notify:routine", 10, 86400]]);
   // A domain that needs a DNS lookup has its own, roomier cap first, keyed like the others.
   calls = [];
   await join("cap@b.co");

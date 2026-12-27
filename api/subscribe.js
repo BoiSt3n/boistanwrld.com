@@ -51,7 +51,7 @@ async function handlePOST(request) {
       (await allow(`sub:ipday:${ipKey(request)}`, 8, 86400)) &&
       (await allow(`sub:to:${hash(email)}`, 2, 86400)) &&
       (await allow("sub:all", 30, 3600)) &&
-      (await allow("sub:day", 80, 86400));
+      (await allow("sub:day", 70, 86400));
     if (!within) return json({ error: "slow_down" }, 429);
 
     const where = `subscribers?email=eq.${encodeURIComponent(email)}`;

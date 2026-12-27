@@ -129,7 +129,7 @@ async function handlePOST(request) {
     const within =
       (await allow(`book:ip:${ipKey(request)}`, 4, 86400)) &&
       (await allow(`book:to:${hash(row.email)}`, 3, 86400)) &&
-      (await allow("book:all", 30, 86400));
+      (await allow("book:all", 15, 86400));
     if (!within) {
       await forget(same);
       return json({ error: "slow_down" }, 429);
