@@ -275,3 +275,10 @@ test("a misspelt or throwaway email is sent back with the fix, before anything i
   assert.equal(saved.length, 0);
   assert.equal(sent.length, 0);
 });
+
+test("control characters in an email or link are dropped instead of failing the save", async () => {
+  const res = await post({ kind: "collab", name: "Ada", email: "a\u0000da@venue.com", work_url: "https://x.test/\u0000song\ud800", message: "hi" });
+  assert.equal(res.status, 200);
+  assert.equal(saved[0].email, "ada@venue.com");
+  assert.equal(saved[0].work_url, "https://x.test/song\uFFFD");
+});

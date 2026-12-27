@@ -30,7 +30,7 @@ export function readRequest(input) {
   const row = {
     kind,
     name: line(input.name, 120),
-    email: typeof input.email === "string" ? input.email.trim().toLowerCase() : "",
+    email: plain(input.email).trim().toLowerCase(),
     message: plain(input.message).replace(/\r\n?/g, "\n").trim(),
   };
   if (!visible(row.name) || row.name.length > 120) return ["name"];
@@ -44,7 +44,7 @@ export function readRequest(input) {
       if (typeof raw !== "string" || !isDate(raw)) return [field];
       row[field] = raw;
     } else if (field === "work_url") {
-      const url = typeof raw === "string" ? raw.trim() : "";
+      const url = plain(raw).trim();
       if (url.length > 500 || !/^https:\/\/[^\s<>"]+$/.test(url)) return [field];
       row[field] = url;
     } else {
