@@ -11,6 +11,19 @@
     body.classList.remove("is-intro");
   };
 
+  // While the intro covers the page, keyboard and screen readers stay on the intro, not on the
+  // links hidden behind it. Lifted however the site gets opened.
+  const behind = document.querySelectorAll(".topbar, main");
+  if (stuck()) {
+    behind.forEach((n) => { n.inert = true; });
+    const watch = new MutationObserver(() => {
+      if (stuck()) return;
+      watch.disconnect();
+      behind.forEach((n) => { n.inert = false; });
+    });
+    watch.observe(body, { attributes: true, attributeFilter: ["class"] });
+  }
+
   // Enter: give the character a moment to do his entrance, then make sure the site is open.
   const skip = document.getElementById("intro-skip");
   if (skip) skip.addEventListener("click", () => setTimeout(open, 500));
