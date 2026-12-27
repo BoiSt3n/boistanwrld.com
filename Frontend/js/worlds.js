@@ -208,6 +208,11 @@ function toggleMenu(open = menu.hidden) {
   if (open) menu.querySelector("a")?.focus();
 }
 menuBtn.addEventListener("click", () => toggleMenu());
+// Turning a tablet or widening the window hides the menu and its button: close it too,
+// or the page behind stays locked.
+addEventListener("resize", () => {
+  if (!menu.hidden && !menuBtn.getClientRects().length) toggleMenu(false);
+});
 addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !menu.hidden) { toggleMenu(false); menuBtn.focus(); }
 });
