@@ -315,6 +315,7 @@ function showLetter(next, { animate = true, dir = 1 } = {}) {
 }
 
 function step(dir) {
+  if (noLetters()) return;
   const list = pool();
   if (!list.length) return;
   const i = list.indexOf(shown);
@@ -324,6 +325,7 @@ function step(dir) {
 }
 
 function pickRandom() {
+  if (noLetters()) return;
   const list = pool();
   if (!list.length) return;
   let next = list[Math.floor(Math.random() * list.length)];
@@ -398,13 +400,35 @@ function renderArchive() {
   $("#archive-more").hidden = found.length <= archiveLimit;
 }
 
+const builtInArchiveLabel = $("#archive-toggle-label").textContent;
+
+/* The letters didn't arrive (weak connection, server trouble): say so and try again,
+   rather than opening an empty box with buttons that do nothing. */
+async function retryLetters() {
+  const status = $("#archive-status");
+  status.textContent = "Loading the letters…";
+  await loadLetters();
+  if (letters.length) return renderArchive();
+  const link = el("a", null, "open the letters page");
+  link.href = "/letters";
+  status.replaceChildren("The letters couldn't load. Check your connection and try again, or ", link, ".");
+}
+/** True while there are no letters to turn: opens the box, which says why and tries again. */
+function noLetters() {
+  if (letters.length) return false;
+  if (archive.hidden) setArchive(true);
+  else retryLetters();
+  return true;
+}
+
 function setArchive(open) {
   archive.hidden = !open;
   $("#archive-toggle").setAttribute("aria-expanded", String(open));
-  $("#archive-toggle-label").textContent = open ? "Close the letters" : `Read all ${letters.length || 200} letters`;
+  $("#archive-toggle-label").textContent = open ? "Close the letters" : letters.length ? `Read all ${letters.length} letters` : builtInArchiveLabel;
   if (open) {
     archiveLimit = ARCHIVE_PAGE;
-    renderArchive();
+    if (letters.length) renderArchive();
+    else retryLetters();
     sound.play("paper");
   } else {
     sound.play("tap");
@@ -505,16 +529,20 @@ function addNewThemes() {
   });
 }
 
-async function loadLetters() {
+let lettersRequest = null; // one request at a time, however many taps
+function loadLetters() {
+  return (lettersRequest ??= fetchLetters().finally(() => { lettersRequest = null; }));
+}
+async function fetchLetters() {
   try {
     // Only published letters, managed from /admin
-    const res = await fetch("/api/letters");
+    const res = await sendWithin("/api/letters", {});
     if (!res.ok) return;
     letters = (await res.json()).sort((a, b) => a.id - b.id);
   } catch { return; /* keep the letter already in the HTML */ }
   if (!letters.length) return;
   addNewThemes();
-  $("#archive-toggle-label").textContent = `Read all ${letters.length} letters`;
+  if (archive.hidden) $("#archive-toggle-label").textContent = `Read all ${letters.length} letters`;
   $$(".theme").forEach((b) => b.setAttribute("aria-pressed", String(b.classList.contains("is-on"))));
   if (!openFromHash()) showLetter(letters[0], { animate: false });
 }
