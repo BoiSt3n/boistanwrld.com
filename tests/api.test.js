@@ -376,3 +376,14 @@ test("unsubscribe: pressing it again keeps the first date, still says you're out
   // A token nobody has is still a bad link.
   assert.equal((await unsubscribe.POST(formPost("unsubscribe", randomUUID()))).status, 404);
 });
+
+test("confirm: a POST that isn't a form is refused quietly, with no error email", async () => {
+  await join("a@b.co");
+  const { token } = people.get("a@b.co");
+  sent = [];
+  for (const init of [{ method: "POST" }, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }]) {
+    assert.equal((await confirm.POST(link("confirm", token, init))).status, 400);
+  }
+  assert.equal(people.get("a@b.co").status, "pending");
+  assert.equal(sent.length, 0);
+});

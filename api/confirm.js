@@ -47,8 +47,15 @@ ${box("wants_general", "Other news")}
 async function handlePOST(request) {
   const token = tokenFrom(request);
   if (!isUuid(token)) return badLink();
+  // Only the confirm page's own form belongs here. A bot's empty or JSON request is not a site
+  // fault, so it gets a plain refusal and never an error email (which would use up the daily quota).
+  let form;
   try {
-    const form = await request.formData();
+    form = await request.formData();
+  } catch {
+    return page("That didn't work", "<p>Open the link in your email again and press Confirm.</p>", 400);
+  }
+  try {
     const person = await find(token);
     if (!person) return badLink();
     const text = (name) => {
