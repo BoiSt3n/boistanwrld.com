@@ -804,7 +804,7 @@ function renderVideos(videos) {
       copy.append(el("span", "pan-title", v.title));
       pan.append(el("span", "pan-shade"), playIcon(), copy);
       // Load the heavy player only when asked
-      pan.addEventListener("click", () => {
+      pan.addEventListener("click", (e) => {
         sound.play("whoosh");
         const iframe = el("iframe");
         iframe.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1`;
@@ -815,6 +815,7 @@ function renderVideos(videos) {
         const live = el("div", "pan is-playing");
         live.append(iframe);
         pan.replaceWith(live);
+        if (e.detail === 0) iframe.focus({ preventScroll: true }); // the button that had focus is gone
         sound.duck(true);
         trackBoiEvent({ type: "VIDEO_PLAY", entity: "Video", entityId: v.id });
       }, { once: true });
