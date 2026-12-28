@@ -474,6 +474,7 @@ archiveList.addEventListener("click", (e) => {
   showLetter(l);
   history.replaceState(null, "", `#letter-${l.id}`);
   $("#letter").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+  if (e.detail === 0) moveFocus($("#letter")); // the list is rebuilt, which would drop keyboard focus
 });
 
 /* ---------- Controls ---------- */
