@@ -120,7 +120,7 @@ async function handlePOST(request) {
 
   // The same request again within 10 minutes is a double tap, or a retry after a dropped reply:
   // it already arrived, so say so without saving or emailing it twice (and without using up a try).
-  const same = `book:same:${hash(JSON.stringify([row.kind, row.email, row.name, row.message]))}`;
+  const same = `book:same:${hash(JSON.stringify(row))}`;
   let claimed = false;
   try {
     if (!(await allow(same, 1, 600))) return json({ ok: true, repeat: true });

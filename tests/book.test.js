@@ -282,3 +282,11 @@ test("control characters in an email or link are dropped instead of failing the 
   assert.equal(saved[0].email, "ada@venue.com");
   assert.equal(saved[0].work_url, "https://x.test/song\uFFFD");
 });
+
+test("the same message with a corrected date or city is a new request, not a repeat", async () => {
+  await post(show);
+  const res = await post({ ...show, show_date: "2027-03-08", city: "Abuja" });
+  assert.deepEqual(await res.json(), { ok: true });
+  assert.equal(saved.length, 2);
+  assert.equal(saved[1].show_date, "2027-03-08");
+});
