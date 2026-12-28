@@ -217,7 +217,13 @@ addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !menu.hidden) { toggleMenu(false); menuBtn.focus(); }
 });
 
-function go(name) {
+/* Keyboard and screen-reader users are taken to what they chose, not left behind on the control. */
+function moveFocus(node) {
+  node.tabIndex = -1;
+  node.focus({ preventScroll: true });
+}
+
+function go(name, byKeyboard) {
   const target = name === "home" ? $("#home") : document.getElementById(name);
   if (!target) return;
   if (!menu.hidden) toggleMenu(false);
@@ -229,6 +235,7 @@ function go(name) {
   }
   target.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
   history.replaceState(null, "", name === "home" ? location.pathname : `#${name}`);
+  if (byKeyboard) moveFocus(target);
 }
 document.addEventListener("click", (e) => {
   const el = e.target.closest("a, button");
@@ -239,7 +246,7 @@ document.addEventListener("click", (e) => {
   const link = e.target.closest("[data-go]");
   if (!link) return;
   e.preventDefault();
-  go(link.dataset.go);
+  go(link.dataset.go, e.detail === 0); // detail 0: Enter or a screen reader, not a pointer
 });
 
 /* ==========================================================================

@@ -67,6 +67,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
+main [tabindex="-1"]:focus { outline: none; } /* a section or letter we moved focus to, not a control */
 
 /* ---------- Atmosphere ---------- */
 .rain { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
