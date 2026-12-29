@@ -442,9 +442,16 @@ export function createSound({ button, reduceMotion = false, lite = false } = {})
 
   // A visitor who turned sound on last time gets it back on their first tap
   // (browsers won't allow it before a gesture).
+  // A phone only allows it when the finger lifts (pointerup), so keep trying until it really runs.
   if (wantsOn) {
-    const resume = () => { if (wantsOn && !on) start(); };
-    ["pointerdown", "keydown"].forEach((ev) => addEventListener(ev, resume, { once: true, capture: true }));
+    const events = ["pointerdown", "pointerup", "keydown"];
+    const done = () => events.forEach((ev) => removeEventListener(ev, resume, true));
+    const resume = () => {
+      if (!wantsOn || ctx?.state === "running") return done();
+      if (!on) start();
+      else ctx?.resume();
+    };
+    events.forEach((ev) => addEventListener(ev, resume, true));
   }
 
   document.addEventListener("visibilitychange", () => {
