@@ -46,12 +46,31 @@ const fromAuth = (data) => ({
   expires: Date.now() + (Number(data.expires_in) || 3600) * 1000,
 });
 
+const TRY_AGAIN = "The connection dropped or is too slow. Try again.";
+const NOT_SURE = "The connection dropped or is too slow, so I can't tell if that saved. Check before you try again.";
+
+/** fetch that gives up after `ms` (the reply's body included), so no button waits forever. */
+async function within(url, init = {}, lost = TRY_AGAIN, ms = 30_000) {
+  if (navigator.onLine === false) throw new Error("You're offline. Nothing was changed.");
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), ms);
+  try {
+    const res = await fetch(url, { ...init, signal: stop.signal });
+    return { res, text: await res.text() };
+  } catch {
+    throw new Error(lost);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function call(path, { method = "GET", body, token, prefer } = {}) {
   const headers = { apikey: config.key, "Content-Type": "application/json" };
   if (token) headers.Authorization = `Bearer ${token}`;
   if (prefer) headers.Prefer = prefer;
-  const res = await fetch(`${config.url}${path}`, { method, headers, body: body && JSON.stringify(body) });
-  const text = await res.text();
+  // Reading and signing in are safe to repeat; anything else may have been saved before the reply was lost.
+  const lost = method === "GET" || /^\/auth\/|\/rpc\/am_admin$/.test(path) ? TRY_AGAIN : NOT_SURE;
+  const { res, text } = await within(`${config.url}${path}`, { method, headers, body: body && JSON.stringify(body) }, lost);
   const data = text ? JSON.parse(text) : null;
   if (!res.ok) throw Object.assign(new Error(data?.msg || data?.message || data?.error_description || `Error ${res.status}`), { status: res.status });
   return data;
@@ -193,7 +212,7 @@ async function busy(button, action) {
   if (button) button.disabled = true;
   say();
   try { await action(); }
-  catch (err) { say(err.message === "Failed to fetch" ? "No connection. Nothing was changed." : err.message); }
+  catch (err) { say(err.message); }
   finally { if (button) button.disabled = false; }
 }
 
@@ -655,12 +674,13 @@ let lastShrink = "";
 async function uploadPicture(folder, file, max, options) {
   const picture = await shrink(file, max, options);
   const path = `${folder}/${crypto.randomUUID()}.${picture.type === "image/webp" ? "webp" : "jpg"}`;
-  const res = await fetch(`${config.url}/storage/v1/object/media/${path}`, {
+  const failed = "The picture didn't upload. Nothing was saved. Try again.";
+  const { res } = await within(`${config.url}/storage/v1/object/media/${path}`, {
     method: "POST",
     headers: { apikey: config.key, Authorization: `Bearer ${await token()}`, "Content-Type": picture.type, "cache-control": "31536000" },
     body: picture,
-  });
-  if (!res.ok) throw new Error("The picture didn't upload. Nothing was saved. Try again.");
+  }, failed, 120_000);
+  if (!res.ok) throw new Error(failed);
   return path;
 }
 
@@ -1030,12 +1050,15 @@ async function saveMailing() {
 }
 
 async function sendCall(action) {
-  const res = await fetch("/api/admin/mailing", {
+  const { res, text } = await within("/api/admin/mailing", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Admin-Token": await token() },
     body: JSON.stringify({ id: mailing.id, action }),
-  });
-  const data = await res.json().catch(() => ({}));
+  }, action === "send"
+    ? "The connection dropped while sending, so some emails may have gone out. Wait a minute, open Mailings to check, then tap Continue sending: nobody gets it twice."
+    : TRY_AGAIN, 320_000); // the server may work for up to five minutes
+  let data = {};
+  try { data = JSON.parse(text); } catch { /* an error page, not our reply */ }
   if (res.ok) return data;
   throw new Error({
     unauthorized: "Your session ended. Please sign in again.",
@@ -1076,6 +1099,9 @@ async function runSend() {
     out = await sendCall("send");
     // A very long list stops each run before the server's time limit; carry straight on.
     while (out.status === "paused" && !out.reason) out = await sendCall("send");
+  } catch (err) {
+    $("#mailing-state").textContent = ""; // not "Sending…" any more
+    throw err;
   } finally {
     form.removeAttribute("aria-busy");
     $("#mailing-fields").disabled = false;
@@ -1262,9 +1288,9 @@ $("#add-category").addEventListener("submit", (e) => {
 
 /* ---------- Start ---------- */
 async function start() {
-  const res = await fetch("/api/config");
+  const { res, text } = await within("/api/config", {}, "The admin couldn't load. Check your connection and reload the page.");
   if (!res.ok) throw new Error("The admin isn't set up yet: the Supabase settings are missing on the server.");
-  config = await res.json();
+  config = JSON.parse(text);
 
   // Reset and invite emails land here with the session after the #.
   const hash = new URLSearchParams(location.hash.slice(1));
