@@ -181,6 +181,19 @@ function bioText() {
   ].join("\r\n");
 }
 
+/** One press photo for the ZIP. Gives up after 90 seconds, so a stalled connection can't spin forever. */
+async function photo(url) {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 90_000);
+  try {
+    const res = await fetch(url, { credentials: "omit", signal: stop.signal });
+    if (!res.ok) throw new Error(String(res.status));
+    return { type: res.headers.get("content-type") || "", data: new Uint8Array(await res.arrayBuffer()) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 $("#kit-zip").addEventListener("click", async (e) => {
   const button = e.currentTarget;
   const note = $("#kit-status");
@@ -189,11 +202,9 @@ $("#kit-zip").addEventListener("click", async (e) => {
   try {
     const files = [{ name: "BOI-STN-bio.txt", data: new TextEncoder().encode(bioText()) }];
     for (const [i, p] of kitPhotos.entries()) {
-      const res = await fetch(p.full, { credentials: "omit" });
-      if (!res.ok) throw new Error(String(res.status));
-      const type = res.headers.get("content-type") || "";
+      const { type, data } = await photo(p.full);
       const ext = type.includes("webp") ? "webp" : type.includes("png") ? "png" : "jpg";
-      files.push({ name: `BOI-STN-photo-${i + 1}.${ext}`, data: new Uint8Array(await res.arrayBuffer()) });
+      files.push({ name: `BOI-STN-photo-${i + 1}.${ext}`, data });
     }
     const url = URL.createObjectURL(new Blob([makeZip(files)], { type: "application/zip" }));
     const a = el("a", { href: url, download: "BOI-STN-press-kit.zip" });
