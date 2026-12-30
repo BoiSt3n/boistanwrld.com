@@ -71,8 +71,12 @@ async function call(path, { method = "GET", body, token, prefer } = {}) {
   // Reading and signing in are safe to repeat; anything else may have been saved before the reply was lost.
   const lost = method === "GET" || /^\/auth\/|\/rpc\/am_admin$/.test(path) ? TRY_AGAIN : NOT_SURE;
   const { res, text } = await within(`${config.url}${path}`, { method, headers, body: body && JSON.stringify(body) }, lost);
-  const data = text ? JSON.parse(text) : null;
-  if (!res.ok) throw Object.assign(new Error(data?.msg || data?.message || data?.error_description || `Error ${res.status}`), { status: res.status });
+  let data = null, garbled = false;
+  try { data = text ? JSON.parse(text) : null; } catch { garbled = true; } // a gateway's error page
+  if (!res.ok || garbled) {
+    const plain = `The server had a problem. ${lost === NOT_SURE ? "Check whether that saved before you try again." : "Try again in a minute."} (Code ${res.status})`;
+    throw Object.assign(new Error(data?.msg || data?.message || data?.error_description || plain), { status: res.status });
+  }
   return data;
 }
 
