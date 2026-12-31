@@ -9,7 +9,13 @@ import { createSound } from "./sound.js";
 import { explainEmail } from "./email-hint.js";
 
 const body = document.body;
-const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const systemCalm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// The visitor's own "Pause motion" choice, remembered on this device. Either one stills the page.
+const MOTION_KEY = "boi-motion-off";
+let motionOff = false;
+try { motionOff = localStorage.getItem(MOTION_KEY) === "1"; } catch { /* storage blocked: motion stays on */ }
+let reduceMotion = systemCalm || motionOff;
+document.body.classList.toggle("motion-off", motionOff);
 const device = detectDeviceCapabilities();
 body.classList.add(`device-${device.category}`);
 
@@ -122,18 +128,15 @@ const RAIN_REST_MS = 20_000;
 let lastInput = performance.now();
 function startRain() {
   lastInput = performance.now();
-  if (rain.running || !rain.ctx) return;
+  if (reduceMotion || rain.running || !rain.ctx) return;
   rain.running = true;
   t0 = performance.now();
   requestAnimationFrame(drawRain);
 }
 function stopRain() { rain.running = false; }
 setupRain();
-if (reduceMotion) {
-  // One still frame of rain texture, no movement
-  rain.cur = { ...MOODS.home, c: [...MOODS.home.c] };
-  drawRain(performance.now());
-} else {
+if (reduceMotion) drawRain(performance.now()); // one still frame of rain texture, no movement
+{
   // The intro covers the whole screen with its own opaque background, so rain drawn under it is never
   // seen: it starts when the site opens (finishIntro), and stops while the tab is hidden.
   // (intro-guard.js can open the site without finishIntro if hero.js fails, so watch the class too.)
@@ -158,6 +161,26 @@ addEventListener("resize", () => {
     if (!rain.running) drawRain(performance.now()); // resizing clears the canvas: put one frame back
   }, 200);
 });
+
+// "Pause motion" (footer and menu). Hidden when the device already asks for less motion.
+function showMotionChoice() {
+  $$(".motion-btn").forEach((b) => {
+    b.hidden = systemCalm;
+    b.textContent = motionOff ? "Play motion" : "Pause motion";
+  });
+}
+$$(".motion-btn").forEach((b) => b.addEventListener("click", () => {
+  motionOff = !motionOff;
+  reduceMotion = systemCalm || motionOff;
+  try { motionOff ? localStorage.setItem(MOTION_KEY, "1") : localStorage.removeItem(MOTION_KEY); } catch { /* not remembered */ }
+  body.classList.toggle("motion-off", motionOff);
+  showMotionChoice();
+  if (reduceMotion) stopRain();
+  else if (body.classList.contains("intro-done")) startRain();
+  if (reduceMotion) $$("#layers [data-speed]").forEach((it) => (it.style.transform = ""));
+  dispatchEvent(new CustomEvent("boi:motion", { detail: { off: motionOff } }));
+}));
+showMotionChoice();
 
 /* ==========================================================================
    4. Active world — modulates mood and nav
@@ -1094,9 +1117,10 @@ if (dotsFig && "IntersectionObserver" in window) {
 }
 
 /* Magnetic Listen buttons (mouse only): they lean towards the cursor */
-if (finePointer && !reduceMotion) {
+if (finePointer && !systemCalm) {
   $$(".mag").forEach((b) => {
     b.addEventListener("pointermove", (e) => {
+      if (reduceMotion) return;
       const r = b.getBoundingClientRect();
       const x = (e.clientX - r.left - r.width / 2) * 0.25;
       const y = (e.clientY - r.top - r.height / 2) * 0.35;
@@ -1108,11 +1132,12 @@ if (finePointer && !reduceMotion) {
 
 /* About: three layers drift at different speeds as you scroll */
 const layers = $("#layers");
-if (layers && !reduceMotion && device.category !== "low") {
+if (layers && !systemCalm && device.category !== "low") {
   const items = $$("[data-speed]", layers);
   let ticking = false;
   const move = () => {
     ticking = false;
+    if (reduceMotion) return;
     const r = layers.getBoundingClientRect();
     if (r.bottom < 0 || r.top > innerHeight) return;
     const off = r.top + r.height / 2 - innerHeight / 2;

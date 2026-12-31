@@ -1,6 +1,8 @@
 // One character for the whole visit: flies in, plays with you, opens the site, then works in it.
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const systemCalm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+// calm follows the device setting or the visitor's "Pause motion" choice (worlds.js)
+let calm=systemCalm;try{calm=calm||localStorage.getItem('boi-motion-off')==='1'}catch{}
 const intro=$('#intro'),body=new Image(),aura=new Image();body.src='Images/boi/body.webp';aura.src='Images/boi/aura.webp';
 const c=document.createElement('canvas');c.className='hero-layer';c.setAttribute('aria-hidden','true');
 const pet=document.createElement('button');pet.className='pet';pet.type='button';pet.setAttribute('aria-label','BOI, your guide');
@@ -86,6 +88,7 @@ async function takeLetter(form){
 async function moment(fn){if(busy||calm)return;busy=true;try{await fn()}finally{busy=false;rest=performance.now()+900}}
 addEventListener('boi:signup',e=>moment(()=>e.detail.city?flipCity(e.detail.city,e.detail.form):takeLetter(e.detail.form)));
 addEventListener('focusin',()=>{if(!busy)work()});
+addEventListener('boi:motion',e=>{calm=systemCalm||e.detail.off;spin=0;trail.length=0;sparks.length=0;wake()});
 const tricks={home:stealHash,music:spinRecord,letters:sendLetter};
 // at the bottom of the page a tap takes you back to the top
 const atEnd=()=>scrollY+innerHeight>=document.documentElement.scrollHeight-80;

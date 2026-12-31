@@ -587,6 +587,15 @@ button.pan { width: 100%; border: 0; padding: 0; text-align: left; font: inherit
   .flap-t { opacity: 1; transform: none; }
 }
 
+/* "Pause motion": the same stillness, chosen on the page */
+.motion-off *, .motion-off *::before, .motion-off *::after { animation: none !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
+.motion-off .letter blockquote .w, .motion-off .hero-line { opacity: 1; }
+.motion-off .flap-t { opacity: 1; transform: none; }
+.motion-btn { min-height: 44px; padding: 0 16px; border: 1px solid var(--rule); border-radius: 2px; background: transparent; color: var(--grey); font-size: .9rem; cursor: pointer; }
+.motion-btn:hover { color: var(--off-white); }
+.motion-btn[hidden] { display: none; }
+.menu .motion-btn { margin-top: 24px; }
+
 /* the character's record trick */
 .vinyl::after { border-radius: 50%; content: attr(data-mark); position: absolute; inset: 39%; display: grid; place-items: center; font: 800 1rem Outfit, sans-serif; color: #0b0b0b; }
 .vinyl.pulled { animation: pulled 3.4s cubic-bezier(.45,0,.2,1) both; }
