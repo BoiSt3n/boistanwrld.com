@@ -17,3 +17,7 @@ test("the page and the character read the same saved choice", () => {
 test("the rain stops drawing when left alone", () => {
   assert.match(read("js/worlds.js"), /now - lastInput > RAIN_REST_MS\) rain\.running = false/);
 });
+
+test("pausing motion also stops smooth scrolling", () => {
+  assert.match(read("css/site.css"), /html:has\(body\.motion-off\) \{ scroll-behavior: auto; \}/);
+});

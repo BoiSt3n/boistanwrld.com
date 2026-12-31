@@ -588,6 +588,7 @@ button.pan { width: 100%; border: 0; padding: 0; text-align: left; font: inherit
 }
 
 /* "Pause motion": the same stillness, chosen on the page */
+html:has(body.motion-off) { scroll-behavior: auto; }
 .motion-off *, .motion-off *::before, .motion-off *::after { animation: none !important; transition-duration: 0.01ms !important; transition-delay: 0s !important; }
 .motion-off .letter blockquote .w, .motion-off .hero-line { opacity: 1; }
 .motion-off .flap-t { opacity: 1; transform: none; }
