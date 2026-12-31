@@ -21,3 +21,7 @@ test("the rain stops drawing when left alone", () => {
 test("pausing motion also stops smooth scrolling", () => {
   assert.match(read("css/site.css"), /html:has\(body\.motion-off\) \{ scroll-behavior: auto; \}/);
 });
+
+test("stopping the rain cancels the queued frame", () => {
+  assert.match(read("js/worlds.js"), /function stopRain\(\) \{[^}]*cancelAnimationFrame\(rain\.frame\)/);
+});

@@ -91,7 +91,7 @@ let rainOdd = false;
 function drawRain(now) {
   const { ctx, cur, target } = rain;
   if (!ctx) return;
-  if (rain.running && rainSkip && (rainOdd = !rainOdd)) { requestAnimationFrame(drawRain); return; }
+  if (rain.running && rainSkip && (rainOdd = !rainOdd)) { rain.frame = requestAnimationFrame(drawRain); return; }
   const dt = Math.min(50, now - t0) / 16.67;
   t0 = now;
   // Ease towards the active world's mood
@@ -120,7 +120,7 @@ function drawRain(now) {
     ctx.stroke();
   }
   if (now - lastInput > RAIN_REST_MS) rain.running = false; // the last frame stays on screen
-  if (rain.running) requestAnimationFrame(drawRain);
+  if (rain.running) rain.frame = requestAnimationFrame(drawRain);
 }
 // Left alone for 20 seconds the rain holds still (as the character falls asleep), to spare the
 // phone's battery. Any touch, scroll or key starts it again.
@@ -131,9 +131,12 @@ function startRain() {
   if (reduceMotion || rain.running || !rain.ctx) return;
   rain.running = true;
   t0 = performance.now();
-  requestAnimationFrame(drawRain);
+  rain.frame = requestAnimationFrame(drawRain);
 }
-function stopRain() { rain.running = false; }
+function stopRain() {
+  rain.running = false;
+  cancelAnimationFrame(rain.frame); // a frame still queued would start a second loop on return
+}
 setupRain();
 if (reduceMotion) drawRain(performance.now()); // one still frame of rain texture, no movement
 {
