@@ -69,7 +69,8 @@ async function handlePOST(request) {
       method: "PATCH",
       body: {
         status: "confirmed",
-        confirmed_at: new Date().toISOString(),
+        // The first confirmation date is the consent record and the send order: keep it.
+        confirmed_at: person.status === "confirmed" ? undefined : new Date().toISOString(),
         unsubscribed_at: null, // signed up again after unsubscribing: they're back
         wants_letters: form.has("wants_letters"),
         wants_music: form.has("wants_music"),
