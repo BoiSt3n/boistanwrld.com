@@ -64,6 +64,11 @@ ${rows.map(([k, v]) => `<p style="margin:0 0 6px"><span style="color:#A8A8A8">${
 // on purpose: it must still work when the database is the thing that is down.
 const lastReported = new Map();
 const QUIET_MS = 15 * 60_000;
+// And no more than this many error emails a day, so a long fault can't use up the emails fans need.
+// Sentry still records every one. Counted per running server, so it is a brake, not an exact limit.
+export const ERRORS_PER_DAY = 5;
+let errorDay = 0;
+let errorsToday = 0;
 
 /** Emails the admin that something on the site failed. `where` is a short label like "subscribe". */
 export async function reportError(where, err) {
@@ -72,6 +77,10 @@ export async function reportError(where, err) {
   const now = Date.now();
   if (now - (lastReported.get(where) ?? 0) < QUIET_MS) { await recorded; return false; }
   lastReported.set(where, now);
+  const day = Math.floor(now / 86_400_000);
+  if (day !== errorDay) { errorDay = day; errorsToday = 0; }
+  if (errorsToday >= ERRORS_PER_DAY) { await recorded; return false; }
+  errorsToday += 1;
   const what = oneLine(err?.message ?? err, 300);
   const [emailed] = await Promise.all([notifyAdmin(`Site error: ${oneLine(where, 60)}`, [["Where", where], ["What happened", what], ["Visitors saw", "a 'try again' message"]], `err/${where}/${Math.floor(now / QUIET_MS)}`), recorded]);
   return emailed;
