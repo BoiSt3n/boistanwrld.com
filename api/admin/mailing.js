@@ -70,11 +70,14 @@ async function send(mailing) {
       const out = await sendBatch(emails, key);
       if (out.quota) { finish = { status: "paused", last_error: "quota" }; break; }
 
-      await db("mailing_sends?on_conflict=mailing_id,subscriber_id", {
+      // These emails have gone: recording them is what stops a later run sending them again,
+      // so one dropped database request is tried again (a repeat is ignored).
+      const record = () => db("mailing_sends?on_conflict=mailing_id,subscriber_id", {
         method: "POST",
         body: people.map((p, i) => ({ mailing_id: mailing.id, subscriber_id: p.id, email_id: out.ids[i] ?? null })),
         prefer: "resolution=ignore-duplicates,return=minimal",
       });
+      await record().catch(record);
       sent += people.length;
       await db(`mailings?id=eq.${mailing.id}`, { method: "PATCH", body: { sent_count: sent } });
     }

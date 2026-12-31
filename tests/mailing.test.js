@@ -73,6 +73,7 @@ globalThis.fetch = async (url, init = {}) => {
   }
   if (path === "rpc/mailing_recipients") (globalThis.recipientLimits ??= []).push(body.p_limit);
   if (path === "rpc/mailing_recipients") return Response.json(due().slice(0, body.p_limit).map(({ id, email, token }) => ({ id, email, token })));
+  if (path === "mailing_sends" && globalThis.failRecord) { globalThis.failRecord--; return Response.json({}, { status: 503 }); }
   if (path === "mailing_sends") { body.forEach((r) => state.sends.set(r.subscriber_id, r)); return new Response(null, { status: 201 }); }
   if (path === "mailings") {
     if (init.method === "PATCH") { Object.assign(state.mailing, body); return new Response(null, { status: 204 }); }
@@ -199,4 +200,12 @@ test("send: counts recipients in the database when migration 0013 is there", asy
     assert.equal(globalThis.countCalls, 1);
     assert.ok(globalThis.recipientLimits.every((n) => n <= 1000), "no longer loads everyone just to count");
   } finally { globalThis.countRpc = false; }
+});
+
+test("a dropped record of sent emails is retried, so nobody is emailed twice later", async () => {
+  globalThis.failRecord = 1;
+  const res = await post({ id: MAILING, action: "send" });
+  assert.equal((await res.json()).status, "sent");
+  assert.equal(state.sends.size, 3);
+  assert.equal(batches.length, 1);
 });
