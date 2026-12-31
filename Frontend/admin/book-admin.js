@@ -189,8 +189,11 @@ export function initBook({ rest, el, say, busy, tab, uploadPicture, deletePictur
       });
       if (!saved) throw new Error("Nothing was saved. Sign in again and retry.");
     } catch (err) {
-      deletePicture(full);
-      deletePicture(path);
+      // Unsure whether the row was saved: keep the files, or a saved photo would lose its pictures.
+      if (!err.unsure) {
+        deletePicture(full);
+        deletePicture(path);
+      }
       throw err;
     }
     await loadPress();

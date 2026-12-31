@@ -190,7 +190,8 @@ export function initSite({ rest, el, say, busy, uploadPicture, deletePicture, pi
       });
       if (!saved) throw new Error("Nothing was saved. Sign in again and retry.");
     } catch (err) {
-      made.forEach(deletePicture);
+      // Unsure whether the row was saved: keep the files, or a saved photo would lose its pictures.
+      if (!err.unsure) made.forEach(deletePicture);
       state.textContent = "";
       throw err;
     }

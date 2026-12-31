@@ -58,7 +58,8 @@ async function within(url, init = {}, lost = TRY_AGAIN, ms = 30_000) {
     const res = await fetch(url, { ...init, signal: stop.signal });
     return { res, text: await res.text() };
   } catch {
-    throw new Error(lost);
+    // "unsure": the change may have reached the database, so nothing it points at should be cleaned up.
+    throw Object.assign(new Error(lost), { unsure: lost === NOT_SURE });
   } finally {
     clearTimeout(timer);
   }
@@ -75,7 +76,8 @@ async function call(path, { method = "GET", body, token, prefer } = {}) {
   try { data = text ? JSON.parse(text) : null; } catch { garbled = true; } // a gateway's error page
   if (!res.ok || garbled) {
     const plain = `The server had a problem. ${lost === NOT_SURE ? "Check whether that saved before you try again." : "Try again in a minute."} (Code ${res.status})`;
-    throw Object.assign(new Error(data?.msg || data?.message || data?.error_description || plain), { status: res.status });
+    const unsure = lost === NOT_SURE && (res.ok || res.status >= 500);
+    throw Object.assign(new Error(data?.msg || data?.message || data?.error_description || plain), { status: res.status, unsure });
   }
   return data;
 }
