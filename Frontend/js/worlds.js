@@ -583,15 +583,16 @@ function loadLetters() {
 async function fetchLetters() {
   try {
     // Only published letters, managed from /admin
-    const res = await sendWithin("/api/letters", {});
-    if (!res.ok) return;
-    letters = (await res.json()).sort((a, b) => a.id - b.id);
+    // The list is read inside the time limit too, so a reply that stalls halfway gives up.
+    const list = await sendWithin("/api/letters", {}, 15000, (res) => (res.ok ? res.json() : null));
+    if (!list) return;
+    letters = list.sort((a, b) => a.id - b.id);
   } catch { return; /* keep the letter already in the HTML */ }
   if (!letters.length) return;
   addNewThemes();
   if (archive.hidden) $("#archive-toggle-label").textContent = `Read all ${letters.length} letters`;
   $$(".theme").forEach((b) => b.setAttribute("aria-pressed", String(b.classList.contains("is-on"))));
-  if (!openFromHash()) showLetter(letters[0], { animate: false });
+  if (!openFromHash()) showLetter(pool()[0] ?? letters[0], { animate: false });
 }
 loadLetters();
 
@@ -599,10 +600,10 @@ loadLetters();
    7. Signups (newsletter)
    ========================================================================== */
 /** fetch that gives up after `ms`, so a weak connection never leaves the form waiting forever. */
-async function sendWithin(url, init, ms = 15000) {
+async function sendWithin(url, init, ms = 15000, read = (res) => res) {
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), ms);
-  try { return await fetch(url, { ...init, signal: stop.signal }); }
+  try { return await read(await fetch(url, { ...init, signal: stop.signal })); }
   finally { clearTimeout(timer); }
 }
 
