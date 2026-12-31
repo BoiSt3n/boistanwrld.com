@@ -30,3 +30,7 @@ test("a long send keeps to the mailing it started with", () => {
   const run = admin.match(/async function runSend\(\)[\s\S]*?\n}\n/)[0];
   assert.equal((run.match(/sendCall\("send", id\)/g) ?? []).length, 2);
 });
+
+test("a send that fails before starting doesn't say \"0 of null\"", () => {
+  assert.match(admin, /out\.total == null \? "Nothing went out/);
+});

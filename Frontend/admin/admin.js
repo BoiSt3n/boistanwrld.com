@@ -1117,6 +1117,7 @@ async function runSend() {
   await loadMailings();
   if (mailing?.id === id) openMailing(mailings.find((m) => m.id === id) ?? mailing);
   say(out.status === "sent" ? `Sent to ${people(out.sent)}.`
+    : out.total == null ? "Nothing went out: something failed before sending started. Tap Continue sending to try again."
     : out.reason === "quota" ? `Sent to ${out.sent} of ${out.total}. You've hit today's email limit: tap Continue sending tomorrow and it picks up where it stopped.`
     : `Sent to ${out.sent} of ${out.total}, then it stopped. Tap Continue sending today for the rest. Nobody gets it twice.`);
 }
