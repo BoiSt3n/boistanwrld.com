@@ -113,9 +113,15 @@ function drawRain(now) {
     ctx.lineTo(d.x - len * cur.a, d.y - len);
     ctx.stroke();
   }
+  if (now - lastInput > RAIN_REST_MS) rain.running = false; // the last frame stays on screen
   if (rain.running) requestAnimationFrame(drawRain);
 }
+// Left alone for 20 seconds the rain holds still (as the character falls asleep), to spare the
+// phone's battery. Any touch, scroll or key starts it again.
+const RAIN_REST_MS = 20_000;
+let lastInput = performance.now();
 function startRain() {
+  lastInput = performance.now();
   if (rain.running || !rain.ctx) return;
   rain.running = true;
   t0 = performance.now();
@@ -142,12 +148,14 @@ if (reduceMotion) {
     watch.observe(body, { attributes: true, attributeFilter: ["class"] });
   }
   document.addEventListener("visibilitychange", () => (document.hidden ? stopRain() : introOver() && startRain()));
+  const stir = () => { if (introOver() && !document.hidden) startRain(); };
+  ["pointerdown", "pointermove", "keydown", "scroll"].forEach((ev) => addEventListener(ev, stir, { passive: true, capture: true }));
 }
 addEventListener("resize", () => {
   clearTimeout(rain.resizeTimer);
   rain.resizeTimer = setTimeout(() => {
     setupRain();
-    if (reduceMotion) drawRain(performance.now());
+    if (!rain.running) drawRain(performance.now()); // resizing clears the canvas: put one frame back
   }, 200);
 });
 
