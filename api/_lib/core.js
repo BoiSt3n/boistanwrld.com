@@ -29,6 +29,9 @@ export async function db(path, { method = "GET", body, prefer } = {}) {
   return text ? JSON.parse(text) : null;
 }
 
+/** At most `max` characters, never ending on half an emoji (the database refuses that). */
+export const clip = (value, max) => value.slice(0, max).replace(/[\uD800-\uDBFF]$/, "");
+
 export const hash = (value) => createHash("sha256").update(value).digest("hex").slice(0, 32);
 
 export const clientIp = (request) =>

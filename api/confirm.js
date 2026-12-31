@@ -1,5 +1,5 @@
 // Opening the link only shows a page, so mail scanners can't confirm anyone. The button does.
-import { badLink, db, isUuid, page, plain, tokenFrom, trouble, visible } from "./_lib/core.js";
+import { badLink, clip, db, isUuid, page, plain, tokenFrom, trouble, visible } from "./_lib/core.js";
 import { notifyAdmin, reportError } from "./_lib/notify.js";
 import { guard } from "./_lib/sentry.js";
 
@@ -61,7 +61,7 @@ async function handlePOST(request) {
     const person = await find(token);
     if (!person) return badLink();
     const text = (name) => {
-      const typed = plain(String(form.get(name) || "")).replace(/\s+/g, " ").trim().slice(0, 80);
+      const typed = clip(plain(String(form.get(name) || "")).replace(/\s+/g, " ").trim(), 80);
       return visible(typed) ? typed : null;
     };
     const place = (name) => text(name) ?? (person.status === "confirmed" ? person[name] : null);
