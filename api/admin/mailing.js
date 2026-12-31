@@ -43,22 +43,23 @@ async function send(mailing) {
   }
   mailing = claimed;
 
-  if (claimed.total == null) {
-    let total;
-    try {
-      total = await db("rpc/mailing_recipient_count", { method: "POST", body: { p_mailing: mailing.id } });
-    } catch {
-      // Before migration 0013: count by loading the list (right up to 1,000 people).
-      total = (await db("rpc/mailing_recipients", { method: "POST", body: { p_mailing: mailing.id, p_limit: 1_000_000 } })).length;
-    }
-    await db(`mailings?id=eq.${mailing.id}`, { method: "PATCH", body: { total } });
-    claimed.total = total;
-  }
-
   const started = Date.now();
   let sent = claimed.sent_count;
   let finish = { status: "paused" };
   try {
+    // Inside the try: a failed count leaves the mailing "paused", not stuck "sending".
+    if (claimed.total == null) {
+      let total;
+      try {
+        total = await db("rpc/mailing_recipient_count", { method: "POST", body: { p_mailing: mailing.id } });
+      } catch {
+        // Before migration 0013: count by loading the list (right up to 1,000 people).
+        total = (await db("rpc/mailing_recipients", { method: "POST", body: { p_mailing: mailing.id, p_limit: 1_000_000 } })).length;
+      }
+      await db(`mailings?id=eq.${mailing.id}`, { method: "PATCH", body: { total } });
+      claimed.total = total;
+    }
+
     while (Date.now() - started < TIME_BUDGET_MS) {
       const people = await db("rpc/mailing_recipients", { method: "POST", body: { p_mailing: mailing.id, p_limit: BATCH } });
       if (!people.length) { finish = { status: "sent", finished_at: new Date().toISOString() }; break; }

@@ -19,3 +19,10 @@ test("/api/pages with an inherited property name is a plain 404", async () => {
     assert.equal((await GET(new Request(`https://x/api/pages?page=${name}`))).status, 404, name);
   }
 });
+
+test("the recipient count sits inside the send's safety net", () => {
+  const send = read("api/admin/mailing.js").match(/async function send\(mailing\)[\s\S]*?\n}\n/)[0];
+  assert.ok(send.indexOf("try {\n    // Inside the try") > 0);
+  assert.ok(send.indexOf("mailing_recipient_count") > send.indexOf("Inside the try"));
+  assert.ok(send.indexOf("mailing_recipient_count") < send.indexOf("catch (err)"));
+});
