@@ -25,3 +25,8 @@ test("gallery and press photos are kept when the save may have gone through", ()
   assert.match(read("Frontend/admin/site-admin.js"), /if \(!err\.unsure\) made\.forEach\(deletePicture\)/);
   assert.match(read("Frontend/admin/book-admin.js"), /if \(!err\.unsure\) \{\s*deletePicture\(full\)/);
 });
+
+test("a long send keeps to the mailing it started with", () => {
+  const run = admin.match(/async function runSend\(\)[\s\S]*?\n}\n/)[0];
+  assert.equal((run.match(/sendCall\("send", id\)/g) ?? []).length, 2);
+});

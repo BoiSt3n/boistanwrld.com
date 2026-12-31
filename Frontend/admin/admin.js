@@ -1055,11 +1055,11 @@ async function saveMailing() {
   return saved;
 }
 
-async function sendCall(action) {
+async function sendCall(action, id = mailing.id) {
   const { res, text } = await within("/api/admin/mailing", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Admin-Token": await token() },
-    body: JSON.stringify({ id: mailing.id, action }),
+    body: JSON.stringify({ id, action }),
   }, action === "send"
     ? "The connection dropped while sending, so some emails may have gone out. Wait a minute, open Mailings to check, then tap Continue sending: nobody gets it twice."
     : TRY_AGAIN, 320_000); // the server may work for up to five minutes
@@ -1101,10 +1101,11 @@ async function runSend() {
   $("#mailing-fields").disabled = true;
   $("#mailing-back").disabled = true;
   let out;
+  const id = mailing.id; // the tabs stay usable: opening another draft must not send that one
   try {
-    out = await sendCall("send");
+    out = await sendCall("send", id);
     // A very long list stops each run before the server's time limit; carry straight on.
-    while (out.status === "paused" && !out.reason) out = await sendCall("send");
+    while (out.status === "paused" && !out.reason) out = await sendCall("send", id);
   } catch (err) {
     $("#mailing-state").textContent = ""; // not "Sending…" any more
     throw err;
@@ -1114,7 +1115,7 @@ async function runSend() {
     $("#mailing-back").disabled = false;
   }
   await loadMailings();
-  openMailing(mailings.find((m) => m.id === mailing.id) ?? mailing);
+  if (mailing?.id === id) openMailing(mailings.find((m) => m.id === id) ?? mailing);
   say(out.status === "sent" ? `Sent to ${people(out.sent)}.`
     : out.reason === "quota" ? `Sent to ${out.sent} of ${out.total}. You've hit today's email limit: tap Continue sending tomorrow and it picks up where it stopped.`
     : `Sent to ${out.sent} of ${out.total}, then it stopped. Tap Continue sending today for the rest. Nobody gets it twice.`);
