@@ -26,3 +26,10 @@ test("the recipient count sits inside the send's safety net", () => {
   assert.ok(send.indexOf("mailing_recipient_count") > send.indexOf("Inside the try"));
   assert.ok(send.indexOf("mailing_recipient_count") < send.indexOf("catch (err)"));
 });
+
+test("plus tags and Gmail dots count as one inbox", async () => {
+  const { inbox } = await import("../api/subscribe.js");
+  assert.equal(inbox("a.b+news@gmail.com"), "ab@gmail.com");
+  assert.equal(inbox("ab@googlemail.com"), "ab@gmail.com");
+  assert.equal(inbox("a.b+x@example.com"), "a.b@example.com");
+});

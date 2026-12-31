@@ -5,6 +5,12 @@ import { notifyAdmin, reportError } from "./_lib/notify.js";
 import { mailProblem, needsLookup, quickProblem } from "./_lib/email-check.js";
 import { guard } from "./_lib/sentry.js";
 
+/** The mailbox an address delivers to, for the per-person cap only: "a.b+x@gmail.com" is "ab@gmail.com". */
+export const inbox = (email) => {
+  const [local, domain] = email.replace(/\+[^@]*(?=@)/, "").split("@");
+  return /^(gmail|googlemail)\.com$/.test(domain) ? `${local.replaceAll(".", "")}@gmail.com` : `${local}@${domain}`;
+};
+
 async function handlePOST(request) {
   if (!request.headers.get("content-type")?.startsWith("application/json")) {
     return json({ error: "invalid" }, 415);
@@ -49,7 +55,7 @@ async function handlePOST(request) {
       (await allow(`sub:ip:${ipKey(request)}`, 5, 3600)) &&
       // A daily cap per network too, so one address can't use up the whole day's sign-ups for everyone.
       (await allow(`sub:ipday:${ipKey(request)}`, 8, 86400)) &&
-      (await allow(`sub:to:${hash(email)}`, 2, 86400)) &&
+      (await allow(`sub:to:${hash(inbox(email))}`, 2, 86400)) &&
       (await allow("sub:all", 30, 3600)) &&
       (await allow("sub:day", 70, 86400));
     if (!within) return json({ error: "slow_down" }, 429);
