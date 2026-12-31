@@ -12,3 +12,10 @@ test("cutting a long city never leaves half an emoji", () => {
   assert.ok(cut.isWellFormed());
   assert.equal(clip("Lagos", 80), "Lagos");
 });
+
+test("/api/pages with an inherited property name is a plain 404", async () => {
+  const { GET } = await import("../api/pages.js");
+  for (const name of ["constructor", "__proto__", "toString", "nope"]) {
+    assert.equal((await GET(new Request(`https://x/api/pages?page=${name}`))).status, 404, name);
+  }
+});

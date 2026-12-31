@@ -9,8 +9,9 @@ import { guard } from "./_lib/sentry.js";
 const PAGES = { letters, music, sitemap };
 
 function handleGET(request) {
-  const page = PAGES[new URL(request.url).searchParams.get("page")];
-  return page ? page.GET(request) : notFound("page");
+  const name = new URL(request.url).searchParams.get("page");
+  // Only our own three names: "constructor" and friends would otherwise crash with a 500.
+  return Object.hasOwn(PAGES, name) ? PAGES[name].GET(request) : notFound("page");
 }
 
 export const GET = guard("pages", handleGET);
