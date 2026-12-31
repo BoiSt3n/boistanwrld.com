@@ -465,6 +465,11 @@ export function createSound({ button, reduceMotion = false, lite = false } = {})
 
   return {
     isOn: () => on,
+    /** "Pause motion" pressed after loading: the beat and footsteps follow the new choice. */
+    setReduceMotion(value) {
+      reduceMotion = value;
+      if (ready()) applyMood(mood);
+    },
     setMood(name) {
       mood = MOODS[name] ? name : "home";
       if (ready()) applyMood(mood);

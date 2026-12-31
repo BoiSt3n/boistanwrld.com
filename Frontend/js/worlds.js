@@ -178,6 +178,7 @@ $$(".motion-btn").forEach((b) => b.addEventListener("click", () => {
   try { motionOff ? localStorage.setItem(MOTION_KEY, "1") : localStorage.removeItem(MOTION_KEY); } catch { /* not remembered */ }
   body.classList.toggle("motion-off", motionOff);
   showMotionChoice();
+  sound.setReduceMotion(reduceMotion);
   if (reduceMotion) stopRain();
   else if (body.classList.contains("intro-done")) startRain();
   if (reduceMotion) $$("#layers [data-speed]").forEach((it) => (it.style.transform = ""));

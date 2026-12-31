@@ -25,3 +25,8 @@ test("pausing motion also stops smooth scrolling", () => {
 test("stopping the rain cancels the queued frame", () => {
   assert.match(read("js/worlds.js"), /function stopRain\(\) \{[^}]*cancelAnimationFrame\(rain\.frame\)/);
 });
+
+test("the sound follows the pause button without a reload", () => {
+  assert.match(read("js/sound.js"), /setReduceMotion\(value\)/);
+  assert.match(read("js/worlds.js"), /sound\.setReduceMotion\(reduceMotion\)/);
+});
