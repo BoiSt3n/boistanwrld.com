@@ -929,6 +929,8 @@ async function saveItem(kind) {
     editingItem[kind] = saved;
     if (pending[kind] === chosen) pending[kind] = undefined;
     $("[data-delete]", form).hidden = false;
+    $(`#${kind}-title`).textContent = k.title(saved);
+    $("[data-state]", form).textContent = k.status(saved);
   }
   try { await loadItems(kind); }
   catch { return say(`${done} The list couldn't refresh: open this tab again to see it.`); }
