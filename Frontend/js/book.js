@@ -89,6 +89,9 @@ form.addEventListener("submit", async (e) => {
   e.preventDefault();
   $$("[aria-invalid]", form).forEach((x) => x.removeAttribute("aria-invalid"));
   const data = values();
+  // A date only half typed reads as empty, and would be left off without a word.
+  const half = { show: "show_date", press: "deadline" }[kind];
+  if (half && form.elements[half].validity.badInput) return flag(half, `Finish ${LABELS[half]}, or clear it.`);
   if (!data.name) return flag("name", "Add your name.");
   if (!/^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/.test(data.email)) return flag("email", "Please enter a valid email address.");
   if (data.work_url && !/^https:\/\//.test(data.work_url)) return flag("work_url", "Links must start with https://");
