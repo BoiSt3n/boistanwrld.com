@@ -28,6 +28,10 @@ globalThis.fetch = async (url, init = {}) => {
   }
   if (failDb) return Response.json({ message: "down" }, { status: 500 });
   const path = u.pathname.replace("/rest/v1/", "");
+  if (path === "rate_limits" && (init.method ?? "GET") === "GET") {
+    const key = u.searchParams.get("key").replace(/^eq\./, "");
+    return Response.json(seen.has(key) ? [{ key }] : []);
+  }
   if (path === "rpc/rate_hit") {
     // Repeat markers: the first hit is allowed, a second within the window is not.
     if (body.p_key.startsWith("book:same:")) { const ok = !seen.has(body.p_key); seen.add(body.p_key); return Response.json(ok); }

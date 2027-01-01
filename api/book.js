@@ -120,10 +120,16 @@ async function handlePOST(request) {
 
   // The same request again within 10 minutes is a double tap, or a retry after a dropped reply:
   // it already arrived, so say so without saving or emailing it twice (and without using up a try).
+  // "Repeat" is only claimed once the first one is really saved: it may still be on its way, or about to fail.
   const same = `book:same:${hash(JSON.stringify(row))}`;
+  const savedMark = `book:done:${hash(JSON.stringify(row))}`;
   let claimed = false;
   try {
-    if (!(await allow(same, 1, 600))) return json({ ok: true, repeat: true });
+    if (!(await allow(same, 1, 600))) {
+      const since = new Date(Date.now() - 600_000).toISOString();
+      const done = await db(`rate_limits?key=eq.${encodeURIComponent(savedMark)}&window_start=gt.${since}&select=key`);
+      return done?.length ? json({ ok: true, repeat: true }) : json({ error: "unavailable" }, 503);
+    }
     claimed = true;
     // Each request emails Stanley, so these caps keep a script from flooding his inbox or the email quota.
     const within =
@@ -135,6 +141,8 @@ async function handlePOST(request) {
       return json({ error: "slow_down" }, 429);
     }
     await db("booking_requests", { method: "POST", body: row, prefer: "return=minimal" });
+    // If the mark can't be written, drop the claim instead: a second copy beats a lost request.
+    await allow(savedMark, 1, 600).catch(() => forget(same));
   } catch (err) {
     console.error("book:", err.message);
     await reportError("book", err);
