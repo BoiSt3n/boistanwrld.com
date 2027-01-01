@@ -103,23 +103,34 @@ export function initBook({ rest, el, say, busy, tab, uploadPicture, deletePictur
   /* ---------- Press kit ---------- */
   const pressForm = $("#press-form");
 
-  async function loadPress() {
-    const [[kit], list] = await Promise.all([
-      rest("press_kit?select=bio,photo_credit"),
-      rest("press_photos?select=*&order=sort.asc,created_at.asc"),
-    ]);
-    pressForm.elements.bio.value = kit?.bio ?? "";
-    pressForm.elements.photo_credit.value = kit?.photo_credit ?? "";
-    $("[data-state]", pressForm).textContent = "";
-    photos = list;
+  let kitShown = null; // what the form held when it last matched the database; null until it loads
+  const kitValues = () => JSON.stringify([pressForm.elements.bio.value, pressForm.elements.photo_credit.value]);
+
+  // Photo buttons reload only the photos, so words being typed above aren't replaced.
+  async function loadPhotos() {
+    photos = await rest("press_photos?select=*&order=sort.asc,created_at.asc");
     renderPhotos();
   }
 
+  async function loadPress() {
+    const [[kit]] = await Promise.all([rest("press_kit?select=bio,photo_credit"), loadPhotos()]);
+    const state = $("[data-state]", pressForm);
+    if (kitShown !== null && kitValues() !== kitShown) return void (state.textContent = "Your unsaved changes are still here.");
+    pressForm.elements.bio.value = kit?.bio ?? "";
+    pressForm.elements.photo_credit.value = kit?.photo_credit ?? "";
+    kitShown = kitValues();
+    state.textContent = "";
+  }
+
   async function savePress() {
+    // An empty form after a failed load would wipe the bio and credit that are saved.
+    if (kitShown === null) throw new Error("The press kit didn't load, so nothing was saved. Open Press kit again first.");
+    const sent = kitValues();
     const bio = pressForm.elements.bio.value.replace(/\r\n?/g, "\n").trim() || null;
     const photo_credit = pressForm.elements.photo_credit.value.replace(/\s+/g, " ").trim() || null;
     const [saved] = await rest("press_kit?id=eq.true", { method: "PATCH", body: { bio, photo_credit }, prefer: "return=representation" });
     if (!saved) throw new Error("Nothing was saved. Sign in again and retry.");
+    kitShown = sent;
     $("[data-state]", pressForm).textContent = "Saved. It can take a minute to show on /book.";
   }
 
@@ -129,8 +140,11 @@ export function initBook({ rest, el, say, busy, tab, uploadPicture, deletePictur
     if (!photos.length) {
       return $("#press-list").replaceChildren(el("li", { className: "line" }, el("small", { textContent: "No photos yet, so /book shows three from the gallery." })));
     }
+    const typed = new Map($$("#press-list input").filter((x) => x.value !== x.defaultValue).map((x) => [x.dataset.id, x.value]));
     $("#press-list").replaceChildren(...photos.map((p, i) => {
-      const alt = el("input", { value: p.alt, maxLength: 200 });
+      const alt = el("input", { defaultValue: p.alt, maxLength: 200 });
+      alt.dataset.id = p.id;
+      if (typed.has(String(p.id))) alt.value = typed.get(String(p.id));
       const save = el("button", { type: "button", textContent: "Save description" });
       const up = el("button", { type: "button", textContent: "Move up", disabled: i === 0 });
       const down = el("button", { type: "button", textContent: "Move down", disabled: i === photos.length - 1 });
@@ -151,7 +165,7 @@ export function initBook({ rest, el, say, busy, tab, uploadPicture, deletePictur
     if (!alt) { input.setAttribute("aria-invalid", "true"); input.focus(); throw new Error("Describe the photo in a few words."); }
     const [saved] = await rest(`press_photos?id=eq.${p.id}`, { method: "PATCH", body: { alt }, prefer: "return=representation" });
     if (!saved) throw new Error("Nothing was saved. Sign in again and retry.");
-    p.alt = saved.alt;
+    p.alt = input.defaultValue = input.value = saved.alt;
     say("Description saved.");
   }
 
@@ -161,7 +175,7 @@ export function initBook({ rest, el, say, busy, tab, uploadPicture, deletePictur
     await Promise.all(photos.map((p, i) => (p.sort === i ? null : rest(`press_photos?id=eq.${p.id}`, { method: "PATCH", body: { sort: i } }))));
     await rest(`press_photos?id=eq.${x.id}`, { method: "PATCH", body: { sort: b } });
     await rest(`press_photos?id=eq.${y.id}`, { method: "PATCH", body: { sort: a } });
-    await loadPress();
+    await loadPhotos();
   }
 
   async function removePhoto(p) {
@@ -170,7 +184,7 @@ export function initBook({ rest, el, say, busy, tab, uploadPicture, deletePictur
     if (!gone.length) throw new Error("Nothing was removed. Sign in again and retry.");
     deletePicture(p.path);
     deletePicture(p.full_path);
-    await loadPress();
+    await loadPhotos();
     say("Removed.");
   }
 
@@ -196,7 +210,7 @@ export function initBook({ rest, el, say, busy, tab, uploadPicture, deletePictur
       }
       throw err;
     }
-    await loadPress();
+    await loadPhotos();
     state.textContent = "Added. Now describe what the photo shows, and tap Save description.";
     $("#press-list li:last-child input")?.focus();
   }

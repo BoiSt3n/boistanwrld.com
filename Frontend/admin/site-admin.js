@@ -9,6 +9,9 @@ export function initSite({ rest, el, say, busy, uploadPicture, deletePicture, pi
   const flag = (input, message) => { input.setAttribute("aria-invalid", "true"); input.focus(); throw new Error(message); };
   const clearFlags = (root) => root.querySelectorAll("[aria-invalid]").forEach((x) => x.removeAttribute("aria-invalid"));
   const oneLine = (v) => v.replace(/\s+/g, " ").trim();
+  // What a form holds. Compared with what was last loaded or saved, it tells typing that isn't saved yet.
+  const typedIn = (root) => JSON.stringify([...root.querySelectorAll("input, textarea")].map((f) => f.value));
+  const KEPT = "Your unsaved changes are still here.";
 
   /** An editable list of rows (About lines, links): add, remove, move up. */
   function rowList(list, max, addButton, makeRow) {
@@ -43,16 +46,22 @@ export function initSite({ rest, el, say, busy, uploadPicture, deletePicture, pi
       el("label", {}, "Title", el("input", { name: "title", maxLength: 60, value: p?.title ?? "" })),
       el("label", {}, "Line", el("input", { name: "line", maxLength: 200, value: p?.line ?? "" })))));
 
+  let aboutShown = null, linksShown = null; // null until the form has loaded
+
   async function loadAbout() {
     const [about] = await rest("site_about?select=lede,pillars");
     if (!about) throw new Error("The About text isn't set up in the database yet.");
+    if (aboutShown !== null && typedIn(aboutForm) !== aboutShown) return void ($("[data-state]", aboutForm).textContent = KEPT);
     aboutForm.elements.lede.value = about.lede;
     lines.fill(about.pillars || []);
+    aboutShown = typedIn(aboutForm);
     $("[data-state]", aboutForm).textContent = "";
   }
 
   async function saveAbout() {
+    if (aboutShown === null) throw new Error("The About text didn't load, so nothing was saved. Open About again first.");
     clearFlags(aboutForm);
+    const sent = typedIn(aboutForm);
     const ledeBox = aboutForm.elements.lede;
     const lede = ledeBox.value.replace(/\r\n?/g, "\n").trim();
     if (!lede) flag(ledeBox, "Write the intro.");
@@ -67,7 +76,9 @@ export function initSite({ rest, el, say, busy, uploadPicture, deletePicture, pi
     }
     const [saved] = await rest("site_about?id=eq.true", { method: "PATCH", body: { lede, pillars }, prefer: "return=representation" });
     if (!saved) throw new Error("Nothing was saved. Sign in again and retry.");
-    lines.fill(saved.pillars);
+    const same = typedIn(aboutForm) === sent;
+    if (same) lines.fill(saved.pillars);
+    aboutShown = same ? typedIn(aboutForm) : sent;
     $("[data-state]", aboutForm).textContent = "Saved. It can take a minute to show on the site.";
   }
   aboutForm.addEventListener("submit", (e) => { e.preventDefault(); busy($("[type=submit]", aboutForm), saveAbout); });
@@ -80,12 +91,17 @@ export function initSite({ rest, el, say, busy, uploadPicture, deletePicture, pi
       el("label", {}, "Link", el("input", { name: "url", type: "url", inputMode: "url", maxLength: 500, value: l?.url ?? "", placeholder: "https://" })))));
 
   async function loadLinks() {
-    links.fill(await rest("social_links?select=label,url&order=sort.asc"));
+    const rows = await rest("social_links?select=label,url&order=sort.asc");
+    if (linksShown !== null && typedIn(linksForm) !== linksShown) return void ($("[data-state]", linksForm).textContent = KEPT);
+    links.fill(rows);
+    linksShown = typedIn(linksForm);
     $("[data-state]", linksForm).textContent = "";
   }
 
   async function saveLinks() {
+    if (linksShown === null) throw new Error("Your links didn't load, so nothing was saved. Open Links again first.");
     clearFlags(linksForm);
+    const sent = typedIn(linksForm);
     const out = [];
     for (const li of $("#link-list").children) {
       const [label, url] = ["label", "url"].map((n) => li.querySelector(`[name=${n}]`));
@@ -97,7 +113,9 @@ export function initSite({ rest, el, say, busy, uploadPicture, deletePicture, pi
     }
     if (!out.length && !confirm("Save with no links? The footer will go back to the links built into the site.")) return;
     const saved = await rest("rpc/save_social_links", { method: "POST", body: { p_links: out } });
-    links.fill(saved);
+    const same = typedIn(linksForm) === sent;
+    if (same) links.fill(saved);
+    linksShown = same ? typedIn(linksForm) : sent;
     $("[data-state]", linksForm).textContent = "Saved. It can take a minute to show on the site.";
   }
   linksForm.addEventListener("submit", (e) => { e.preventDefault(); busy($("[type=submit]", linksForm), saveLinks); });
@@ -116,8 +134,11 @@ export function initSite({ rest, el, say, busy, uploadPicture, deletePicture, pi
     if (!photos.length) {
       return $("#gallery-list").replaceChildren(el("li", { className: "line" }, el("small", { textContent: "No photos here, so the site shows the photos built into it." })));
     }
+    const typed = new Map([...document.querySelectorAll("#gallery-list input")].filter((x) => x.value !== x.defaultValue).map((x) => [x.dataset.id, x.value]));
     $("#gallery-list").replaceChildren(...photos.map((p, i) => {
-      const alt = el("input", { value: p.alt, maxLength: 200 });
+      const alt = el("input", { defaultValue: p.alt, maxLength: 200 });
+      alt.dataset.id = p.id;
+      if (typed.has(String(p.id))) alt.value = typed.get(String(p.id));
       const save = el("button", { type: "button", textContent: "Save description" });
       const up = el("button", { type: "button", textContent: "Move up", disabled: i === 0 });
       const down = el("button", { type: "button", textContent: "Move down", disabled: i === photos.length - 1 });
@@ -139,7 +160,7 @@ export function initSite({ rest, el, say, busy, uploadPicture, deletePicture, pi
     if (!alt) flag(input, "Describe the photo in a few words.");
     const [saved] = await rest(`gallery_photos?id=eq.${p.id}`, { method: "PATCH", body: { alt }, prefer: "return=representation" });
     if (!saved) throw new Error("Nothing was saved. Sign in again and retry.");
-    p.alt = saved.alt;
+    p.alt = input.defaultValue = input.value = saved.alt;
     say("Description saved.");
   }
 
