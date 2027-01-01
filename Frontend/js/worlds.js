@@ -538,6 +538,8 @@ $("#themes").addEventListener("click", (e) => {
   });
   archiveLimit = ARCHIVE_PAGE;
   sound.play("paper");
+  // A theme with nothing published yet still has to show that: an empty list and "0 hope".
+  if (!pool().length) { renderArchive(); updateCount(); }
   pickRandom();
 });
 // Arrow keys turn the letters while you're in this section (not while typing)
