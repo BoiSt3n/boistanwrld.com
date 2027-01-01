@@ -1236,6 +1236,10 @@ $("#filter-status").addEventListener("change", () => { shownCount = PAGE; render
 $("#more-letters").addEventListener("click", () => { shownCount += PAGE; renderLetters(); });
 $("#editor").addEventListener("input", () => { preview(); keepLetterDraft(); });
 $("#editor").addEventListener("change", keepLetterDraft);
+// Enter in a one-line box presses the form's first button, and that one is Publish.
+$("#editor").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && e.target.tagName === "INPUT") e.preventDefault();
+});
 $("#discard-draft").addEventListener("click", () => {
   if (!confirm("Discard the unsaved changes and go back to the saved version?")) return;
   dropLetterDraft(draftKey());
