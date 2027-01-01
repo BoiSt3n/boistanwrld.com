@@ -987,8 +987,11 @@ async function loadMailings() {
   }));
 }
 
+let mailingOpens = 0; // tells a late reply that another mailing is on screen now
+
 function openMailing(m) {
   mailing = m;
+  mailingOpens += 1;
   const form = $("#mailing-form");
   form.reset();
   if (m) for (const k of ["subject", "body", "audience", "city", "button_label", "button_url"]) form.elements[k].value = m[k] ?? "";
@@ -1043,16 +1046,20 @@ function mailingRow() {
 }
 
 async function saveMailing() {
-  const row = mailingRow();
-  const [saved] = await rest(mailing ? `mailings?id=eq.${mailing.id}` : "mailings", {
-    method: mailing ? "PATCH" : "POST", body: row, prefer: "return=representation",
+  const row = mailingRow(), current = mailing, opened = mailingOpens;
+  const [saved] = await rest(current ? `mailings?id=eq.${current.id}` : "mailings", {
+    method: current ? "PATCH" : "POST", body: row, prefer: "return=representation",
   });
   if (!saved) throw new Error("Nothing was saved. It may have been sent already. Go back and check.");
-  mailing = saved;
-  $("#mailing-delete").hidden = false;
-  $("#mailing-title").textContent = "Draft mailing";
-  $("#mailing-state").textContent = "Draft saved.";
-  return saved;
+  // On a slow line another mailing may be open by now: its next Save must not write over this one.
+  const here = opened === mailingOpens;
+  if (here) {
+    mailing = saved;
+    $("#mailing-delete").hidden = false;
+    $("#mailing-title").textContent = "Draft mailing";
+    $("#mailing-state").textContent = "Draft saved.";
+  }
+  return { saved, here };
 }
 
 async function sendCall(action, id = mailing.id) {
@@ -1079,13 +1086,14 @@ async function sendCall(action, id = mailing.id) {
 }
 
 async function testMailing() {
-  await saveMailing();
-  const out = await sendCall("test");
+  const { saved } = await saveMailing();
+  const out = await sendCall("test", saved.id);
   say(`Test sent to ${out.to}. Check your inbox.`);
 }
 
 async function sendMailing() {
-  await saveMailing();
+  const { here } = await saveMailing();
+  if (!here) throw new Error("That draft was saved. You've opened another one since, so nothing was sent.");
   const count = audienceSize(mailing.audience, mailing.city);
   if (!count) throw new Error(mailing.city ? `Nobody in ${mailing.city} who chose ${AUDIENCE[mailing.audience]} is on the list yet.`
     : mailing.audience === "all" ? "Nobody has confirmed their email yet."
@@ -1124,10 +1132,11 @@ async function runSend() {
 
 async function deleteMailing() {
   if (!confirm("Delete this draft?")) return;
+  const opened = mailingOpens;
   const gone = await rest(`mailings?id=eq.${mailing.id}`, { method: "DELETE", prefer: "return=representation" });
   if (!gone.length) throw new Error("Nothing was deleted. It may have been sent already.");
   await loadMailings();
-  tab("mailings");
+  if (opened === mailingOpens) tab("mailings");
   say("Draft deleted.");
 }
 
