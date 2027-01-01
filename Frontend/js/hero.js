@@ -70,9 +70,10 @@ async function flipCity(city,form){
  const r=board.getBoundingClientRect();fly(W*.8,r.top-s*.3);await wait(700);zap={x:r.left+r.width*.4,y:r.top+40,l:.5};
  const text=(city.slice(0,18)+' requested').toUpperCase(),abc='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
  flap.setAttribute('aria-label',text);
- flap.replaceChildren(...text.split(' ').map(word=>{const g=document.createElement('span');g.className='flap-word';
+ flap.replaceChildren(...text.split(' ').map((word,w)=>{const g=document.createElement('span');g.className='flap-word';
+  if(w){const space=document.createElement('span');space.className='flap-t gap';g.append(space)}
   g.append(...[...word].map(ch=>{const t=document.createElement('span');t.className='flap-t';t.dataset.ch=ch;t.textContent=ch;return t}));return g}));
- const cells=[...flap.querySelectorAll('.flap-t')];
+ const cells=[...flap.querySelectorAll('.flap-t:not(.gap)')];
  await Promise.all(cells.map(async(t,i)=>{for(let n=0;n<4+i;n++){t.textContent=abc[Math.random()*26|0];if(!calm)t.animate([{transform:'rotateX(-80deg)'},{transform:'none'}],70);await wait(75)}t.textContent=t.dataset.ch}));
  spin+=6.283;burst(...heart(),40);await wait(900)}
 // SIGNUP: he takes the envelope and flies off with it
