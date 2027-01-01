@@ -36,3 +36,7 @@ test("a form that never loaded can't be saved over the real text", () => {
   assert.match(read("site-admin.js"), /if \(aboutShown === null\) throw/);
   assert.match(read("site-admin.js"), /if \(linksShown === null\) throw/);
 });
+
+test("saving a song or show leaves its email button as the item says", () => {
+  assert.match(admin, /oneAtATime\(\$\("\[type=submit\]", form\), \(\) => saveItem\(kind\)\)\.then\([\s\S]{0,200}releaseMailButton\(\);[\s\S]{0,80}showAlertButton\(\);/);
+});

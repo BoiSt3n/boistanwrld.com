@@ -1330,7 +1330,14 @@ $("#export-md").addEventListener("click", () => exportLetters("md"));
 $("#export-csv").addEventListener("click", exportSubscribers);
 for (const kind of Object.keys(KINDS)) {
   const form = formOf(kind);
-  form.addEventListener("submit", (e) => { e.preventDefault(); oneAtATime($("[type=submit]", form), () => saveItem(kind)); });
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    oneAtATime($("[type=submit]", form), () => saveItem(kind)).then(() => {
+      // Releasing the row re-enables everything: put back the email buttons' own state.
+      if (kind === "release") releaseMailButton();
+      if (kind === "show") showAlertButton();
+    });
+  });
   $("[data-delete]", form).addEventListener("click", (e) => oneAtATime(e.target, () => deleteItem(kind)));
   $("input[type=file]", form).addEventListener("change", (e) => {
     const file = e.target.files[0];
