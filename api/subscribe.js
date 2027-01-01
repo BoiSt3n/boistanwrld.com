@@ -68,7 +68,7 @@ async function handlePOST(request) {
       body: city ? { email, city } : { email },
       prefer: "resolution=ignore-duplicates",
     });
-    const [person] = await db(`${where}&select=status,token`);
+    const [person] = await db(`${where}&select=status,token,city`);
     if (!person) throw new Error("sign-up row not found"); // removed a moment ago: "try again" is right
 
     if (person.status !== "confirmed") {
@@ -87,9 +87,10 @@ async function handlePOST(request) {
         await db(`rate_limits?key=eq.${encodeURIComponent(toKey)}`, { method: "DELETE" }).catch(() => {});
         throw err;
       }
+      // The city that was saved, which for an address already on file isn't the one just typed.
       await notifyAdmin(
-        city ? "New sign-up with a city request" : "New sign-up",
-        [["Email", email], ["City", city], ["Status", "waiting for them to confirm"]],
+        person.city ? "New sign-up with a city request" : "New sign-up",
+        [["Email", email], ["City", person.city], ["Status", "waiting for them to confirm"]],
         `signup/${hash(email)}/${new Date().toISOString().slice(0, 10)}`,
         { routine: true },
       );

@@ -51,6 +51,8 @@ ${rows.map(([k, v]) => `<p style="margin:0 0 6px"><span style="color:#A8A8A8">${
         html,
       }),
     });
+    // 409 with a key: an earlier alert for the same thing already went out. Not a fault.
+    if (res.status === 409 && key) return false;
     if (!res.ok) throw new Error(`Resend ${res.status}`);
     return true;
   } catch (err) {
@@ -70,8 +72,8 @@ export const ERRORS_PER_DAY = 5;
 let errorDay = 0;
 let errorsToday = 0;
 
-/** Emails the admin that something on the site failed. `where` is a short label like "subscribe". */
-export async function reportError(where, err) {
+/** Emails the admin that something on the site failed. `where` is a short label like "subscribe"; `seen` is what the visitor saw. */
+export async function reportError(where, err, { seen = "a 'try again' message" } = {}) {
   // Sentry keeps the record (with its own limit); the email below is the nudge.
   const recorded = captureError(where, err);
   const now = Date.now();
@@ -82,6 +84,6 @@ export async function reportError(where, err) {
   if (errorsToday >= ERRORS_PER_DAY) { await recorded; return false; }
   errorsToday += 1;
   const what = oneLine(err?.message ?? err, 300);
-  const [emailed] = await Promise.all([notifyAdmin(`Site error: ${oneLine(where, 60)}`, [["Where", where], ["What happened", what], ["Visitors saw", "a 'try again' message"]], `err/${where}/${Math.floor(now / QUIET_MS)}`), recorded]);
+  const [emailed] = await Promise.all([notifyAdmin(`Site error: ${oneLine(where, 60)}`, [["Where", where], ["What happened", what], ["Visitors saw", seen]], `err/${where}/${Math.floor(now / QUIET_MS)}`), recorded]);
   return emailed;
 }

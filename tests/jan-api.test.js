@@ -66,3 +66,48 @@ test("junk objects in a public POST are refused, not a crash", async () => {
   assert.equal((await book(req("book", { ...show, kind: junk }))).status, 400);
   assert.equal((await book(req("book", { ...show, kind: ["show"] }))).status, 400);
 });
+
+test("the sign-up alert names the saved city, not one typed over it", async () => {
+  stored = new Map(); calls = [];
+  await join("fan@venue.com", { city: "Lagos" });
+  const alert = calls.filter((c) => c.u.host === "api.resend.com").at(-1).body.text;
+  assert.match(alert, /City: Abuja/);
+  assert.doesNotMatch(alert, /Lagos\n/);
+});
+
+test("an alert refused as already sent isn't logged as a fault", async () => {
+  const { notifyAdmin } = await import("../api/_lib/notify.js");
+  stored = new Map(); resendStatus = 409;
+  let logged = 0;
+  console.error = () => { logged += 1; };
+  assert.equal(await notifyAdmin("New sign-up", [], "signup/x"), false);
+  assert.equal(logged, 0);
+});
+
+const { POST: book } = await import("../api/book.js");
+const show = { kind: "show", name: "Ada", email: "ada@venue.com", message: "Play for us.", honeypot: "" };
+
+test("a second send while the first is still saving isn't told it arrived", async () => {
+  stored = new Map(); rows = []; failInsert = true;
+  let release;
+  holdInsert = new Promise((r) => (release = r));
+  const first = book(req("book", show));
+  await new Promise((r) => setTimeout(r, 20));
+  const second = await book(req("book", show));
+  assert.equal(second.status, 503);
+  release();
+  assert.equal((await first).status, 502);
+  holdInsert = null; failInsert = false;
+  assert.deepEqual(await (await book(req("book", show))).json(), { ok: true });
+  assert.deepEqual(await (await book(req("book", show))).json(), { ok: true, repeat: true });
+  assert.equal(rows.length, 1);
+});
+
+test("junk objects in a public POST are refused, not a crash", async () => {
+  const { POST: track } = await import("../api/analytics/event.js");
+  stored = new Map();
+  const junk = { toString: 1, valueOf: 1 };
+  assert.equal((await track(req("analytics/event", { type: "PAGE_VIEW", entityId: junk }))).status, 204);
+  assert.equal((await book(req("book", { ...show, kind: junk }))).status, 400);
+  assert.equal((await book(req("book", { ...show, kind: ["show"] }))).status, 400);
+});
