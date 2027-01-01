@@ -51,11 +51,12 @@ async function handlePOST(request) {
 
     // Every sign-up sends an email, so these caps also protect the email plan's daily quota
     // (and the site's sending reputation) from a script signing up made-up addresses.
+    const toKey = `sub:to:${hash(inbox(email))}`;
     const within =
       (await allow(`sub:ip:${ipKey(request)}`, 5, 3600)) &&
       // A daily cap per network too, so one address can't use up the whole day's sign-ups for everyone.
       (await allow(`sub:ipday:${ipKey(request)}`, 8, 86400)) &&
-      (await allow(`sub:to:${hash(inbox(email))}`, 2, 86400)) &&
+      (await allow(toKey, 2, 86400)) &&
       (await allow("sub:all", 30, 3600)) &&
       (await allow("sub:day", 70, 86400));
     if (!within) return json({ error: "slow_down" }, 429);
@@ -79,7 +80,13 @@ async function handlePOST(request) {
       });
       // A city is only taken from a brand-new sign-up. After that it changes only on the person's own
       // confirm page, so nobody can change someone else's city by typing their email.
-      await sendConfirmation(email, person.token);
+      try {
+        await sendConfirmation(email, person.token);
+      } catch (err) {
+        // Nothing arrived, so don't count it against this inbox's two a day (the network caps still apply).
+        await db(`rate_limits?key=eq.${encodeURIComponent(toKey)}`, { method: "DELETE" }).catch(() => {});
+        throw err;
+      }
       await notifyAdmin(
         city ? "New sign-up with a city request" : "New sign-up",
         [["Email", email], ["City", city], ["Status", "waiting for them to confirm"]],
