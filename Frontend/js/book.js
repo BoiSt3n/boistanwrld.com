@@ -32,7 +32,11 @@ function setKind(next) {
 }
 $$(".kind button", form).forEach((b) => b.addEventListener("click", () => setKind(b.dataset.kind)));
 // /book#press, /book#collab or /book#show opens the form on that kind.
-if (["show", "collab", "press"].includes(location.hash.slice(1))) setKind(location.hash.slice(1));
+if (["show", "collab", "press"].includes(location.hash.slice(1))) {
+  setKind(location.hash.slice(1));
+  // No element has these ids, so the browser can't scroll there by itself.
+  document.getElementById("request").scrollIntoView();
+}
 
 const LABELS = {
   name: "your name", email: "your email", message: "your message", kind: "the type of request",
