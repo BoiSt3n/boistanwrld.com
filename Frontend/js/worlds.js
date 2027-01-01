@@ -834,6 +834,7 @@ function renderVideos(videos) {
     span.innerHTML = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14"><path d="M3 1l10 6-10 6z"/></svg>';
     return span;
   };
+  let playing = null;
   list.replaceChildren(
     ...videos.slice(0, 6).map((v, i) => {
       const id = /^[\w-]{11}$/.test(v.youtube_id || "") ? v.youtube_id : null;
@@ -855,14 +856,17 @@ function renderVideos(videos) {
         iframe.title = v.title;
         iframe.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
         iframe.allowFullscreen = true;
+        // One player at a time: put the last one's picture back.
+        playing?.panel.replaceWith(playing.button);
         // A player can't live inside a <button>: swap the button for a plain panel
         const live = el("div", "pan is-playing");
         live.append(iframe);
         pan.replaceWith(live);
+        playing = { panel: live, button: pan };
         if (e.detail === 0) iframe.focus({ preventScroll: true }); // the button that had focus is gone
         sound.duck(true);
         trackBoiEvent({ type: "VIDEO_PLAY", entity: "Video", entityId: v.id });
-      }, { once: true });
+      });
       return pan;
     })
   );
