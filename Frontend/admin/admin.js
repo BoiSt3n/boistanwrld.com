@@ -213,6 +213,13 @@ async function all(path) {
   }
 }
 
+/** busy() for a row of buttons that write the same thing: the others wait too. */
+function oneAtATime(button, action) {
+  const others = $$("button", button.closest(".actions") ?? button.parentElement).filter((b) => b !== button && !b.disabled);
+  others.forEach((b) => (b.disabled = true));
+  return busy(button, action).finally(() => others.forEach((b) => (b.disabled = false)));
+}
+
 /** Runs an action, shows what went wrong, and stops double taps. */
 async function busy(button, action) {
   if (button) button.disabled = true;
@@ -1260,9 +1267,9 @@ addEventListener("beforeunload", (e) => { if (unsaved()) e.preventDefault(); });
 $("#editor").addEventListener("submit", (e) => {
   e.preventDefault();
   const button = e.submitter;
-  if (button) busy(button, () => saveLetter(button.value));
+  if (button) oneAtATime(button, () => saveLetter(button.value));
 });
-$("#delete").addEventListener("click", (e) => busy(e.target, removeLetter));
+$("#delete").addEventListener("click", (e) => oneAtATime(e.target, removeLetter));
 $("#export-json").addEventListener("click", () => exportLetters("json"));
 $("#export-md").addEventListener("click", () => exportLetters("md"));
 $("#export-csv").addEventListener("click", exportSubscribers);
@@ -1297,11 +1304,11 @@ $("#new-mailing").addEventListener("click", () => openMailing(null));
 $("#mailing-back").addEventListener("click", () => { say(); tab("mailings"); busy(null, loadMailings); });
 $("#mailing-form").addEventListener("input", mailingPreview);
 $("#mailing-form").addEventListener("submit", (e) => e.preventDefault());
-$("#mailing-save").addEventListener("click", (e) => busy(e.target, async () => { await saveMailing(); say("Draft saved."); }));
-$("#mailing-test").addEventListener("click", (e) => busy(e.target, testMailing));
-$("#mailing-send").addEventListener("click", (e) => busy(e.target, sendMailing));
-$("#mailing-continue").addEventListener("click", (e) => busy(e.target, runSend));
-$("#mailing-delete").addEventListener("click", (e) => busy(e.target, deleteMailing));
+$("#mailing-save").addEventListener("click", (e) => oneAtATime(e.target, async () => { await saveMailing(); say("Draft saved."); }));
+$("#mailing-test").addEventListener("click", (e) => oneAtATime(e.target, testMailing));
+$("#mailing-send").addEventListener("click", (e) => oneAtATime(e.target, sendMailing));
+$("#mailing-continue").addEventListener("click", (e) => oneAtATime(e.target, runSend));
+$("#mailing-delete").addEventListener("click", (e) => oneAtATime(e.target, deleteMailing));
 $("#add-category").addEventListener("submit", (e) => {
   e.preventDefault();
   busy($("button", e.target), () => addCategory(e.target));
