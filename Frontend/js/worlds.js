@@ -389,17 +389,20 @@ function pickRandom() {
 const archive = $("#archive");
 const archiveList = $("#archive-list");
 
+// Phones type curly apostrophes; most letters have straight ones. Same length, so marks still line up.
+const plainText = (s) => s.toLowerCase().replace(/[\u2018\u2019]/g, "'");
+
 function matches(l) {
   if (!query) return true;
   if (/^\d+$/.test(query)) return String(l.id) === query;
-  return [l.letter, l.title, l.theme, l.themeName].some((v) => v && v.toLowerCase().includes(query));
+  return [l.letter, l.title, l.theme, l.themeName].some((v) => v && plainText(v).includes(query));
 }
 
 // Wraps the searched words in <mark> without ever writing letter text as HTML
 function textWithMark(text) {
   const frag = document.createDocumentFragment();
   if (!query || /^\d+$/.test(query)) { frag.append(text); return frag; }
-  const lower = text.toLowerCase();
+  const lower = plainText(text);
   let at = 0;
   for (let i = lower.indexOf(query); i !== -1; i = lower.indexOf(query, at)) {
     frag.append(text.slice(at, i));
@@ -500,7 +503,7 @@ let searchTimer;
 $("#archive-search").addEventListener("input", (e) => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(() => {
-    query = e.target.value.trim().toLowerCase().replace(/^(no\.?|#)\s*/, "");
+    query = plainText(e.target.value.trim()).replace(/^(no\.?|#)\s*/, "");
     archiveLimit = ARCHIVE_PAGE;
     renderArchive();
   }, 120);
