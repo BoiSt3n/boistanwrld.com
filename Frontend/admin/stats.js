@@ -208,7 +208,13 @@ export function initStats({ rest, all, el, say, busy, today }) {
   shareInputs($("#gender-inputs"), GENDERS, "g");
   shareInputs($("#age-inputs"), AGES, "a");
 
+  // Figures and tags being typed are never replaced by a reload; saving them clears the mark.
+  let audienceTyped = false, tagsTyped = false;
+  form.addEventListener("input", () => { audienceTyped = true; });
+  $("#tags-form").addEventListener("input", () => { tagsTyped = true; });
+
   function fillForm() {
+    if (audienceTyped) return;
     const last = data.snapshots.find((s) => s.kind === "audience")?.data;
     form.reset();
     if (!last) return;
@@ -236,12 +242,14 @@ export function initStats({ rest, all, el, say, busy, today }) {
       method: "POST", prefer: "resolution=merge-duplicates,return=minimal",
       body: { kind: "audience", taken_on: today(), data: figures },
     });
+    audienceTyped = false;
     await load();
     say("Audience figures saved.");
   }
 
   /* ---------- Sound tags ---------- */
   function fillTags() {
+    if (tagsTyped) return;
     const songs = summarise({ ...data, days: null, today: today() }).songs;
     $("#tag-inputs").replaceChildren(...(songs.length
       ? songs.map((s) => {
@@ -257,6 +265,7 @@ export function initStats({ rest, all, el, say, busy, today }) {
     }));
     if (!rows.length) throw new Error("Upload your files first.");
     await rest("stats_songs?on_conflict=key", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: rows });
+    tagsTyped = false;
     await load();
     say("Sound tags saved.");
   }
