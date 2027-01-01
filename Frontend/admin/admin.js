@@ -222,11 +222,20 @@ function oneAtATime(button, action) {
 
 /** Runs an action, shows what went wrong, and stops double taps. */
 async function busy(button, action) {
+  const held = button && document.activeElement === button;
   if (button) button.disabled = true;
   say();
   try { await action(); }
   catch (err) { say(err.message); }
-  finally { if (button) button.disabled = false; }
+  finally {
+    if (button) button.disabled = false;
+    // Disabling a button drops keyboard focus: hand it back, or to the heading if the view has changed.
+    if (held && document.activeElement === document.body) {
+      const to = button.offsetParent ? button : $("[data-panel]:not([hidden]) h1");
+      if (to && to !== button) to.tabIndex = -1;
+      to?.focus({ preventScroll: true });
+    }
+  }
 }
 
 function view(name) {
