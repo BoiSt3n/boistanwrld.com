@@ -461,8 +461,17 @@ function restoreLetterDraft() {
   say(`Brought back what you were writing (${when(new Date(d.at).toISOString())}). It isn't saved yet.`);
 }
 
+let letterOpens = 0; // tells a late reply that another letter is on screen now
+
+function showLetterState(letter) {
+  $("#editor-title").textContent = letter ? (letter.number ? `Letter No. ${letter.number}` : "Draft letter") : "New letter";
+  $("#editor-state").textContent = letter ? `Now: ${statusText(letter)}` : "Not saved yet.";
+  $$("[data-existing]").forEach((b) => (b.hidden = !letter));
+}
+
 function openEditor(letter) {
   editing = letter;
+  letterOpens += 1;
   const form = $("#editor");
   form.reset();
   const choices = categories.filter((c) => !c.archived || c.slug === letter?.category);
@@ -475,9 +484,7 @@ function openEditor(letter) {
     form.featured.checked = letter.featured;
     if (letter.status === "scheduled") form.publish_at.value = localInput(letter.publish_at);
   }
-  $("#editor-title").textContent = letter ? (letter.number ? `Letter No. ${letter.number}` : "Draft letter") : "New letter";
-  $("#editor-state").textContent = letter ? `Now: ${statusText(letter)}` : "Not saved yet.";
-  $$("[data-existing]").forEach((b) => (b.hidden = !letter));
+  showLetterState(letter);
   preview();
   say();
   tab("editor");
@@ -512,31 +519,47 @@ async function saveLetter(status) {
   // Re-saving a live letter keeps its original date; a draft being published goes out now.
   if (status === "published" && editing && !isLive(editing)) row.publish_at = new Date().toISOString();
 
-  const key = draftKey();
+  const key = draftKey(), opened = letterOpens, sent = JSON.stringify(editorValues());
   const [saved] = await rest(editing ? `letters?id=eq.${editing.id}` : "letters", {
     method: editing ? "PATCH" : "POST", body: row, prefer: "return=representation",
   });
   if (!saved) throw new Error("Nothing was saved. Sign in again and retry.");
   letters = editing ? letters.map((l) => (l.id === saved.id ? saved : l)) : [saved, ...letters];
-  dropLetterDraft(key);
-  openEditor(saved);
   renderLetters();
-  say({
+  const done = {
     published: "Published. It can take a few minutes to show on the site.",
     scheduled: `Scheduled for ${when(saved.publish_at)}.`,
     draft: "Draft saved. It is not on the site.",
     archived: "Archived. It is off the site.",
-  }[status]);
+  }[status];
+  // The reply can be slow. Never replace what is on screen now, or what was typed meanwhile, with what was sent.
+  if (opened !== letterOpens || $('[data-panel="editor"]').hidden) {
+    const { at, ...kept } = letterDrafts()[key] ?? {};
+    if (JSON.stringify(kept) === sent) dropLetterDraft(key);
+    return say(done);
+  }
+  dropLetterDraft(key);
+  if (JSON.stringify(editorValues()) === sent) {
+    openEditor(saved);
+    return say(done);
+  }
+  editing = saved;
+  savedValues = sent;
+  showLetterState(saved);
+  preview();
+  keepLetterDraft();
+  say(`${done} What you typed since isn't saved yet.`);
 }
 
 async function removeLetter() {
   if (!confirm("Delete this letter for good? This can't be undone. Archive hides it and keeps it.")) return;
-  const gone = await rest(`letters?id=eq.${editing.id}`, { method: "DELETE", prefer: "return=representation" });
+  const { id } = editing, opened = letterOpens; // another letter may be open when the reply lands
+  const gone = await rest(`letters?id=eq.${id}`, { method: "DELETE", prefer: "return=representation" });
   if (!gone.length) throw new Error("Nothing was deleted. Sign in again and retry.");
-  letters = letters.filter((l) => l.id !== editing.id);
-  dropLetterDraft(editing.id);
+  letters = letters.filter((l) => l.id !== id);
+  dropLetterDraft(id);
   renderLetters();
-  tab("letters");
+  if (opened === letterOpens) tab("letters");
   say("Letter deleted.");
 }
 
