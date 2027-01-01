@@ -344,6 +344,8 @@ function showLetter(next, { animate = true, dir = 1 } = {}) {
   if (!next) return;
   shown = next;
   markRead(next.id);
+  // On a #letter-5 link, turning the page moves the address with it, so a reload or copy stays right.
+  if (location.hash.startsWith("#letter-")) history.replaceState(null, "", `#letter-${next.id}`);
   const card = $("#letter");
   const swap = () => {
     // A letter given a title in /admin shows it, as its own /letters/N page does.
