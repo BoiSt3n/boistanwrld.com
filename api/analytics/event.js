@@ -80,7 +80,7 @@ async function handlePOST(request) {
     device: DEVICES.has(device) ? device : null,
     country: /^[A-Z]{2}$/.test(country || "") ? country : null,
     entity: text(input.entity, 32),
-    entity_id: input.entityId == null ? null : text(String(input.entityId), 64),
+    entity_id: ["string", "number"].includes(typeof input.entityId) ? text(String(input.entityId), 64) : null,
     meta: smallMeta(input.meta),
   };
   const city = cityName(request.headers.get("x-vercel-ip-city"));

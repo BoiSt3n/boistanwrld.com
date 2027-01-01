@@ -57,3 +57,12 @@ test("a confirmation email that fails doesn't use up the fan's two tries", async
   resendStatus = 200;
   assert.equal((await join("fan@venue.com")).status, 200);
 });
+
+test("junk objects in a public POST are refused, not a crash", async () => {
+  const { POST: track } = await import("../api/analytics/event.js");
+  stored = new Map();
+  const junk = { toString: 1, valueOf: 1 };
+  assert.equal((await track(req("analytics/event", { type: "PAGE_VIEW", entityId: junk }))).status, 204);
+  assert.equal((await book(req("book", { ...show, kind: junk }))).status, 400);
+  assert.equal((await book(req("book", { ...show, kind: ["show"] }))).status, 400);
+});

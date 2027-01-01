@@ -26,7 +26,7 @@ const isDate = (v) => {
 /** The request as it will be saved, or [field] for the first thing that's wrong. */
 export function readRequest(input) {
   const kind = input?.kind;
-  if (!Object.hasOwn(KINDS, kind)) return ["kind"];
+  if (typeof kind !== "string" || !Object.hasOwn(KINDS, kind)) return ["kind"];
   const row = {
     kind,
     name: line(input.name, 120),
