@@ -284,7 +284,7 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("click", (e) => {
   const link = e.target.closest("[data-go]");
-  if (!link) return;
+  if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return; // "open in a new tab" stays the browser's job
   e.preventDefault();
   go(link.dataset.go, e.detail === 0); // detail 0: Enter or a screen reader, not a pointer
 });
