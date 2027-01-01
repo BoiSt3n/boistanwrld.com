@@ -447,7 +447,9 @@ function renderArchive() {
     li.append(btn);
     return li;
   });
+  const held = archiveList.contains(document.activeElement) ? document.activeElement.dataset.id : null;
   archiveList.replaceChildren(...items);
+  if (held) archiveList.querySelector(`[data-id="${held}"]`)?.focus({ preventScroll: true });
 
   const readHere = pool().filter((l) => readIds.has(l.id)).length;
   const scope = theme === "all" ? "letters" : `${theme} letters`;
