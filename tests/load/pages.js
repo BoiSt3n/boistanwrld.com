@@ -6,7 +6,7 @@ import http from "k6/http";
 import { check, sleep } from "k6";
 
 const BASE = (__ENV.BASE_URL || "").replace(/\/+$/, "");
-if (!BASE || /^https?:\/\/(www\.)?boistanwrld\.com/i.test(BASE)) {
+if (!BASE || /^https?:\/\/((www\.)?boistanwrld\.com|boistanwrld\.vercel\.app)/i.test(BASE)) {
   throw new Error("Set BASE_URL to a preview deployment, not the live site.");
 }
 
