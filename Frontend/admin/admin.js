@@ -859,9 +859,13 @@ function setPicture(kind, url) {
   $(".picture-remove", box).hidden = !url || (pending[kind] === undefined && !editingItem[kind]?.[KINDS[kind].picture]) || pending[kind] === null;
 }
 
+const itemOpens = { release: 0, video: 0, show: 0 };
+const formValues = (form) => JSON.stringify([...form.elements].filter((f) => f.type !== "file").map((f) => [f.value, f.checked]));
+
 function openItem(kind, it) {
   const k = KINDS[kind];
   const form = formOf(kind);
+  itemOpens[kind] += 1;
   editingItem[kind] = it;
   pending[kind] = undefined;
   form.reset();
@@ -893,9 +897,12 @@ async function saveItem(kind) {
   const before = editingItem[kind];
   const oldPath = before?.[k.picture] ?? null;
   const uploading = Boolean(pending[kind]);
+  const opened = itemOpens[kind], sent = formValues(form), chosen = pending[kind];
   if (pending[kind]) {
-    $("[data-state]", form).textContent = "Uploading the picture…";
-    row[k.picture] = await uploadPicture(k.folder, pending[kind], k.max);
+    const state = $("[data-state]", form), was = state.textContent;
+    state.textContent = "Uploading the picture…";
+    try { row[k.picture] = await uploadPicture(k.folder, pending[kind], k.max); }
+    catch (err) { state.textContent = was; throw err; }
   } else if (pending[kind] === null) {
     row[k.picture] = null;
   }
@@ -904,23 +911,37 @@ async function saveItem(kind) {
   });
   if (!saved) throw new Error("Nothing was saved. Sign in again and retry.");
   if (oldPath && oldPath !== saved[k.picture]) deletePicture(oldPath);
-  await loadItems(kind);
-  openItem(kind, saved);
-  say((kind === "release" && saved.release_date > lagosToday()
+  const done = (kind === "release" && saved.release_date > lagosToday()
     ? `Saved. It stays hidden until ${dayText(saved.release_date)}.`
-    : "Saved. It can take a minute to show on the site.") + (uploading && lastShrink ? ` Picture: ${lastShrink}.` : ""));
+    : "Saved. It can take a minute to show on the site.") + (uploading && lastShrink ? ` Picture: ${lastShrink}.` : "");
+  const here = () => opened === itemOpens[kind];
+  if (here()) {
+    // Remember the saved row now, so a second Save changes it and can't add a copy.
+    editingItem[kind] = saved;
+    if (pending[kind] === chosen) pending[kind] = undefined;
+    $("[data-delete]", form).hidden = false;
+  }
+  try { await loadItems(kind); }
+  catch { return say(`${done} The list couldn't refresh: open this tab again to see it.`); }
+  if (!here() || $(`[data-panel="${k.panel}"]`).hidden) return say(done);
+  if (formValues(form) !== sent) return say(`${done} What you changed since isn't saved yet.`);
+  openItem(kind, saved);
+  say(done);
 }
 
 async function deleteItem(kind) {
   const k = KINDS[kind];
   const it = editingItem[kind];
   if (!confirm(`Delete this ${k.noun}? This can't be undone.`)) return;
+  const opened = itemOpens[kind];
   const gone = await rest(`${k.table}?id=eq.${it.id}`, { method: "DELETE", prefer: "return=representation" });
   if (!gone.length) throw new Error("Nothing was deleted. Sign in again and retry.");
   deletePicture(it[k.picture]);
-  await loadItems(kind);
-  tab(k.list);
+  items[kind] = items[kind].filter((x) => x.id !== it.id);
+  renderItems(kind);
+  if (opened === itemOpens[kind]) tab(k.list);
   say(`Deleted.`);
+  await loadItems(kind).catch(() => {});
 }
 
 /* ---------- Shows: where fans want you, and show alerts ---------- */
@@ -1298,8 +1319,8 @@ $("#export-md").addEventListener("click", () => exportLetters("md"));
 $("#export-csv").addEventListener("click", exportSubscribers);
 for (const kind of Object.keys(KINDS)) {
   const form = formOf(kind);
-  form.addEventListener("submit", (e) => { e.preventDefault(); busy($("[type=submit]", form), () => saveItem(kind)); });
-  $("[data-delete]", form).addEventListener("click", (e) => busy(e.target, () => deleteItem(kind)));
+  form.addEventListener("submit", (e) => { e.preventDefault(); oneAtATime($("[type=submit]", form), () => saveItem(kind)); });
+  $("[data-delete]", form).addEventListener("click", (e) => oneAtATime(e.target, () => deleteItem(kind)));
   $("input[type=file]", form).addEventListener("change", (e) => {
     const file = e.target.files[0];
     if (!file) return;
