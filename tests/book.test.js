@@ -34,7 +34,7 @@ globalThis.fetch = async (url, init = {}) => {
   }
   if (path === "rpc/rate_hit") {
     // Repeat markers: the first hit is allowed, a second within the window is not.
-    if (body.p_key.startsWith("book:same:")) { const ok = !seen.has(body.p_key); seen.add(body.p_key); return Response.json(ok); }
+    if (/^book:(same|done):/.test(body.p_key)) { const ok = !seen.has(body.p_key); seen.add(body.p_key); return Response.json(ok); }
     return Response.json(!limited);
   }
   if (path === "rate_limits" && init.method === "DELETE") {
@@ -143,9 +143,9 @@ test("too many requests get 429 before anything is saved", async () => {
   const res = await post({ ...show, email: "ada@gmail.com" });
   assert.equal(res.status, 429);
   assert.equal(saved.length, 0);
-  const keys = calls.filter((c) => c.u.pathname.endsWith("rate_hit") && !c.body.p_key.startsWith("book:same:")).map((c) => c.body.p_key);
+  const keys = calls.filter((c) => c.u.pathname.endsWith("rate_hit") && !/^book:(same|done):/.test(c.body.p_key)).map((c) => c.body.p_key);
   assert.ok(keys[0].startsWith("book:ip:") && !keys[0].includes("1.2.3.4"), "the IP is hashed");
-  const asks = calls.filter((c) => c.u.pathname.endsWith("rate_hit") && !c.body.p_key.startsWith("book:same:")).map((c) => [c.body.p_max, c.body.p_seconds]);
+  const asks = calls.filter((c) => c.u.pathname.endsWith("rate_hit") && !/^book:(same|done):/.test(c.body.p_key)).map((c) => [c.body.p_max, c.body.p_seconds]);
   assert.deepEqual(asks[0], [4, 86400], "4 a day per visitor");
 });
 

@@ -127,8 +127,13 @@ async function handlePOST(request) {
   try {
     if (!(await allow(same, 1, 600))) {
       const since = new Date(Date.now() - 600_000).toISOString();
-      const done = await db(`rate_limits?key=eq.${encodeURIComponent(savedMark)}&window_start=gt.${since}&select=key`);
-      return done?.length ? json({ ok: true, repeat: true }) : json({ error: "unavailable" }, 503);
+      // The first copy may still be saving (a real double tap): give it a few seconds to land.
+      for (let tries = 0; tries < 6; tries += 1) {
+        const done = await db(`rate_limits?key=eq.${encodeURIComponent(savedMark)}&window_start=gt.${since}&select=key`);
+        if (done?.length) return json({ ok: true, repeat: true });
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      }
+      return json({ error: "unavailable" }, 503);
     }
     claimed = true;
     // Each request emails Stanley, so these caps keep a script from flooding his inbox or the email quota.
@@ -163,7 +168,7 @@ async function handlePOST(request) {
     if (!res.ok) throw new Error(`Resend ${res.status}`);
   } catch (err) {
     console.error("book email:", err.message);
-    await reportError("book email", err);
+    await reportError("book email", err, { seen: "success: the request is saved in /admin" });
   }
   return json({ ok: true });
 }
