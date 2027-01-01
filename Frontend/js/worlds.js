@@ -32,6 +32,11 @@ function finishIntro() {
   if (body.classList.contains("intro-done")) return;
   body.classList.add("intro-done");
   body.classList.remove("is-intro");
+  // Content loads behind the intro and makes the page longer, so a linked section is found again.
+  requestAnimationFrame(() => {
+    const id = /^#letter-\d+$/.test(location.hash) ? "letters" : location.hash.slice(1);
+    if (id) document.getElementById(id)?.scrollIntoView({ behavior: "auto", block: "start" });
+  });
 }
 // The character (hero.js) opens the site when the visitor taps him or presses Enter
 if (reduceMotion) finishIntro();
